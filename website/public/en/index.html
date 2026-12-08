@@ -14,6 +14,15 @@
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body class="home">
+    <header>
+      <nav aria-label="Main navigation">
+        <div class="nav-links">
+          <a href="/en/" aria-current="page">Home</a>
+          <a href="/en/#download" data-download-link>Download</a>
+          <a href="/en/changelog/">Changelog</a>
+        </div>
+      </nav>
+    </header>
     <main class="intro">
       <div class="identity">
         <h1>
@@ -25,9 +34,12 @@
           />
         </h1>
         <p>A lightweight screenshot and screen recording tool for Mac</p>
-        <div id="release-download" hidden>
-          <a class="download">Download for Mac</a>
-          <p class="download-requirements"><span class="download-version"></span> · Apple silicon · macOS 26 or later</p>
+        <div id="download" tabindex="-1">
+          <div id="release-download" hidden>
+            <a class="download">Download for Mac</a>
+            <p class="download-requirements"><span class="download-version"></span> · Apple silicon · macOS 26 or later</p>
+          </div>
+          <p class="download-unavailable">The Mac download will be available soon.</p>
         </div>
       </div>
       <section class="gallery" aria-label="App preview">
@@ -60,10 +72,7 @@
       </section>
     </main>
     <footer id="support">
-      <div class="footer-links">
-        <a href="/en/changelog/">Changelog</a>
-        <a href="/en/privacy/">Privacy policy</a>
-      </div>
+      <a href="/en/privacy/">Privacy policy</a>
       <div class="preferences">
         <a
           href="/"

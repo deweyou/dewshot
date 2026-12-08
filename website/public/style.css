@@ -40,6 +40,17 @@ nav a:hover,
 footer a:hover {
   text-decoration: underline;
 }
+.nav-links {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(14px, 3vw, 30px);
+  margin-left: auto;
+}
+.nav-links [aria-current="page"] {
+  font-weight: 600;
+  text-decoration: underline;
+}
 .brand {
   gap: 10px;
 }
@@ -123,11 +134,21 @@ footer {
     width: 76px;
   }
 }
+@media (max-width: 520px) {
+  nav:has(.brand) {
+    flex-wrap: wrap;
+    padding: 8px 0;
+  }
+  nav .brand ~ .nav-links {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
 
 .home {
   min-height: 100svh;
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: auto 1fr auto;
 }
 .intro {
   display: grid;
@@ -135,8 +156,6 @@ footer {
   justify-items: center;
   gap: clamp(24px, 3vw, 40px);
   padding: clamp(28px, 4vw, 52px) 0 32px;
-  position: relative;
-  top: clamp(-28px, -1.6svh, -8px);
   text-align: center;
 }
 .identity h1 {
@@ -177,6 +196,12 @@ footer {
 .identity .download-requirements {
   font-size: 0.85rem;
   margin-top: 6px;
+}
+.download-unavailable {
+  display: none;
+}
+#download:target #release-download[hidden] + .download-unavailable {
+  display: block;
 }
 .gallery {
   width: 100%;
@@ -225,11 +250,6 @@ footer {
 .home footer {
   gap: 12px 24px;
   flex-wrap: wrap;
-}
-.footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 20px;
 }
 
 :root[data-theme="dark"] {

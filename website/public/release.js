@@ -1,6 +1,7 @@
 async function showReleaseDownload() {
   const download = document.getElementById("release-download");
-  if (!download) return;
+  const navDownload = document.querySelector("[data-download-link]");
+  if (!download && !navDownload) return;
 
   try {
     const response = await fetch("/updates/latest.json", { cache: "no-store" });
@@ -13,9 +14,12 @@ async function showReleaseDownload() {
 
     const url = new URL(release.downloadURL);
     if (url.protocol !== "https:" || url.username || url.password) return;
-    download.querySelector("a").href = url.href;
-    download.querySelector(".download-version").textContent = release.version;
-    download.hidden = false;
+    if (navDownload) navDownload.href = url.href;
+    if (download) {
+      download.querySelector("a").href = url.href;
+      download.querySelector(".download-version").textContent = release.version;
+      download.hidden = false;
+    }
   } catch {
     // The download stays hidden when the release manifest is unavailable.
   }

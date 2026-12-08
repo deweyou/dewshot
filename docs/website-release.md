@@ -42,7 +42,7 @@ scripts/package-release.sh
 
 ## 版本清单与检查更新
 
-中英文首页共用 `website/public/updates/latest.json`。首个下载包可用前保留 `"release": null`，官网隐藏下载按钮。发布时将清单字段替换成实际通过验收的版本、数字构建号和 HTTPS 下载链接，例如：
+中英文网站共用 `website/public/updates/latest.json`。首个下载包可用前保留 `"release": null`，导航里的「下载」会指向首页的下载状态。发布时将清单更新为已验收的版本、数字构建号和 HTTPS 下载链接。导航和首页按钮共用这个链接，例如：
 
 ```json
 {
