@@ -15,7 +15,7 @@
 
 ## 安装与首次使用
 
-需要 macOS 26 或更高版本。收到 DewShot 内测邀请后，在 Mac 上打开邀请邮件，通过 TestFlight 安装。历史版本以 Frame 名称发布在 [GitHub Releases](https://github.com/deweyou/frame/releases)。
+官网版需要搭载 Apple 芯片且运行 macOS 26 或更高版本的 Mac。从 [DewShot 官网](https://dewshot.deweyou.me/)下载磁盘映像，打开后将 DewShot 拖到「应用程序」。历史版本以 Frame 名称发布在 [GitHub Releases](https://github.com/deweyou/dewshot/releases)。
 
 1. 打开应用，在欢迎页跟随指引开启屏幕录制权限。也可以直接在这里设置截图和录屏快捷键，发生冲突时会在对应快捷键旁提示。屏幕录制权限已授权、两组快捷键均可用后，就可以点「开始使用」，此时菜单栏图标和全局快捷键才会启用。中途关闭会退出应用，下次打开时继续设置。
 2. 按 `⌘⇧A` 截图，或按 `⌘⇧R` 开始录屏。两个入口也都在菜单栏里。

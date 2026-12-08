@@ -120,6 +120,27 @@ footer {
   font-size: clamp(1rem, 1.35vw, 1.18rem);
   margin: 14px 0 0;
 }
+.download {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 8px 20px;
+  border-radius: 10px;
+  background: light-dark(#233b30, #c8e3d1);
+  color: light-dark(#fff, #182820);
+  font-weight: 600;
+  text-decoration: none;
+}
+.download:hover {
+  background: light-dark(#345143, #e1f0e6);
+}
+.download:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.identity .download-requirements {
+  font-size: 0.85rem;
+  margin-top: 6px;
+}
 .gallery {
   width: 100%;
 }

@@ -169,6 +169,9 @@ cp "$APP_RESOURCES_DIR"/menubar/FrameStatusIcon*.png "$RESOURCES_DIR/menubar/"
 cp "$APP_RESOURCES_DIR"/menubar/FrameStatusIconTemplate*.png "$RESOURCES_DIR/"
 
 SIGNING_OPTIONS=(--force --sign "$CODESIGN_IDENTITY")
+if [[ "${FRAME_HARDENED_RUNTIME:-0}" == 1 ]]; then
+    SIGNING_OPTIONS+=(--options runtime --timestamp)
+fi
 if [[ "$APP_SANDBOX" == 1 ]]; then
     entitlements="$ROOT_DIR/scripts/app-sandbox.entitlements"
     if [[ "$APP_VARIANT" == development && "$CODESIGN_IDENTITY" != "-" && -d "$telemetry_root" ]]; then

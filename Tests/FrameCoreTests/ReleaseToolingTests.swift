@@ -101,6 +101,16 @@ final class ReleaseToolingTests: XCTestCase {
         XCTAssertFalse(script.contains("FRAME_APP_VARIANT=development"), script)
     }
 
+    func testPackageReleaseRejectsAppStoreSigningIdentity() throws {
+        let result = try run(
+            ["bash", repositoryRoot.appendingPathComponent("scripts/package-release.sh").path],
+            environment: ["FRAME_RELEASE_CODESIGN_IDENTITY": "Apple Distribution: Fixture"]
+        )
+
+        XCTAssertNotEqual(result.exitCode, 0)
+        XCTAssertTrue(result.stderr.contains("Developer ID Application"), result.diagnosticOutput)
+    }
+
     private var repositoryRoot: URL {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

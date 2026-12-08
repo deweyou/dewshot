@@ -60,6 +60,12 @@ and the [patch skill](.agents/skills/patch/SKILL.md) for a published version fix
 Their shared [SOP](docs/release.md) owns the temporary branch exceptions, build
 records, bilingual user notes, Apple status check and post-publication merge-back.
 
+## Website releases
+
+Use the [website release SOP](docs/website-release.md) for direct macOS downloads.
+Verify Developer ID signing, notarization and the published DMG before deploying
+the download link.
+
 ## Git Hygiene
 
 - Do not commit `.build/`, `.superpowers/`, Xcode user state, or local app bundles.
