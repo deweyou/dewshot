@@ -70,6 +70,38 @@ footer {
   margin: 32px 0 8px;
   font-size: 1.35rem;
 }
+.changelog {
+  max-width: 780px;
+}
+.release-history {
+  margin-top: 38px;
+}
+.release-entry {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 6px 24px;
+  padding: 26px 0;
+  border-top: 1px solid light-dark(#d8dbd3, #39423c);
+}
+.release-entry time {
+  padding-top: 3px;
+  color: light-dark(#536059, #b4c2b8);
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.release-entry h2 {
+  margin: 0;
+}
+.release-entry ul {
+  padding-inline-start: 1.2em;
+  margin: 10px 0;
+}
+.release-entry li + li {
+  margin-top: 5px;
+}
+.release-entry a {
+  font-size: 0.9rem;
+}
 footer {
   padding: 24px 0 38px;
   border-top: 1px solid light-dark(#cdd4cb, #39423c);
@@ -81,6 +113,13 @@ footer {
   }
   .policy {
     margin: 36px auto;
+  }
+  .release-history {
+    margin-top: 26px;
+  }
+  .release-entry {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 0;
   }
   .brand img:last-child {
     width: 76px;
@@ -188,6 +227,11 @@ footer {
 .home footer {
   gap: 12px 24px;
   flex-wrap: wrap;
+}
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
 }
 
 :root[data-theme="dark"] {

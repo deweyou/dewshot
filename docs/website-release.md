@@ -35,7 +35,7 @@ scripts/package-release.sh
 
 1. 先核对 tag `vX.Y.Z` 和已有 Draft Release。用 `gh release create "v$VERSION" --draft --target "$CANDIDATE_SHA"` 为候选创建草稿，用 `gh release upload` 上传 DMG、ZIP 和 `SHA256SUMS`。保留同一候选和校验和。发现 tag 已指向其他提交时，先查明来源和发布状态。
 2. 在干净的 Mac 或测试账户验证打开 DMG、安装、首次启动和授权，走通截图、录屏、保存和历史。用上一官网版本或同身份的较低 build 测 Sparkle 的发现、下载、替换和重启。使用本机测试源时，保留正式 ZIP 原样，并记录测试源和基线。全新安装与跨签名迁移分别记录权限结果。
-3. 候选验收通过并获准公开后，创建或核对指向出包 SHA 的 tag，再公开 GitHub Release。下载公开的 DMG 和 ZIP 并校验 SHA-256，再把签名的 `appcast.xml` 原样部署到官网，同时更新 `latest.json`。核对官网两种语言的下载入口和 App 的实际更新源。
+3. 候选验收通过并获准公开后，创建或核对指向出包 SHA 的 tag，再公开 GitHub Release。下载公开的 DMG 和 ZIP 并校验 SHA-256。将签名的 `appcast.xml` 原样部署到官网，同时更新 `latest.json` 和[中文](../website/public/changelog/index.html)、[英文](../website/public/en/changelog/index.html)更新日志。两种语言都用实际发布日期，按新到旧排列。核对官网的下载入口、更新日志和 App 的实际更新源。
 4. 确认官网上线后，核对 Draft PR 中候选 SHA 之后的提交，排除随版尚未发布的产品代码。把本次条目移到带实际日期的 changelog 版本段，保留其他 Unreleased 条目。转正 Draft PR，检查当前 PR SHA 的 CI，按仓库规则合回 `main`。
 
 ## 持续推进与交接
@@ -61,3 +61,5 @@ scripts/package-release.sh
 App 从同一官网的 `/updates/appcast.xml` 检查更新。Sparkle 验证更新源、ZIP 签名和 App 签名，再按用户确认安装并重启。更新下载期间仍可使用 App，安装和重启等当前捕获流程结束再继续。后台检查和无人值守安装均关闭。部署后核对两种语言的下载入口，再用前一版安装新版，检查版本、应用签名和原有设置。若需撤下更新，部署上一版留存的已签名 appcast 及其对应的官网版本清单，已升级的用户保持当前版本。
 
 更新检查只在用户点击按钮时请求 appcast，不发送系统概况和安装标识。当前没有需要独立计算的产品指标，因此不开新埋点。
+
+官网更新日志随静态页面发布。维护时核对中英文版本、日期和 GitHub 链接一致，使用已公开的发布记录。此页面没有独立的产品测量需求。
