@@ -1,8 +1,8 @@
 # Mac App Store 发包规范
 
 TestFlight 和 Mac App Store 当前暂停。此规范保留供追溯历史候选及未来恢复商店分发。当前版本按[官网发布规范](website-release.md)交付。
-[release](../.agents/skills/release/SKILL.md) 从审阅 main 的差异开始；
-[patch](../.agents/skills/patch/SKILL.md) 从确认问题及已上架基线开始。
+恢复商店首发或 major/minor 候选时，先运行 `scripts/store-release.py review`，核对上一正式商店版本到候选 SHA 的完整 diff、提交和关联 PR。展示 changelog、中英文用户说明和版本建议，确认范围及版本后再建发布分支。
+恢复商店补丁时，使用 [patch](../.agents/skills/patch/SKILL.md) 确认问题及已上架基线。
 两个流程按[持续推进与交接](#持续推进与交接)执行。恢复时先查当前分支、远端候选记录和 Apple 状态。
 
 ## 分支与文案

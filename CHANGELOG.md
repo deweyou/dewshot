@@ -6,6 +6,8 @@
 
 - Prepare a bilingual website download for macOS and require Developer ID signing and notarization for direct distribution packages.
 
+- Make website distribution the default release skill path, with an early Draft PR and GitHub Release verification before updating the website.
+
 - Open Draft PRs early for Store releases and patches, then merge after Apple confirms the version is live.
 
 - Use App Store Connect CLI to upload registered Mac packages, sync localized metadata, validate submissions, and check the attached build and review state.

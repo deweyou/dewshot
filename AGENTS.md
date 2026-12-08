@@ -55,10 +55,11 @@ bundle identifier, and installed path. See [macOS Permissions](docs/permissions.
 
 ## Website releases
 
-Use the [website release SOP](docs/website-release.md) for current releases.
+Use the [release skill](.agents/skills/release/SKILL.md) and the
+[website release SOP](docs/website-release.md) for current releases.
 Verify Developer ID signing, notarization and the published DMG before deploying
-the download link and latest-version manifest. The [Mac App Store SOP](docs/release.md)
-and its release and patch skills are retained for historical candidates and future Store work.
+the download link and latest-version manifest. See the [Mac App Store SOP](docs/release.md)
+for historical candidates and future Store work.
 
 ## Git Hygiene
 
