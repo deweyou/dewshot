@@ -83,14 +83,12 @@ footer {
   padding: 26px 0;
   border-top: 1px solid light-dark(#d8dbd3, #39423c);
 }
-.release-entry > :is(time, .release-status) {
-  padding-top: 3px;
-  color: light-dark(#536059, #b4c2b8);
-  font-size: 0.86rem;
-  font-variant-numeric: tabular-nums;
-}
 .release-entry h2 {
   margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.release-entry > div > p:first-child {
+  margin-top: 0;
 }
 .release-entry ul {
   padding-inline-start: 1.2em;
