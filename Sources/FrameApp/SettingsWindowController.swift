@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 import FrameCore
 import Observation
+import Sparkle
 import SwiftUI
 
 @MainActor
@@ -529,7 +530,7 @@ private struct GeneralSettingsView: View {
                 }
             }
             if Bundle.main.object(forInfoDictionaryKey: "FrameWebsiteUpdatesEnabled") as? Bool == true {
-                WebsiteUpdateSettingsView(strings: strings)
+                WebsiteUpdateSettingsView(strings: strings, updater: WebsiteUpdater.shared.updater)
             }
             SettingsControlGroup {
                 SettingsLinkRow(title: strings.settingsContactSupport, symbol: "envelope",
@@ -584,47 +585,37 @@ private struct GeneralSettingsView: View {
 }
 
 private struct WebsiteUpdateSettingsView: View {
-    private enum Status: Equatable {
-        case idle, checking, finished(WebsiteUpdateResult), failed
-    }
-
     let strings: AppStrings
-    @State private var status = Status.idle
+    let updater: SPUUpdater?
 
     var body: some View {
         SettingsSectionGroup(title: strings.settingsAppUpdates) {
             SettingsControlGroup {
-                SettingsControlRow(strings.settingsCurrentVersion, subtitle: statusText) {
-                    HStack(spacing: 8) {
-                        if case .finished(.available) = status, let url = URL(string: strings.settingsWebsiteDownloadURL) {
-                            Link(strings.settingsOpenDownload, destination: url)
-                        }
-                        Button(strings.settingsCheckForUpdates) {
-                            status = .checking
-                            Task {
-                                do {
-                                    status = .finished(try await WebsiteUpdate.check())
-                                } catch {
-                                    status = .failed
-                                }
-                            }
-                        }
-                        .disabled(status == .checking)
+                SettingsControlRow(
+                    strings.settingsCurrentVersion,
+                    subtitle: updater == nil ? strings.settingsUpdaterUnavailable : FrameVersion.displayName
+                ) {
+                    if let updater {
+                        CheckForUpdatesButton(title: strings.settingsCheckForUpdates, updater: updater)
+                    } else {
+                        Button(strings.settingsCheckForUpdates) {}.disabled(true)
                     }
                 }
             }
         }
     }
 
-    private var statusText: String? {
-        switch status {
-        case .idle: WebsiteUpdate.installedVersion()?.displayName
-        case .checking: strings.settingsCheckingForUpdates
-        case .failed: strings.settingsUpdateCheckFailed
-        case .finished(.current): strings.settingsVersionCurrent
-        case let .finished(.available(release)): strings.settingsWebsiteUpdateAvailable(release)
-        case .finished(.noPublishedRelease): strings.settingsNoPublishedRelease
-        }
+}
+
+private struct CheckForUpdatesButton: View {
+    let title: String
+    let updater: SPUUpdater
+    @State private var canCheckForUpdates = false
+
+    var body: some View {
+        Button(title) { updater.checkForUpdates() }
+            .disabled(!canCheckForUpdates)
+            .onReceive(updater.publisher(for: \.canCheckForUpdates)) { canCheckForUpdates = $0 }
     }
 }
 

@@ -88,6 +88,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         strings = AppStrings.current()
+        WebsiteUpdater.shared.isCaptureBusy = { [weak self] in self?.isCaptureFlowBusy ?? false }
         AppTelemetry.resetDevelopmentConsentOnLaunch(bundleID: Bundle.main.bundleIdentifier, defaults: .standard)
         AppTelemetry.refresh()
         SettingsStore.appTheme().apply(to: NSApp)
@@ -249,7 +250,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @discardableResult
     private func startCaptureFlow(initialMode: SelectionOverlayInitialMode, entry: String = "menu") -> Bool {
         guard !isConfiguringWelcome else { return false }
-        guard !isCaptureFlowBusy else {
+        guard !isCaptureFlowBusy, !WebsiteUpdater.shared.isInstalling else {
             recordScreenshotShortcutHintIfRecording()
             playInvalidActionFeedback()
             return false

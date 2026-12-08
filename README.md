@@ -23,7 +23,7 @@ The website download requires an Apple silicon Mac with macOS 26 or later. Downl
 
 Screenshots and recordings are processed on your Mac. No account is required to use DewShot.
 
-Use Settings → General → Software Updates to check for a newer website release. Sharing of feature usage, operation timings, and crash diagnostics is controlled in Settings → Privacy & Permissions.
+Use Settings → General → Software Updates to check for and install a newer website release. Sharing of feature usage, operation timings, and crash diagnostics is controlled in Settings → Privacy & Permissions.
 
 ## Menu bar and previews
 

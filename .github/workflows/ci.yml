@@ -44,8 +44,11 @@ jobs:
         run: |
           test -d .build/app/dewShot.app
           test -x .build/app/dewShot.app/Contents/MacOS/dewShot
+          test -f .build/app/dewShot.app/Contents/Frameworks/Sparkle.framework/Sparkle
+          test -f .build/app/dewShot.app/Contents/Resources/Sparkle-LICENSE.txt
           plutil -lint .build/app/dewShot.app/Contents/Info.plist
           test "$(plutil -extract CFBundleDisplayName raw .build/app/dewShot.app/Contents/Info.plist)" = "dewShot"
           test "$(plutil -extract CFBundleIdentifier raw .build/app/dewShot.app/Contents/Info.plist)" = "dev.deweyou.dewshot"
           test "$(plutil -extract LSMinimumSystemVersion raw .build/app/dewShot.app/Contents/Info.plist)" = "26.0"
           codesign -dv .build/app/dewShot.app
+          codesign --verify --strict --deep .build/app/dewShot.app

@@ -156,18 +156,7 @@ struct AppStrings {
     var settingsAppUpdates: String { language == .zhHans ? "软件更新" : "Software Updates" }
     var settingsCurrentVersion: String { language == .zhHans ? "当前版本" : "Current Version" }
     var settingsCheckForUpdates: String { language == .zhHans ? "检查更新" : "Check for Updates" }
-    var settingsCheckingForUpdates: String { language == .zhHans ? "正在检查…" : "Checking…" }
-    var settingsVersionCurrent: String { language == .zhHans ? "已是最新版本。" : "You’re up to date." }
-    var settingsNoPublishedRelease: String { language == .zhHans ? "官网暂未发布可下载版本。" : "No website release is available yet." }
-    var settingsUpdateCheckFailed: String { language == .zhHans ? "暂时无法检查更新，请稍后重试。" : "Couldn’t check for updates. Try again later." }
-    var settingsOpenDownload: String { language == .zhHans ? "打开下载页" : "Open Download Page" }
-    var settingsWebsiteDownloadURL: String {
-        language == .zhHans ? "https://dewshot.deweyou.me/" : "https://dewshot.deweyou.me/en/"
-    }
-
-    func settingsWebsiteUpdateAvailable(_ release: WebsiteReleaseVersion) -> String {
-        language == .zhHans ? "已有新版本 \(release.displayName)。" : "Version \(release.displayName) is available."
-    }
+    var settingsUpdaterUnavailable: String { language == .zhHans ? "此构建未配置更新服务。" : "Updates are unavailable for this build." }
 
     var settingsShortcuts: String {
         switch language {

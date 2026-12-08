@@ -15,6 +15,10 @@ case "$APP_SANDBOX" in
         ;;
 esac
 APP_OUTPUT_ROOT="${FRAME_APP_OUTPUT_ROOT:-$DEFAULT_OUTPUT_ROOT}"
+SWIFT_BUILD_PATH="${FRAME_SWIFT_BUILD_PATH:-$ROOT_DIR/.build}"
+SPARKLE_PACKAGE="$SWIFT_BUILD_PATH/artifacts/sparkle/Sparkle"
+SPARKLE_PUBLIC_KEY="${FRAME_SPARKLE_PUBLIC_KEY:-}"
+SPARKLE_FEED_URL="https://dewshot.deweyou.me/updates/appcast.xml"
 WEBSITE_UPDATES=true
 if [[ "$APP_SANDBOX" == 1 ]]; then
     WEBSITE_UPDATES=false
@@ -56,7 +60,6 @@ APP_DIR="$APP_OUTPUT_ROOT/$APP_NAME.app"
 CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
-EXECUTABLE_PATH="$ROOT_DIR/.build/release/dewShot"
 CODESIGN_IDENTITY="${FRAME_CODESIGN_IDENTITY:--}"
 VERSION_SOURCE="$ROOT_DIR/Sources/FrameCore/FrameVersion.swift"
 APP_RESOURCES_DIR="$ROOT_DIR/Sources/FrameApp/Resources"
@@ -86,7 +89,9 @@ if [[ -z "$FRAME_SHORT_VERSION" || -z "$FRAME_BUILD" ]]; then
     exit 1
 fi
 
-swift build -c release
+swift build --scratch-path "$SWIFT_BUILD_PATH" -c release
+BUILD_DIR="$(swift build --scratch-path "$SWIFT_BUILD_PATH" -c release --show-bin-path)"
+EXECUTABLE_PATH="$BUILD_DIR/dewShot"
 
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
@@ -156,15 +161,30 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
 </plist>
 PLIST
 
+if [[ "$WEBSITE_UPDATES" == true && -n "$SPARKLE_PUBLIC_KEY" ]]; then
+    if ! [[ "$SPARKLE_PUBLIC_KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+        echo "FRAME_SPARKLE_PUBLIC_KEY must be a base64 Sparkle EdDSA public key." >&2
+        exit 1
+    fi
+    app_info="$CONTENTS_DIR/Info.plist"
+    plutil -insert SUFeedURL -string "$SPARKLE_FEED_URL" "$app_info"
+    plutil -insert SUPublicEDKey -string "$SPARKLE_PUBLIC_KEY" "$app_info"
+    plutil -insert SURequireSignedFeed -bool true "$app_info"
+    plutil -insert SUVerifyUpdateBeforeExtraction -bool true "$app_info"
+    plutil -insert SUEnableAutomaticChecks -bool false "$app_info"
+    plutil -insert SUAllowsAutomaticUpdates -bool false "$app_info"
+    plutil -insert SUSendProfileInfo -bool false "$app_info"
+fi
+
 cp "$EXECUTABLE_PATH" "$MACOS_DIR/dewShot"
 chmod +x "$MACOS_DIR/dewShot"
 
 cp "$APP_RESOURCES_DIR/dewShot.icns" "$RESOURCES_DIR/dewShot.icns"
 cp "$APP_RESOURCES_DIR/PrivacyInfo.xcprivacy" "$RESOURCES_DIR/PrivacyInfo.xcprivacy"
-for bundle in "$ROOT_DIR"/.build/release/*.bundle; do
+for bundle in "$BUILD_DIR"/*.bundle; do
     [[ -d "$bundle" ]] && cp -R "$bundle" "$RESOURCES_DIR/"
 done
-sentry_manifest="$ROOT_DIR/.build/release/Sentry.framework/Resources/PrivacyInfo.xcprivacy"
+sentry_manifest="$BUILD_DIR/Sentry.framework/Resources/PrivacyInfo.xcprivacy"
 mkdir -p "$RESOURCES_DIR/Sentry.bundle/Contents/Resources"
 cp "$sentry_manifest" "$RESOURCES_DIR/Sentry.bundle/Contents/Resources/"
 telemetry_root="${FRAME_TELEMETRY_ROOT:-$ROOT_DIR/.local/telemetry}"
@@ -179,6 +199,20 @@ SIGNING_OPTIONS=(--force --sign "$CODESIGN_IDENTITY")
 if [[ "${FRAME_HARDENED_RUNTIME:-0}" == 1 ]]; then
     SIGNING_OPTIONS+=(--options runtime --timestamp)
 fi
+
+SPARKLE_FRAMEWORK="$CONTENTS_DIR/Frameworks/Sparkle.framework"
+mkdir -p "$CONTENTS_DIR/Frameworks"
+ditto "$SPARKLE_PACKAGE/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$SPARKLE_FRAMEWORK"
+cp "$SPARKLE_PACKAGE/LICENSE" "$RESOURCES_DIR/Sparkle-LICENSE.txt"
+
+# Sign the nested executables before the framework and the outer app bundle.
+SPARKLE_VERSION_DIR="$SPARKLE_FRAMEWORK/Versions/Current"
+for component in "$SPARKLE_VERSION_DIR/Autoupdate" "$SPARKLE_VERSION_DIR/Updater.app" \
+                 "$SPARKLE_VERSION_DIR"/XPCServices/*.xpc; do
+    codesign "${SIGNING_OPTIONS[@]}" --preserve-metadata=entitlements "$component"
+done
+codesign "${SIGNING_OPTIONS[@]}" "$SPARKLE_FRAMEWORK"
+
 if [[ "$APP_SANDBOX" == 1 ]]; then
     entitlements="$ROOT_DIR/scripts/app-sandbox.entitlements"
     if [[ "$APP_VARIANT" == development && "$CODESIGN_IDENTITY" != "-" && -d "$telemetry_root" ]]; then

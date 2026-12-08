@@ -7,6 +7,9 @@ OUTPUT_ROOT="${FRAME_RELEASE_OUTPUT_DIR:-$ROOT_DIR/.build/website-release}"
 PACKAGE_APP_SCRIPT="${FRAME_PACKAGE_APP_SCRIPT:-$ROOT_DIR/scripts/package-app.sh}"
 PACKAGE_SIGN_IDENTITY="${FRAME_RELEASE_CODESIGN_IDENTITY:-${FRAME_CODESIGN_IDENTITY:-}}"
 NOTARY_PROFILE="${FRAME_NOTARY_PROFILE:-}"
+SPARKLE_PUBLIC_KEY="${FRAME_SPARKLE_PUBLIC_KEY:-}"
+SPARKLE_ACCOUNT="${FRAME_SPARKLE_ACCOUNT:-dewshot-website}"
+SPARKLE_BIN="${FRAME_SWIFT_BUILD_PATH:-$ROOT_DIR/.build}/artifacts/sparkle/Sparkle/bin"
 
 cd "$ROOT_DIR"
 
@@ -17,6 +20,10 @@ if [[ "$PACKAGE_SIGN_IDENTITY" != 'Developer ID Application: '* ]] ||
 fi
 if [[ -z "$NOTARY_PROFILE" ]]; then
     echo "Set FRAME_NOTARY_PROFILE to the local notarytool keychain profile." >&2
+    exit 1
+fi
+if [[ -z "$SPARKLE_PUBLIC_KEY" ]]; then
+    echo "Set FRAME_SPARKLE_PUBLIC_KEY to the public key for the Sparkle signing account." >&2
     exit 1
 fi
 
@@ -49,8 +56,13 @@ DMG_PATH="$WORK_DIR/artifacts/$ARTIFACT_NAME.dmg"
 
 FRAME_APP_VARIANT=production FRAME_APP_SANDBOX=0 FRAME_HARDENED_RUNTIME=1 \
     FRAME_APP_OUTPUT_ROOT="$DMG_STAGE_DIR" FRAME_CODESIGN_IDENTITY="$PACKAGE_SIGN_IDENTITY" \
+    FRAME_SPARKLE_PUBLIC_KEY="$SPARKLE_PUBLIC_KEY" \
     "$PACKAGE_APP_SCRIPT"
 codesign --verify --deep --strict "$APP_DIR"
+if [[ "$("$SPARKLE_BIN/generate_keys" --account "$SPARKLE_ACCOUNT" -p)" != "$SPARKLE_PUBLIC_KEY" ]]; then
+    echo "The Sparkle Keychain public key does not match the key embedded in the app." >&2
+    exit 1
+fi
 if [[ " $(lipo -archs "$APP_DIR/Contents/MacOS/dewShot") " != *' arm64 '* ]]; then
     echo "The website download must support Apple silicon (arm64)." >&2
     exit 1
@@ -89,6 +101,15 @@ xcrun stapler staple "$DMG_PATH"
 xcrun stapler validate "$DMG_PATH"
 spctl --assess --type open --context context:primary-signature --verbose "$DMG_PATH"
 
+APPCAST_DIR="$WORK_DIR/appcast"
+mkdir -p "$APPCAST_DIR"
+cp "$ZIP_PATH" "$APPCAST_DIR/"
+"$SPARKLE_BIN/generate_appcast" --account "$SPARKLE_ACCOUNT" --maximum-deltas 0 \
+    --download-url-prefix "https://github.com/deweyou/dewshot/releases/download/v$FRAME_SHORT_VERSION/" \
+    "$APPCAST_DIR"
+"$SPARKLE_BIN/sign_update" --account "$SPARKLE_ACCOUNT" --verify "$APPCAST_DIR/appcast.xml"
+cp "$APPCAST_DIR/appcast.xml" "$WORK_DIR/artifacts/"
+
 (
     cd "$WORK_DIR/artifacts"
     shasum -a 256 "$(basename "$ZIP_PATH")" "$(basename "$DMG_PATH")" > SHA256SUMS
@@ -100,5 +121,6 @@ cat <<SUMMARY
 Release artifacts created:
   $RELEASE_DIR/$(basename "$ZIP_PATH")
   $RELEASE_DIR/$(basename "$DMG_PATH")
+  $RELEASE_DIR/appcast.xml
   $RELEASE_DIR/SHA256SUMS
 SUMMARY
