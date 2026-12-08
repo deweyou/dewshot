@@ -29,7 +29,7 @@ footer,
   justify-content: space-between;
 }
 nav {
-  min-height: 78px;
+  min-height: 60px;
   border-bottom: 1px solid light-dark(#d8dbd3, #39423c);
 }
 nav a,
@@ -44,8 +44,18 @@ footer a:hover {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 2px;
+  gap: clamp(22px, 4vw, 44px);
   margin-left: auto;
+}
+.nav-links a {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  white-space: nowrap;
+}
+.nav-links [aria-current="page"] {
+  font-weight: 600;
+  text-decoration: underline;
 }
 .brand {
   gap: 10px;
@@ -114,7 +124,7 @@ footer {
 }
 @media (max-width: 740px) {
   nav {
-    min-height: 65px;
+    min-height: 52px;
   }
   .policy {
     margin: 36px auto;
@@ -130,10 +140,10 @@ footer {
     width: 76px;
   }
 }
-@media (max-width: 420px) {
+@media (max-width: 520px) {
   nav:has(.brand) {
     flex-wrap: wrap;
-    padding: 8px 0;
+    padding: 2px 0;
   }
   nav .brand ~ .nav-links {
     order: 1;
@@ -272,7 +282,6 @@ nav .preferences {
   margin-left: 14px;
 }
 .support-email,
-.nav-links a,
 .preferences :is(a, button) {
   display: grid;
   place-items: center;
@@ -288,12 +297,10 @@ nav .preferences {
   display: none;
 }
 .support-email:hover,
-.nav-links a:is(:hover, [aria-current="page"]),
 .preferences :is(a, button):hover {
   background: light-dark(#eaece5, #29322d);
 }
 .support-email svg,
-.nav-links svg,
 .preferences svg {
   width: 20px;
   height: 20px;
