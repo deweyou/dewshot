@@ -42,7 +42,7 @@ scripts/package-release.sh
 
 ## 版本清单与检查更新
 
-中英文网站共用 `website/public/updates/latest.json`。首页主按钮在原位展开下载菜单，其他页面的导航按钮打开显示最新版本的浮层。首个下载包可用前保留 `"release": null`，内页的下载浮层显示下载状态。发布时填入已验收的版本、数字构建号和 DMG、ZIP 的 HTTPS 链接，并核对两个入口都提供正确的格式链接。例如：
+中英文网站共用 `website/public/updates/latest.json`。首页主按钮展开最新版下载菜单，更新日志按条目的 `vX.Y.Z` 匹配下载链接。首个下载包可用前保留 `"release": null`。发布时填入已验收的版本、数字构建号和 DMG、ZIP 的 HTTPS 链接，并核对两种语言的所有下载入口。例如：
 
 ```json
 {
@@ -54,6 +54,8 @@ scripts/package-release.sh
   }
 }
 ```
+
+发布后续版本时，把仍提供下载的上一版 `release` 对象移入同级的 `previousReleases` 数组，再更新 `release`。更新日志的每个版本由相应的清单条目提供下载链接。
 
 App 从同一官网的 `/updates/appcast.xml` 检查更新。Sparkle 验证更新源、ZIP 签名和 App 签名，再按用户确认安装并重启。更新下载期间仍可使用 App，安装和重启等当前捕获流程结束再继续。后台检查和无人值守安装均关闭。部署后核对两种语言的下载入口，再用前一版安装新版，检查版本、应用签名和原有设置。若需撤下更新，部署上一版留存的已签名 appcast 及其对应的官网版本清单，已升级的用户保持当前版本。
 

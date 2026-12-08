@@ -125,6 +125,12 @@ footer {
 .release-entry a {
   font-size: 0.9rem;
 }
+.release-downloads:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+}
 footer {
   padding: 24px 0 38px;
   border-top: 1px solid light-dark(#cdd4cb, #39423c);
@@ -159,7 +165,8 @@ footer {
   }
 }
 
-.home {
+.home,
+.changelog-page {
   min-height: 100svh;
   display: grid;
   grid-template-rows: auto 1fr auto;
@@ -356,7 +363,7 @@ footer {
 .switcher input:focus-visible + span {
   outline: 2px solid #526f60;
 }
-.home footer {
+:is(.home, .changelog-page) footer {
   gap: 12px 24px;
   flex-wrap: wrap;
 }
