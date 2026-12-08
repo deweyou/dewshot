@@ -107,6 +107,9 @@ cp "$ZIP_PATH" "$APPCAST_DIR/"
 "$SPARKLE_BIN/generate_appcast" --account "$SPARKLE_ACCOUNT" --maximum-deltas 0 \
     --download-url-prefix "https://github.com/deweyou/dewshot/releases/download/v$FRAME_SHORT_VERSION/" \
     "$APPCAST_DIR"
+python3 "$ROOT_DIR/scripts/embed-release-notes.py" "$APPCAST_DIR/appcast.xml" \
+    "$FRAME_SHORT_VERSION" "$FRAME_BUILD"
+"$SPARKLE_BIN/sign_update" --account "$SPARKLE_ACCOUNT" "$APPCAST_DIR/appcast.xml"
 "$SPARKLE_BIN/sign_update" --account "$SPARKLE_ACCOUNT" --verify "$APPCAST_DIR/appcast.xml"
 cp "$APPCAST_DIR/appcast.xml" "$WORK_DIR/artifacts/"
 

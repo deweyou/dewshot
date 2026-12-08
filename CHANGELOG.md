@@ -10,6 +10,8 @@
 
 - Add a bilingual website changelog starting with DewShot 1.0.0.
 
+- Show the new version’s release notes in the in-app update dialog before installation.
+
 - Open Draft PRs early for Store releases and patches, then merge after Apple confirms the version is live.
 
 - Use App Store Connect CLI to upload registered Mac packages, sync localized metadata, validate submissions, and check the attached build and review state.

@@ -169,6 +169,7 @@ if [[ "$WEBSITE_UPDATES" == true && -n "$SPARKLE_PUBLIC_KEY" ]]; then
     app_info="$CONTENTS_DIR/Info.plist"
     plutil -insert SUFeedURL -string "$SPARKLE_FEED_URL" "$app_info"
     plutil -insert SUPublicEDKey -string "$SPARKLE_PUBLIC_KEY" "$app_info"
+    plutil -insert CFBundleLocalizations -json '["en","zh-Hans"]' "$app_info"
     plutil -insert SURequireSignedFeed -bool true "$app_info"
     plutil -insert SUVerifyUpdateBeforeExtraction -bool true "$app_info"
     plutil -insert SUEnableAutomaticChecks -bool false "$app_info"
