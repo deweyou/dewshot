@@ -35,7 +35,13 @@
         </h1>
         <p>A lightweight screenshot and screen recording tool for Mac</p>
         <div id="release-download" hidden>
-          <button type="button" class="download" data-download-trigger aria-haspopup="dialog">Download for Mac</button>
+          <details class="download-picker">
+            <summary class="download">Download for Mac</summary>
+            <div class="download-menu">
+              <a data-download-dmg hidden>Download DMG</a>
+              <a data-download-zip hidden>Download ZIP</a>
+            </div>
+          </details>
           <p class="download-requirements"><span class="download-version"></span> · Apple silicon · macOS 26 or later</p>
         </div>
       </div>

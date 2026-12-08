@@ -47,7 +47,38 @@ async function latestRelease() {
   }
 }
 
-async function setupDownloadDialog() {
+function showDownloadLinks(container, release) {
+  for (const format of ["dmg", "zip"]) {
+    if (!release[format]) continue;
+    const link = container.querySelector(`[data-download-${format}]`);
+    link.href = release[format];
+    link.hidden = false;
+  }
+}
+
+function setupHomepageDownload(homepageDownload, release) {
+  const picker = homepageDownload.querySelector(".download-picker");
+  const trigger = picker.querySelector("summary");
+  const menu = picker.querySelector(".download-menu");
+
+  showDownloadLinks(menu, release);
+  homepageDownload.querySelector(".download-version").textContent = release.version;
+  homepageDownload.hidden = false;
+
+  document.addEventListener("click", (event) => {
+    if (!picker.contains(event.target) || menu.contains(event.target)) {
+      picker.open = false;
+    }
+  });
+  picker.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && picker.open) {
+      picker.open = false;
+      trigger.focus();
+    }
+  });
+}
+
+async function setupDownload() {
   const triggers = document.querySelectorAll("[data-download-trigger]");
   if (triggers.length === 0) return;
 
@@ -84,20 +115,10 @@ async function setupDownloadDialog() {
   }
 
   status.textContent = `${copy.version} · v${release.version}`;
-  const dmg = dialog.querySelector("[data-download-dmg]");
-  dmg.href = release.dmg;
-  dmg.hidden = false;
-  if (release.zip) {
-    const zip = dialog.querySelector("[data-download-zip]");
-    zip.href = release.zip;
-    zip.hidden = false;
-  }
+  showDownloadLinks(dialog, release);
 
   const homepageDownload = document.getElementById("release-download");
-  if (homepageDownload) {
-    homepageDownload.querySelector(".download-version").textContent = release.version;
-    homepageDownload.hidden = false;
-  }
+  if (homepageDownload) setupHomepageDownload(homepageDownload, release);
 }
 
-setupDownloadDialog();
+setupDownload();

@@ -12,7 +12,7 @@
 
 - Add Home, Download, and Changelog to the website navigation.
 
-- Show the latest version and both download formats in a website dialog.
+- Show the latest version in the website download dialog and offer DMG and ZIP from the homepage download menu.
 
 - Show the new version’s release notes in the in-app update dialog before installation.
 

@@ -35,7 +35,13 @@
         </h1>
         <p>一款轻巧的 Mac 截图录屏工具</p>
         <div id="release-download" hidden>
-          <button type="button" class="download" data-download-trigger aria-haspopup="dialog">下载 Mac 版</button>
+          <details class="download-picker">
+            <summary class="download">下载 Mac 版</summary>
+            <div class="download-menu">
+              <a data-download-dmg hidden>下载 DMG</a>
+              <a data-download-zip hidden>下载 ZIP</a>
+            </div>
+          </details>
           <p class="download-requirements"><span class="download-version"></span> · Apple 芯片 · macOS 26 或更高版本</p>
         </div>
       </div>

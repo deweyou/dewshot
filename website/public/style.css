@@ -217,6 +217,49 @@ footer {
   font-size: 0.85rem;
   margin-top: 6px;
 }
+.download-picker {
+  position: relative;
+  display: inline-block;
+}
+.download-picker summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  list-style: none;
+}
+.download-picker summary::-webkit-details-marker {
+  display: none;
+}
+.download-picker summary::after {
+  width: 6px;
+  height: 6px;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  content: "";
+  transform: translateY(-2px) rotate(45deg);
+}
+.download-menu {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(100% + 6px);
+  inset-inline: 0;
+  min-width: max-content;
+  padding: 4px;
+  border: 1px solid light-dark(#d8dbd3, #39423c);
+  border-radius: 10px;
+  background: light-dark(#faf9f5, #212823);
+  box-shadow: 0 6px 18px #101b1426;
+  text-align: start;
+}
+.download-menu a:not([hidden]) {
+  display: block;
+  padding: 7px 10px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+.download-menu a:is(:hover, :focus-visible) {
+  background: light-dark(#eaece5, #29322d);
+}
 .download-dialog {
   width: min(380px, calc(100% - 32px));
   padding: 0;
