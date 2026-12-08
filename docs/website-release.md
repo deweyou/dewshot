@@ -31,8 +31,9 @@ scripts/package-release.sh
 
 1. 在干净的 Mac 或测试账户验证打开 DMG、安装、首次启动和授权，走通截图、录屏、保存和历史。用上一官网版本或同身份的较低 build 测 Sparkle 的发现、下载、替换和重启。使用本机测试源时，保留正式 ZIP 原样，并记录测试源和基线。全新安装与跨签名迁移分别记录权限结果。
 2. 验收通过后，核对 tag `vX.Y.Z` 和已有 Draft Release。用 `gh release create "v$VERSION" --draft --target "$CANDIDATE_SHA"` 为候选创建草稿，用 `gh release upload` 上传验收过的 DMG、ZIP 和 `SHA256SUMS`。发现 tag 已指向其他提交时，先查明来源和发布状态。
-3. 候选验收通过并获准公开后，创建或核对指向出包 SHA 的 tag，再公开 GitHub Release。下载公开的 DMG 和 ZIP 并校验 SHA-256。把签名的 `appcast.xml` 原样放入 `website/public/updates/`，更新 `latest.json` 和[双语更新日志](../website/app/content/changelog.json)，再按[官网部署步骤](development.md#product-website)生成并发布。核对官网的下载入口、更新日志和 App 的实际更新源。
-4. 确认官网上线后，核对 Draft PR 中候选 SHA 之后的提交，排除随版尚未发布的产品代码。把本次条目移到带实际日期的 changelog 版本段，保留其他 Unreleased 条目。转正 Draft PR，检查当前 PR SHA 的 CI，按仓库规则合回 `main`。
+3. 候选验收通过并获准公开后，创建或核对指向出包 SHA 的 tag，再公开 GitHub Release。下载公开的 DMG 和 ZIP 并校验 SHA-256。
+4. 把签名的 `appcast.xml` 原样放入 `website/public/updates/`，用已核验的公开下载地址更新 `latest.json`，填写[双语更新日志](../website/app/content/changelog.json)的发布日期和 GitHub Release 链接。把仓库本次条目移到带实际日期的 changelog 版本段，保留其他 Unreleased 条目。将这些文件提交到同一条 Draft PR。
+5. 核对出包 SHA 之后的提交，确认发布 PR 的产品代码与验收的候选一致。生成并检查官网静态产物，检查最终 PR SHA 的 CI 后转正并合入 `main`。按[官网部署流程](development.md#product-website)跟进 Cloudflare 生产构建，核对部署对应的 `main` 提交、两种语言的下载入口和正式 `/updates/appcast.xml`。如部署失败，检查构建日志和当前线上版本，再修复并重新触发部署。
 
 ## 持续推进与交接
 
@@ -57,7 +58,7 @@ scripts/package-release.sh
 
 发布后续版本时，把仍提供下载的上一版 `release` 对象移入同级的 `previousReleases` 数组，再更新 `release`。更新日志的每个版本由相应的清单条目提供下载链接。
 
-App 从同一官网的 `/updates/appcast.xml` 检查更新。Sparkle 验证更新源、ZIP 签名和 App 签名，再按用户确认安装并重启。更新下载期间仍可使用 App，安装和重启等当前捕获流程结束再继续。后台检查和无人值守安装均关闭。部署后核对两种语言的下载入口，再用前一版安装新版，检查版本、应用签名和原有设置。若需撤下更新，部署上一版留存的已签名 appcast 及其对应的官网版本清单，已升级的用户保持当前版本。
+App 从同一官网的 `/updates/appcast.xml` 检查更新。Sparkle 验证更新源、ZIP 签名和 App 签名，再按用户确认安装并重启。更新下载期间仍可使用 App，安装和重启等当前捕获流程结束再继续。后台检查和无人值守安装均关闭。部署后核对两种语言的下载入口，再用前一版安装新版，检查版本、应用签名和原有设置。若需撤下更新，通过 PR 恢复上一版留存的已签名 appcast 及其对应的官网版本清单，让 Cloudflare 随合入部署，已升级的用户保持当前版本。
 
 更新检查只在用户点击按钮时请求 appcast，不发送系统概况和安装标识。当前没有需要独立计算的产品指标，因此不开新埋点。
 

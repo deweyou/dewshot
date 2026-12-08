@@ -9,5 +9,6 @@ description: 在本机筹备或继续 DewShot 官网版发布，确认更新日�
 2. 从审阅过的 SHA 建发布分支，在本机更新版本、build、仓库 `CHANGELOG.md` 和官网中英文 changelog。首批提交推送后，创建或复用指向 `main` 的 Draft PR，记录候选版本、build、SHA 和验收进度。候选返工留在同一分支，修改出包内容后递增 build。
 3. 按[确认更新日志](../../../docs/website-release.md#确认更新日志)把实际新增或修改的文案发给用户。等待期间继续 Draft PR 和 CI 等独立步骤。
 4. 文案确认且候选 SHA 的 CI 通过后，在[本机打包](../../../docs/website-release.md#本机发包)、签名和公证。恢复已有候选时先核对 SHA、build 和校验和，复用符合条件的本机产物。按 SOP 验收 DMG 安装和 Sparkle 更新。
-5. 验收通过后，用 `gh` 上传产物到 Draft Release。获准发布后，将版本 tag 指向出包 SHA，公开 GitHub Release、核验下载，再部署官网清单。确认官网上线后，核对候选 SHA 之后的改动，转正 Draft PR 并合入 `main`。
-6. 按[持续推进与交接](../../../docs/website-release.md#持续推进与交接)执行。等待时继续独立步骤。需要用户登录、授权或真机操作时，说明卡在哪一步、具体要做什么、完成后如何继续。
+5. 验收通过后，用 `gh` 上传产物到 Draft Release。获准发布后，将版本 tag 指向出包 SHA，公开 GitHub Release，下载公开产物并核验校验和。
+6. 在同一条发布 PR 中提交 `latest.json`、签名的 `appcast.xml` 和更新日志。核对出包后补入的差异和最终 PR SHA 的 CI，转正并合入 `main`。等待 Cloudflare 自动部署，验收线上下载入口和 Sparkle 更新源。
+7. 按[持续推进与交接](../../../docs/website-release.md#持续推进与交接)执行。等待时继续独立步骤。需要用户登录、授权或真机操作时，说明卡在哪一步、具体要做什么、完成后如何继续。

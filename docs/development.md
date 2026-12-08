@@ -280,5 +280,8 @@ local Workers preview with `npm run preview`. Nuxt prerenders both languages
 into `.output/public/`, including the sitemap and the update files copied from
 `public/updates/`. Check direct navigation, language and theme controls, and both download formats.
 
-Run `npm run deploy` from `website/` with access to the Cloudflare Worker `dewshot`.
-Wrangler publishes the generated static files. Website deployments are independent of the macOS release.
+The Cloudflare Worker `dewshot` watches `website/*` on `main`. Workers Builds runs
+`npm run generate` from `website/`, then `npx wrangler deploy` publishes `.output/public/`.
+Check the production deployment against the merged commit. For a macOS release,
+merge the download manifest and signed appcast in the same PR. See the
+[website release procedure](website-release.md#打包验收和上架).
