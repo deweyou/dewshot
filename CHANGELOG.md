@@ -16,6 +16,8 @@
 
 - Link to each published version’s DMG and ZIP from its website changelog entry.
 
+- Build the website with Nuxt and shadcn-vue, prerender both languages, and share release-note copy with the app updater.
+
 - Show the new version’s release notes in the in-app update dialog before installation.
 
 - Open Draft PRs early for Store releases and patches, then merge after Apple confirms the version is live.

@@ -31,7 +31,7 @@ scripts/package-release.sh
 
 1. 在干净的 Mac 或测试账户验证打开 DMG、安装、首次启动和授权，走通截图、录屏、保存和历史。用上一官网版本或同身份的较低 build 测 Sparkle 的发现、下载、替换和重启。使用本机测试源时，保留正式 ZIP 原样，并记录测试源和基线。全新安装与跨签名迁移分别记录权限结果。
 2. 验收通过后，核对 tag `vX.Y.Z` 和已有 Draft Release。用 `gh release create "v$VERSION" --draft --target "$CANDIDATE_SHA"` 为候选创建草稿，用 `gh release upload` 上传验收过的 DMG、ZIP 和 `SHA256SUMS`。发现 tag 已指向其他提交时，先查明来源和发布状态。
-3. 候选验收通过并获准公开后，创建或核对指向出包 SHA 的 tag，再公开 GitHub Release。下载公开的 DMG 和 ZIP 并校验 SHA-256。将签名的 `appcast.xml` 原样部署到官网，同时更新 `latest.json` 和[中文](../website/public/changelog/index.html)、[英文](../website/public/en/changelog/index.html)更新日志。两种语言都用实际发布日期，按新到旧排列。核对官网的下载入口、更新日志和 App 的实际更新源。
+3. 候选验收通过并获准公开后，创建或核对指向出包 SHA 的 tag，再公开 GitHub Release。下载公开的 DMG 和 ZIP 并校验 SHA-256。把签名的 `appcast.xml` 原样放入 `website/public/updates/`，更新 `latest.json` 和[双语更新日志](../website/app/content/changelog.json)，再按[官网部署步骤](development.md#product-website)生成并发布。核对官网的下载入口、更新日志和 App 的实际更新源。
 4. 确认官网上线后，核对 Draft PR 中候选 SHA 之后的提交，排除随版尚未发布的产品代码。把本次条目移到带实际日期的 changelog 版本段，保留其他 Unreleased 条目。转正 Draft PR，检查当前 PR SHA 的 CI，按仓库规则合回 `main`。
 
 ## 持续推进与交接
@@ -61,6 +61,6 @@ App 从同一官网的 `/updates/appcast.xml` 检查更新。Sparkle 验证更�
 
 更新检查只在用户点击按钮时请求 appcast，不发送系统概况和安装标识。当前没有需要独立计算的产品指标，因此不开新埋点。
 
-官网更新日志从 DewShot 1.0.0 开始记录。条目标题使用 `vX.Y.Z`。公开 GitHub Release 后填实际发布日期与链接。维护时核对中英文版本、日期和 GitHub 链接一致。此页面没有独立的产品测量需求。
+官网更新日志从 DewShot 1.0.0 开始记录，按新到旧排列。用 `version` 记录版本号，其下的 `notes` 包含 `zh-Hans` 和 `en` 两份正文。公开 GitHub Release 后填写实际发布日期 `publishedAt`（`YYYY-MM-DD`）和 `githubURL`。此页面没有独立的产品测量需求。
 
-本机打包会按版本从官网中英文 changelog 的 `data-release-notes` 内容块提取正文，嵌入对应 build 的 `appcast.xml` 并重新签名。正文支持段落、列表、强调和行内代码，发布日期和 GitHub 链接写在内容块外。官网包声明英语和简体中文，Sparkle 按 macOS 语言偏好选用说明。验收时检查弹窗显示的版本和语言。检查更新沿用同一个 appcast 请求，说明展示无需新增埋点。
+本机打包按版本读取同一份双语更新日志，将正文嵌入对应 build 的 `appcast.xml` 并重新签名。官网包声明英语和简体中文，Sparkle 按 macOS 语言偏好选用说明。验收时检查弹窗显示的版本和语言。检查更新沿用同一个 appcast 请求，说明展示无需新增埋点。

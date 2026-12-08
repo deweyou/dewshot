@@ -273,8 +273,12 @@ sentry-cli debug-files upload --org dewey-ou --project dewshot-macos "$DEWSHOT_D
 
 ## Product website
 
-The Cloudflare Worker `dewshot` serves the static files in `website/public/`.
-Preview them from the repository root with `python3 -m http.server --directory website/public`.
-After checking the home page, support email link, and privacy link, deploy with
-`npx wrangler deploy --config website/wrangler.jsonc` using an account with Workers write access.
-Website deployments are independent of the macOS release.
+The Nuxt site lives in `website/`. Use Node.js 24 and run `npm ci` there.
+Use `npm run dev` while editing. To verify the deployment output, run
+`npm run typecheck`, `npm run generate`, and `npm run check:static`. Start the
+local Workers preview with `npm run preview`. Nuxt prerenders both languages
+into `.output/public/`, including the sitemap and the update files copied from
+`public/updates/`. Check direct navigation, language and theme controls, and both download formats.
+
+Run `npm run deploy` from `website/` with access to the Cloudflare Worker `dewshot`.
+Wrangler publishes the generated static files. Website deployments are independent of the macOS release.

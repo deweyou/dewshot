@@ -2,66 +2,33 @@
 
 import argparse
 from html import escape
-from html.parser import HTMLParser
+import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
 
 SPARKLE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
 XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
-WEBSITE = Path(__file__).resolve().parent.parent / "website/public"
-NOTE_TAGS = {"p", "ul", "ol", "li", "strong", "em", "code"}
+CHANGELOG = Path(__file__).resolve().parent.parent / "website/app/content/changelog.json"
 
 
-class ReleaseNotes(HTMLParser):
-    def __init__(self, article_id):
-        super().__init__()
-        self.article_id = article_id
-        self.in_release = False
-        self.in_notes = False
-        self.html = []
-        self.text = []
-        self.blocks = 0
+def notes_for_version(version):
+    entries = json.loads(CHANGELOG.read_text(encoding="utf-8"))
+    matches = [entry for entry in entries if entry["version"] == version]
+    if len(matches) != 1:
+        raise ValueError(f"Expected one changelog entry for v{version} in {CHANGELOG}")
 
-    def handle_starttag(self, tag, attrs):
-        attributes = dict(attrs)
-        if tag == "article":
-            self.in_release = attributes.get("id") == self.article_id
-        if self.in_notes:
-            if tag not in NOTE_TAGS:
-                raise ValueError(f"Unexpected <{tag}> in release notes")
-            self.html.append(f"<{tag}>")
-        elif self.in_release and tag == "div" and "data-release-notes" in attributes:
-            self.in_notes = True
-            self.blocks += 1
-
-    def handle_endtag(self, tag):
-        if self.in_notes:
-            if tag == "div":
-                self.in_notes = False
-            elif tag in NOTE_TAGS:
-                self.html.append(f"</{tag}>")
-            else:
-                raise ValueError(f"Unexpected </{tag}> in release notes")
-        if tag == "article":
-            self.in_release = False
-
-    def handle_data(self, data):
-        if self.in_notes:
-            self.html.append(escape(data))
-            self.text.append(data)
-
-
-def notes_from_page(page, version):
-    parser = ReleaseNotes(f"v{version}")
-    try:
-        parser.feed(page.read_text(encoding="utf-8"))
-        parser.close()
-        if parser.blocks != 1 or parser.in_notes or not "".join(parser.text).strip():
-            raise ValueError(f"Expected one nonempty release notes block for v{version}")
-    except ValueError as error:
-        raise ValueError(f"{page}: {error}") from error
-    return "".join(parser.html).strip()
+    notes = {}
+    for language in ("en", "zh-Hans"):
+        copy = matches[0]["notes"][language]
+        summary, changes, requirements = copy["summary"], copy["changes"], copy.get("requirements")
+        if not summary.strip() or not changes or not all(change.strip() for change in changes):
+            raise ValueError(f"Missing {language} release notes for v{version}")
+        bullets = "".join(f"<li>{escape(change)}</li>" for change in changes)
+        notes[language] = f"<p>{escape(summary)}</p><ul>{bullets}</ul>"
+        if requirements:
+            notes[language] += f"<p>{escape(requirements)}</p>"
+    return notes
 
 
 def main():
@@ -84,11 +51,8 @@ def main():
         if len(items) != 1:
             raise ValueError(f"Expected one appcast item for {args.version} ({args.build})")
 
-        notes = {
-            "en": notes_from_page(WEBSITE / "en/changelog/index.html", args.version),
-            "zh-Hans": notes_from_page(WEBSITE / "changelog/index.html", args.version),
-        }
-    except (OSError, ValueError, ET.ParseError) as error:
+        notes = notes_for_version(args.version)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, ET.ParseError) as error:
         parser.exit(1, f"{error}\n")
 
     item = items[0]

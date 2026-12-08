@@ -8,3 +8,8 @@ DerivedData/
 xcuserdata/
 
 .local/telemetry/
+/website/.nuxt/
+/website/.output/
+/website/dist
+/website/.wrangler/
+/website/node_modules/

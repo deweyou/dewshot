@@ -1,3 +1,59 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-ring: var(--primary);
+  --radius: 10px;
+}
+
+:root {
+  --background: light-dark(#faf9f5, #171b18);
+  --foreground: light-dark(#212c27, #e8eee9);
+  --popover: light-dark(#faf9f5, #212823);
+  --primary: light-dark(#233b30, #c8e3d1);
+  --primary-foreground: light-dark(#fff, #182820);
+  --accent: light-dark(#eaece5, #29322d);
+  --border: light-dark(#d8dbd3, #39423c);
+}
+
+.download-trigger {
+  gap: 8px;
+  margin-top: 20px;
+  min-height: 42px;
+  padding-inline: 20px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.download-menu {
+  border-color: var(--border);
+  border-radius: 10px;
+}
+
+.download-menu [role="menuitem"] {
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.download-menu [role="menuitem"][data-highlighted] {
+  background: var(--accent);
+}
+
 :root {
   color-scheme: light dark;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
@@ -10,6 +66,8 @@
 }
 body {
   margin: 0;
+}
+#__nuxt {
   min-height: 100svh;
   display: grid;
   grid-template-rows: auto 1fr auto;
@@ -165,72 +223,9 @@ footer {
   font-size: clamp(1rem, 1.35vw, 1.18rem);
   margin: 14px 0 0;
 }
-.download {
-  display: inline-block;
-  margin-top: 20px;
-  padding: 8px 20px;
-  border: 0;
-  border-radius: 10px;
-  background: light-dark(#233b30, #c8e3d1);
-  color: light-dark(#fff, #182820);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-.download:hover {
-  background: light-dark(#345143, #e1f0e6);
-}
-.download:focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
-}
 .identity .download-requirements {
   font-size: 0.85rem;
   margin-top: 6px;
-}
-.download-picker {
-  position: relative;
-  display: inline-block;
-}
-.download-picker summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  list-style: none;
-}
-.download-picker summary::-webkit-details-marker {
-  display: none;
-}
-.download-picker summary::after {
-  width: 6px;
-  height: 6px;
-  border-right: 2px solid;
-  border-bottom: 2px solid;
-  content: "";
-  transform: translateY(-2px) rotate(45deg);
-}
-.download-menu {
-  position: absolute;
-  z-index: 1;
-  inset-block-start: calc(100% + 6px);
-  inset-inline: 0;
-  min-width: max-content;
-  padding: 4px;
-  border: 1px solid light-dark(#d8dbd3, #39423c);
-  border-radius: 10px;
-  background: light-dark(#faf9f5, #212823);
-  box-shadow: 0 6px 18px #101b1426;
-  text-align: start;
-}
-.download-menu a:not([hidden]) {
-  display: block;
-  padding: 7px 10px;
-  border-radius: 6px;
-  text-decoration: none;
-}
-.download-menu a:is(:hover, :focus-visible) {
-  background: light-dark(#eaece5, #29322d);
 }
 .gallery {
   width: 100%;
