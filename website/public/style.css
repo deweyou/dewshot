@@ -44,12 +44,8 @@ footer a:hover {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: clamp(14px, 3vw, 30px);
+  gap: 2px;
   margin-left: auto;
-}
-.nav-links [aria-current="page"] {
-  font-weight: 600;
-  text-decoration: underline;
 }
 .brand {
   gap: 10px;
@@ -134,7 +130,7 @@ footer {
     width: 76px;
   }
 }
-@media (max-width: 520px) {
+@media (max-width: 420px) {
   nav:has(.brand) {
     flex-wrap: wrap;
     padding: 8px 0;
@@ -276,6 +272,7 @@ nav .preferences {
   margin-left: 14px;
 }
 .support-email,
+.nav-links a,
 .preferences :is(a, button) {
   display: grid;
   place-items: center;
@@ -291,10 +288,12 @@ nav .preferences {
   display: none;
 }
 .support-email:hover,
+.nav-links a:is(:hover, [aria-current="page"]),
 .preferences :is(a, button):hover {
   background: light-dark(#eaece5, #29322d);
 }
 .support-email svg,
+.nav-links svg,
 .preferences svg {
   width: 20px;
   height: 20px;
