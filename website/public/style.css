@@ -30,13 +30,11 @@ footer,
 }
 nav {
   min-height: 60px;
-  border-bottom: 1px solid light-dark(#d8dbd3, #39423c);
 }
 nav a,
 footer a {
   text-decoration: none;
 }
-nav a:hover,
 footer a:hover {
   text-decoration: underline;
 }
@@ -51,11 +49,14 @@ footer a:hover {
   display: flex;
   min-height: 36px;
   align-items: center;
+  color: light-dark(#536059, #b4c2b8);
   white-space: nowrap;
+}
+.nav-links a:is(:hover, [aria-current="page"]) {
+  color: light-dark(#244c39, #b3dfc2);
 }
 .nav-links [aria-current="page"] {
   font-weight: 600;
-  text-decoration: underline;
 }
 .brand {
   gap: 10px;
