@@ -42,14 +42,15 @@ scripts/package-release.sh
 
 ## 版本清单与检查更新
 
-中英文网站共用 `website/public/updates/latest.json`。首个下载包可用前保留 `"release": null`，导航里的「下载」会指向首页的下载状态。发布时将清单更新为已验收的版本、数字构建号和 HTTPS 下载链接。导航和首页按钮共用这个链接，例如：
+中英文网站共用 `website/public/updates/latest.json`。导航和首页的下载按钮打开同一个浮层。首个下载包可用前保留 `"release": null`，浮层显示下载状态。发布时填入已验收的版本、数字构建号和 DMG、ZIP 的 HTTPS 链接，并核对浮层中的两个入口。例如：
 
 ```json
 {
   "release": {
     "version": "1.0.0",
     "build": 4,
-    "downloadURL": "https://github.com/deweyou/dewshot/releases/download/v1.0.0/dewShot-1.0.0-build.4.dmg"
+    "downloadURL": "https://github.com/deweyou/dewshot/releases/download/v1.0.0/dewShot-1.0.0-build.4.dmg",
+    "zipURL": "https://github.com/deweyou/dewshot/releases/download/v1.0.0/dewShot-1.0.0-build.4.zip"
   }
 }
 ```

@@ -10,7 +10,7 @@
     <title>DewShot · Screenshots and screen recording for Mac</title>
     <link rel="icon" href="/assets/dewshot-logo.svg" />
     <script src="/theme.js"></script>
-    <script src="/release.js" defer></script>
+    <script src="/download.js" defer></script>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body class="home">
@@ -18,7 +18,7 @@
       <nav aria-label="Main navigation">
         <div class="nav-links">
           <a href="/en/" aria-current="page">Home</a>
-          <a href="/en/#download" data-download-link>Download</a>
+          <button type="button" data-download-trigger aria-haspopup="dialog">Download</button>
           <a href="/en/changelog/">Changelog</a>
         </div>
       </nav>
@@ -34,12 +34,9 @@
           />
         </h1>
         <p>A lightweight screenshot and screen recording tool for Mac</p>
-        <div id="download" tabindex="-1">
-          <div id="release-download" hidden>
-            <a class="download">Download for Mac</a>
-            <p class="download-requirements"><span class="download-version"></span> · Apple silicon · macOS 26 or later</p>
-          </div>
-          <p class="download-unavailable">The Mac download will be available soon.</p>
+        <div id="release-download" hidden>
+          <button type="button" class="download" data-download-trigger aria-haspopup="dialog">Download for Mac</button>
+          <p class="download-requirements"><span class="download-version"></span> · Apple silicon · macOS 26 or later</p>
         </div>
       </div>
       <section class="gallery" aria-label="App preview">

@@ -12,6 +12,8 @@
 
 - Add Home, Download, and Changelog to the website navigation.
 
+- Show the latest version and both download formats in a website dialog.
+
 - Show the new version’s release notes in the in-app update dialog before installation.
 
 - Open Draft PRs early for Store releases and patches, then merge after Apple confirms the version is live.

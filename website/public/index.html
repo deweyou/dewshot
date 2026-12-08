@@ -10,7 +10,7 @@
     <title>DewShot · Mac 截图与录屏</title>
     <link rel="icon" href="/assets/dewshot-logo.svg" />
     <script src="/theme.js"></script>
-    <script src="/release.js" defer></script>
+    <script src="/download.js" defer></script>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body class="home">
@@ -18,7 +18,7 @@
       <nav aria-label="主导航">
         <div class="nav-links">
           <a href="/" aria-current="page">主页</a>
-          <a href="/#download" data-download-link>下载</a>
+          <button type="button" data-download-trigger aria-haspopup="dialog">下载</button>
           <a href="/changelog/">更新日志</a>
         </div>
       </nav>
@@ -34,12 +34,9 @@
           />
         </h1>
         <p>一款轻巧的 Mac 截图录屏工具</p>
-        <div id="download" tabindex="-1">
-          <div id="release-download" hidden>
-            <a class="download">下载 Mac 版</a>
-            <p class="download-requirements"><span class="download-version"></span> · Apple 芯片 · macOS 26 或更高版本</p>
-          </div>
-          <p class="download-unavailable">官网版即将开放下载。</p>
+        <div id="release-download" hidden>
+          <button type="button" class="download" data-download-trigger aria-haspopup="dialog">下载 Mac 版</button>
+          <p class="download-requirements"><span class="download-version"></span> · Apple 芯片 · macOS 26 或更高版本</p>
         </div>
       </div>
       <section class="gallery" aria-label="产品界面预览">
