@@ -62,7 +62,7 @@ function setupHomepageDownload(homepageDownload, release) {
   const menu = picker.querySelector(".download-menu");
 
   showDownloadLinks(menu, release);
-  homepageDownload.querySelector(".download-version").textContent = release.version;
+  homepageDownload.querySelector(".download-version").textContent = `v${release.version}`;
   homepageDownload.hidden = false;
 
   document.addEventListener("click", (event) => {
