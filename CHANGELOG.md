@@ -6,7 +6,7 @@
 
 - Prepare a bilingual website download for macOS and require Developer ID signing and notarization for direct distribution packages.
 
-- Make website distribution the default release skill path, with an early Draft PR and GitHub Release verification before updating the website.
+- Make website distribution the default release skill path. Open a Draft PR early, confirm changelog copy before packaging, and verify the GitHub Release before updating the website.
 
 - Add a bilingual website changelog starting with DewShot 1.0.0.
 

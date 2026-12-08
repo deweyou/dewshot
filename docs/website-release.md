@@ -8,6 +8,10 @@ DewShot 当前只通过官网分发。GitHub Releases 托管签名和公证后�
 2. 在已确认的发布分支提交并推送首批内容，使用 `gh pr list` 查重，再用 `gh pr create --draft` 建立指向 `main` 的 Draft PR。正文记录候选 SHA、版本、build、CI、产物和验收结果。发布期间继续更新这条 PR。
 3. 用 `gh pr checks` 核对候选 SHA 对应的 CI。数字 build 在官网候选间递增，Sparkle 按 `CFBundleVersion` 比较版本。重试前先核对已有 SHA 和产物。复用同一候选时沿用原 build，修改出包内容后分配下一号。沿用 production bundle ID `dev.deweyou.dewshot`，并核对包的遥测配置与官网隐私说明。
 
+## 确认更新日志
+
+写好仓库 `CHANGELOG.md` 和官网中英文更新日志后，在对话中展示本次新增或修改的实际文案，请用户确认。收到明确确认后，记录确认的文案版本，再启动正式打包或上传已有候选。等待期间可以更新 Draft PR、检查 CI 和准备独立步骤。恢复发布时可以沿用对同一版文案的确认。若改动影响已确认的内容或发布范围，先展示差异并重新确认。补录实际发布日期和已核验的下载链接可继续按发布步骤完成。
+
 ## 云端发包
 
 当前仓库的 GitHub Actions 已覆盖 CI 构建。正式发布 workflow 和发布凭据配置就绪后，默认使用 GitHub 托管的 Apple 芯片 macOS runner。配置期间按[本机发包](#本机发包)交付已授权的版本。
