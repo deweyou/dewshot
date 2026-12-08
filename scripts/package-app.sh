@@ -15,6 +15,10 @@ case "$APP_SANDBOX" in
         ;;
 esac
 APP_OUTPUT_ROOT="${FRAME_APP_OUTPUT_ROOT:-$DEFAULT_OUTPUT_ROOT}"
+WEBSITE_UPDATES=true
+if [[ "$APP_SANDBOX" == 1 ]]; then
+    WEBSITE_UPDATES=false
+fi
 
 case "${1:-}" in
     "")
@@ -63,6 +67,7 @@ FRAME_APP_VARIANT=$APP_VARIANT
 FRAME_APP_NAME=$APP_NAME
 FRAME_BUNDLE_ID=$BUNDLE_IDENTIFIER
 FRAME_APP_PATH=$APP_DIR
+FRAME_WEBSITE_UPDATES=$WEBSITE_UPDATES
 CONFIGURATION
     exit 0
 fi
@@ -107,6 +112,8 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
     <string>$FRAME_SHORT_VERSION</string>
     <key>CFBundleVersion</key>
     <string>$FRAME_BUILD</string>
+    <key>FrameWebsiteUpdatesEnabled</key>
+    <$WEBSITE_UPDATES/>
     <key>UTExportedTypeDeclarations</key>
     <array>
         <dict>

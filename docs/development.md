@@ -34,6 +34,8 @@ Production candidates follow the [release and patch SOP](release.md).
 
 ## Mac App Store and TestFlight
 
+This lane is paused. Follow the [website release runbook](website-release.md) for current release acceptance.
+
 The Store package uses the production App ID `dev.deweyou.dewshot` with
 App Sandbox enabled. Have the App Store Connect app record and these signing
 assets ready before building for TestFlight:

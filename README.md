@@ -19,11 +19,11 @@ The website download requires an Apple silicon Mac with macOS 26 or later. Downl
 
 1. Open the app and follow the welcome window to grant Screen Recording access. Set the screenshot and recording shortcuts there too. A conflict is shown beside the affected shortcut. Get Started becomes available once screen access is granted and both shortcuts are ready. Selecting it adds DewShot to the menu bar and activates the global shortcuts. Closing setup early resumes it on the next launch.
 2. Press `⌘⇧A` for a screenshot or `⌘⇧R` to start a recording. Both actions are also in the menu bar.
-3. Use the corner preview to copy or save the result. The TestFlight build asks you to choose a folder on the first save.
+3. Use the corner preview to copy or save the result.
 
 Screenshots and recordings are processed on your Mac. No account is required to use DewShot.
 
-The App Store and TestFlight welcome screen preselects sharing of feature usage, operation timings, and crash diagnostics. You can switch sharing off before selecting Get Started or later in Settings → Privacy & Permissions.
+Use Settings → General → Software Updates to check for a newer website release. Sharing of feature usage, operation timings, and crash diagnostics is controlled in Settings → Privacy & Permissions.
 
 ## Menu bar and previews
 

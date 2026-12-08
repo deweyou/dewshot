@@ -25,7 +25,7 @@ and desktop interactions use the [local test boundaries](docs/testing.md#ci-expe
 For local GUI iteration, use the signed development variant and the
 [local installation flow](docs/development.md#manual-smoke-test). For sandbox
 behavior, use the [sandbox smoke test](docs/development.md#sandbox-smoke-test).
-For release acceptance, use the [designated TestFlight build](docs/development.md#mac-app-store-and-testflight).
+For release acceptance, use the [designated website DMG](docs/website-release.md#打包验收和上架).
 Report the build tested and the interaction observed. Replace a local Dev app
 when the requested verification calls for it and installation is authorized.
 
@@ -53,18 +53,12 @@ Screen Recording permission is tied to the app identity and code signature.
 For repeat GUI testing, keep the same Apple Development identity, development
 bundle identifier, and installed path. See [macOS Permissions](docs/permissions.md).
 
-## Store releases
-
-Use the [release skill](.agents/skills/release/SKILL.md) for a major or minor version
-and the [patch skill](.agents/skills/patch/SKILL.md) for a published version fix.
-Their shared [SOP](docs/release.md) owns the temporary branch exceptions, build
-records, bilingual user notes, Apple status check and post-publication merge-back.
-
 ## Website releases
 
-Use the [website release SOP](docs/website-release.md) for direct macOS downloads.
+Use the [website release SOP](docs/website-release.md) for current releases.
 Verify Developer ID signing, notarization and the published DMG before deploying
-the download link.
+the download link and latest-version manifest. The [Mac App Store SOP](docs/release.md)
+and its release and patch skills are retained for historical candidates and future Store work.
 
 ## Git Hygiene
 

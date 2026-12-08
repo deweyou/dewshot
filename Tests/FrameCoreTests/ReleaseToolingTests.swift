@@ -27,6 +27,7 @@ final class ReleaseToolingTests: XCTestCase {
         XCTAssertTrue(result.stdout.contains("FRAME_APP_VARIANT=production"), result.diagnosticOutput)
         XCTAssertTrue(result.stdout.contains("FRAME_APP_NAME=dewShot"), result.diagnosticOutput)
         XCTAssertTrue(result.stdout.contains("FRAME_BUNDLE_ID=dev.deweyou.dewshot"), result.diagnosticOutput)
+        XCTAssertTrue(result.stdout.contains("FRAME_WEBSITE_UPDATES=true"), result.diagnosticOutput)
         XCTAssertTrue(
             result.stdout.contains("FRAME_APP_PATH=\(repositoryRoot.path)/.build/app/dewShot.app"),
             result.diagnosticOutput
@@ -64,6 +65,7 @@ final class ReleaseToolingTests: XCTestCase {
         )
 
         XCTAssertEqual(result.exitCode, 0, result.diagnosticOutput)
+        XCTAssertTrue(result.stdout.contains("FRAME_WEBSITE_UPDATES=false"), result.diagnosticOutput)
         XCTAssertTrue(
             result.stdout.contains("FRAME_APP_PATH=\(repositoryRoot.path)/.build/app-sandbox/dewShot Dev.app"),
             result.diagnosticOutput

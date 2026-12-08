@@ -1,6 +1,6 @@
 # Mac App Store 发包规范
 
-本规范用于通过 TestFlight 验收并在 Mac App Store 发布的版本。官网下载使用[官网发布规范](website-release.md)。
+TestFlight 和 Mac App Store 当前暂停。此规范保留供追溯历史候选及未来恢复商店分发。当前版本按[官网发布规范](website-release.md)交付。
 [release](../.agents/skills/release/SKILL.md) 从审阅 main 的差异开始；
 [patch](../.agents/skills/patch/SKILL.md) 从确认问题及已上架基线开始。
 两个流程按[持续推进与交接](#持续推进与交接)执行。恢复时先查当前分支、远端候选记录和 Apple 状态。

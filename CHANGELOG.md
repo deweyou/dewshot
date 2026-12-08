@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use the website as the default distribution channel. Check for newer website releases from General Settings and open the download page when an update is available.
+
 - Prepare a bilingual website download for macOS and require Developer ID signing and notarization for direct distribution packages.
 
 - Open Draft PRs early for Store releases and patches, then merge after Apple confirms the version is live.

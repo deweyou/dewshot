@@ -528,6 +528,9 @@ private struct GeneralSettingsView: View {
                     }
                 }
             }
+            if Bundle.main.object(forInfoDictionaryKey: "FrameWebsiteUpdatesEnabled") as? Bool == true {
+                WebsiteUpdateSettingsView(strings: strings)
+            }
             SettingsControlGroup {
                 SettingsLinkRow(title: strings.settingsContactSupport, symbol: "envelope",
                                 destination: URL(string: "mailto:deweyou97@gmail.com")!)
@@ -577,6 +580,51 @@ private struct GeneralSettingsView: View {
         guard !CaptureSaveDirectory.isSandboxed else { return nil }
         let directory = (try? SettingsStore.screenshotDirectory()) ?? FileManager.default.homeDirectoryForCurrentUser
         return SettingsSaveLocationSummary(url: directory)
+    }
+}
+
+private struct WebsiteUpdateSettingsView: View {
+    private enum Status: Equatable {
+        case idle, checking, finished(WebsiteUpdateResult), failed
+    }
+
+    let strings: AppStrings
+    @State private var status = Status.idle
+
+    var body: some View {
+        SettingsSectionGroup(title: strings.settingsAppUpdates) {
+            SettingsControlGroup {
+                SettingsControlRow(strings.settingsCurrentVersion, subtitle: statusText) {
+                    HStack(spacing: 8) {
+                        if case .finished(.available) = status, let url = URL(string: strings.settingsWebsiteDownloadURL) {
+                            Link(strings.settingsOpenDownload, destination: url)
+                        }
+                        Button(strings.settingsCheckForUpdates) {
+                            status = .checking
+                            Task {
+                                do {
+                                    status = .finished(try await WebsiteUpdate.check())
+                                } catch {
+                                    status = .failed
+                                }
+                            }
+                        }
+                        .disabled(status == .checking)
+                    }
+                }
+            }
+        }
+    }
+
+    private var statusText: String? {
+        switch status {
+        case .idle: WebsiteUpdate.installedVersion()?.displayName
+        case .checking: strings.settingsCheckingForUpdates
+        case .failed: strings.settingsUpdateCheckFailed
+        case .finished(.current): strings.settingsVersionCurrent
+        case let .finished(.available(release)): strings.settingsWebsiteUpdateAvailable(release)
+        case .finished(.noPublishedRelease): strings.settingsNoPublishedRelease
+        }
     }
 }
 
