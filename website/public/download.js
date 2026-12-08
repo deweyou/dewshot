@@ -78,10 +78,7 @@ function setupHomepageDownload(homepageDownload, release) {
   });
 }
 
-async function setupDownload() {
-  const triggers = document.querySelectorAll("[data-download-trigger]");
-  if (triggers.length === 0) return;
-
+async function setupDownloadDialog(triggers, releasePromise) {
   const copy = downloadCopy[document.documentElement.lang === "en" ? "en" : "zh"];
   const dialog = document.createElement("dialog");
   dialog.className = "download-dialog";
@@ -107,7 +104,7 @@ async function setupDownload() {
     if (event.target === dialog) dialog.close();
   });
 
-  const release = await latestRelease();
+  const release = await releasePromise;
   const status = dialog.querySelector(".download-status");
   if (!release) {
     status.textContent = copy.unavailable;
@@ -116,9 +113,19 @@ async function setupDownload() {
 
   status.textContent = `${copy.version} · v${release.version}`;
   showDownloadLinks(dialog, release);
+}
 
+async function setupDownload() {
+  const triggers = document.querySelectorAll("[data-download-trigger]");
   const homepageDownload = document.getElementById("release-download");
-  if (homepageDownload) setupHomepageDownload(homepageDownload, release);
+  if (triggers.length === 0 && !homepageDownload) return;
+
+  const releasePromise = latestRelease();
+  if (triggers.length > 0) setupDownloadDialog(triggers, releasePromise);
+  if (homepageDownload) {
+    const release = await releasePromise;
+    if (release) setupHomepageDownload(homepageDownload, release);
+  }
 }
 
 setupDownload();

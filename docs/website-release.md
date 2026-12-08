@@ -42,7 +42,7 @@ scripts/package-release.sh
 
 ## 版本清单与检查更新
 
-中英文网站共用 `website/public/updates/latest.json`。首页按钮在原位展开下载菜单，导航按钮打开显示最新版本的浮层。首个下载包可用前保留 `"release": null`，导航浮层显示下载状态。发布时填入已验收的版本、数字构建号和 DMG、ZIP 的 HTTPS 链接，并核对两个入口都提供正确的格式链接。例如：
+中英文网站共用 `website/public/updates/latest.json`。首页主按钮在原位展开下载菜单，其他页面的导航按钮打开显示最新版本的浮层。首个下载包可用前保留 `"release": null`，内页的下载浮层显示下载状态。发布时填入已验收的版本、数字构建号和 DMG、ZIP 的 HTTPS 链接，并核对两个入口都提供正确的格式链接。例如：
 
 ```json
 {
