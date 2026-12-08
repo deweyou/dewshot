@@ -83,7 +83,7 @@ footer {
   padding: 26px 0;
   border-top: 1px solid light-dark(#d8dbd3, #39423c);
 }
-.release-entry time {
+.release-entry > :is(time, .release-status) {
   padding-top: 3px;
   color: light-dark(#536059, #b4c2b8);
   font-size: 0.86rem;

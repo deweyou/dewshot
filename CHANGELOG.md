@@ -8,7 +8,7 @@
 
 - Make website distribution the default release skill path, with an early Draft PR and GitHub Release verification before updating the website.
 
-- Add a bilingual release history to the DewShot website.
+- Add a bilingual website changelog starting with DewShot 1.0.0.
 
 - Open Draft PRs early for Store releases and patches, then merge after Apple confirms the version is live.
 
