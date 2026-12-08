@@ -10,36 +10,14 @@
     <title>隐私政策 · DewShot</title>
     <link rel="icon" href="/assets/dewshot-logo.svg" />
     <script src="/theme.js"></script>
-    <script src="/download.js" defer></script>
     <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
     <header>
       <nav aria-label="主导航">
-        <a class="brand" href="/" aria-label="DewShot 首页"
-          ><img src="/assets/dewshot-logo.svg" alt="" /><img
-            src="/assets/dewshot-wordmark.svg"
-            alt="DewShot" /></a>
         <div class="nav-links">
           <a href="/">主页</a>
-          <button type="button" data-download-trigger aria-haspopup="dialog">下载</button>
           <a href="/changelog/">更新日志</a>
-        </div>
-        <div class="preferences">
-          <a
-            href="/en/privacy/"
-            lang="en"
-            hreflang="en"
-            title="Switch to English"
-            aria-label="Switch to English"
-            ><svg aria-hidden="true">
-              <use href="/assets/preferences.svg#language"></use></svg
-          ></a>
-          <button type="button" class="theme-toggle" hidden>
-            <svg aria-hidden="true">
-              <use href="/assets/preferences.svg#moon"></use>
-            </svg>
-          </button>
         </div>
       </nav>
     </header>
@@ -84,6 +62,31 @@
         并说明请求涉及的数据。应用没有账号，也不把邮箱作为分析标识，因此仅凭邮箱可能无法定位某次安装的诊断记录。
       </p>
     </main>
-    <footer><span>DewShot</span><a href="/">返回首页</a></footer>
+    <footer id="support">
+      <a href="/privacy/" aria-current="page">隐私政策</a>
+      <div class="preferences">
+        <a
+          href="/en/privacy/"
+          lang="en"
+          hreflang="en"
+          title="Switch to English"
+          aria-label="Switch to English"
+          ><svg aria-hidden="true">
+            <use href="/assets/preferences.svg#language"></use></svg
+        ></a>
+        <button type="button" class="theme-toggle" hidden>
+          <svg aria-hidden="true">
+            <use href="/assets/preferences.svg#moon"></use>
+          </svg>
+        </button>
+        <a href="https://github.com/deweyou/frame" title="在 GitHub 上查看 DewShot" aria-label="在 GitHub 上查看 DewShot">
+          <svg aria-hidden="true"><use href="/assets/preferences.svg#github"></use></svg>
+        </a>
+        <a class="support-email" href="mailto:deweyou97@gmail.com"
+           title="邮件联系支持 · deweyou97@gmail.com" aria-label="邮件联系支持 · deweyou97@gmail.com">
+          <svg aria-hidden="true"><use href="/assets/preferences.svg#mail"></use></svg>
+        </a>
+      </div>
+    </footer>
   </body>
 </html>

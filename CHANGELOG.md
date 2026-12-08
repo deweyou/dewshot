@@ -10,9 +10,9 @@
 
 - Add a bilingual website changelog starting with DewShot 1.0.0.
 
-- Add Home, Download, and Changelog to the website navigation.
+- Use the same Home and Changelog navigation and footer controls across the website.
 
-- Show the latest version in the website download dialog and offer DMG and ZIP from the homepage download menu.
+- Show the latest version on the homepage and offer DMG and ZIP from its download menu.
 
 - Link to each published version’s DMG and ZIP from its website changelog entry.
 

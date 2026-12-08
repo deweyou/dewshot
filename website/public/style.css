@@ -10,6 +10,9 @@
 }
 body {
   margin: 0;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
 }
 a {
   color: inherit;
@@ -22,8 +25,7 @@ footer {
   margin: auto;
 }
 nav,
-footer,
-.brand {
+footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -45,34 +47,18 @@ footer a:hover {
   gap: clamp(22px, 4vw, 44px);
   margin-left: auto;
 }
-.nav-links :is(a, button) {
+.nav-links a {
   display: flex;
   min-height: 36px;
   align-items: center;
   color: light-dark(#536059, #b4c2b8);
   white-space: nowrap;
 }
-.nav-links button {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-}
-.nav-links :is(a, button):is(:hover, [aria-current="page"]) {
+.nav-links a:is(:hover, [aria-current="page"]) {
   color: light-dark(#244c39, #b3dfc2);
 }
 .nav-links [aria-current="page"] {
   font-weight: 600;
-}
-.brand {
-  gap: 10px;
-}
-.brand img:first-child {
-  width: 26px;
-}
-.brand img:last-child {
-  width: 92px;
 }
 nav,
 footer {
@@ -132,6 +118,8 @@ footer {
   margin-top: 8px;
 }
 footer {
+  gap: 12px 24px;
+  flex-wrap: wrap;
   padding: 24px 0 38px;
   border-top: 1px solid light-dark(#cdd4cb, #39423c);
   color: light-dark(#536059, #b4c2b8);
@@ -150,26 +138,6 @@ footer {
     grid-template-columns: minmax(0, 1fr);
     padding: 20px 0;
   }
-  .brand img:last-child {
-    width: 76px;
-  }
-}
-@media (max-width: 520px) {
-  nav:has(.brand) {
-    flex-wrap: wrap;
-    padding: 2px 0;
-  }
-  nav .brand ~ .nav-links {
-    order: 1;
-    flex-basis: 100%;
-  }
-}
-
-.home,
-.changelog-page {
-  min-height: 100svh;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
 }
 .intro {
   display: grid;
@@ -209,9 +177,6 @@ footer {
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
-}
-.download[hidden] {
-  display: none;
 }
 .download:hover {
   background: light-dark(#345143, #e1f0e6);
@@ -267,58 +232,6 @@ footer {
 .download-menu a:is(:hover, :focus-visible) {
   background: light-dark(#eaece5, #29322d);
 }
-.download-dialog {
-  width: min(380px, calc(100% - 32px));
-  padding: 0;
-  border: 1px solid light-dark(#d8dbd3, #39423c);
-  border-radius: 16px;
-  background: light-dark(#faf9f5, #212823);
-  color: inherit;
-  box-shadow: 0 16px 48px #101b1440;
-}
-.download-dialog::backdrop {
-  background: #0f19165c;
-}
-.download-panel {
-  position: relative;
-  padding: 24px;
-}
-.download-panel h2 {
-  margin: 0;
-  padding-inline-end: 34px;
-  font-size: 1.25rem;
-  line-height: 1.4;
-}
-.download-status {
-  margin: 6px 0 0;
-  color: light-dark(#536059, #b4c2b8);
-}
-.download-close {
-  position: absolute;
-  inset-block-start: 14px;
-  inset-inline-end: 14px;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: inherit;
-  font-size: 1.3rem;
-  cursor: pointer;
-}
-.download-close:hover {
-  background: light-dark(#eaece5, #29322d);
-}
-.download-options {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 10px;
-}
-.download-options a {
-  padding-inline: 12px;
-  text-align: center;
-}
 .gallery {
   width: 100%;
 }
@@ -363,10 +276,6 @@ footer {
 .switcher input:focus-visible + span {
   outline: 2px solid #526f60;
 }
-:is(.home, .changelog-page) footer {
-  gap: 12px 24px;
-  flex-wrap: wrap;
-}
 
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -374,7 +283,7 @@ footer {
 :root[data-theme="light"] {
   color-scheme: light;
 }
-:root[data-theme="dark"] :is(.mark, .wordmark, .brand img) {
+:root[data-theme="dark"] :is(.mark, .wordmark) {
   filter: invert(1);
 }
 .preferences {
@@ -384,12 +293,6 @@ footer {
 }
 .preferences {
   gap: 2px;
-}
-nav .brand {
-  margin-right: auto;
-}
-nav .preferences {
-  margin-left: 14px;
 }
 .support-email,
 .preferences :is(a, button) {
