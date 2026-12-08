@@ -9,7 +9,7 @@ The packaging script owns the registered app identity mapping. Callers select a 
 
 | Variant | App name | Bundle identifier | Output |
 | --- | --- | --- | --- |
-| `production` (default) | dewShot | `dev.deweyou.dewshot` | `.build/app/dewShot.app` |
+| `production` (default) | DewShot | `dev.deweyou.dewshot` | `.build/app/DewShot.app` |
 | `development` | dewShot Dev | `dev.deweyou.dewshot.dev` | `.build/app/dewShot Dev.app` |
 
 Inspect the resolved configuration without building:
@@ -113,7 +113,7 @@ on a Mac with production installed. A website preview or a unit test alone
 does not require an app switch.
 
 1. **Start.** Identify the signed Dev build under test and the running production
-   app's path (normally `/Applications/dewShot.app`). If a recording is in
+   app's path (normally `/Applications/DewShot.app`). If a recording is in
    progress, wait for it to finish before switching. Run
    `scripts/dev-session.swift start "<verified Dev app path>"` in a retained
    terminal session. The helper requests a normal quit and waits for production
@@ -125,7 +125,7 @@ does not require an app switch.
    a failed test.
 3. **Restore.** Run `scripts/dev-session.swift stop` in a separate terminal.
    This also works if the start terminal has closed. It quits Dev and reopens
-   the recorded production copy, falling back to `/Applications/dewShot.app`
+   the recorded production copy, falling back to `/Applications/DewShot.app`
    when no production path was recorded. Honor an explicit request to leave
    an app open or keep all apps closed.
 4. **Verify and report.** Check the running application paths. Confirm that

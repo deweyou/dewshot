@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Display the website edition as DewShot in Finder and macOS settings.
+
 - Use the website as the default distribution channel. Check for newer releases from General Settings and install signed updates in the app with Sparkle.
 
 - Prepare a bilingual website download for macOS and require Developer ID signing and notarization for direct distribution packages.

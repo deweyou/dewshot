@@ -49,7 +49,7 @@ mkdir -p "$OUTPUT_ROOT"
 WORK_DIR="$(mktemp -d "$OUTPUT_ROOT/.${ARTIFACT_NAME}.XXXXXX")"
 trap 'rm -rf "$WORK_DIR"' EXIT
 DMG_STAGE_DIR="$WORK_DIR/dmg-stage"
-APP_DIR="$DMG_STAGE_DIR/dewShot.app"
+APP_DIR="$DMG_STAGE_DIR/DewShot.app"
 mkdir -p "$DMG_STAGE_DIR" "$WORK_DIR/artifacts"
 ZIP_PATH="$WORK_DIR/artifacts/$ARTIFACT_NAME.zip"
 DMG_PATH="$WORK_DIR/artifacts/$ARTIFACT_NAME.dmg"

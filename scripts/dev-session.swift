@@ -20,7 +20,10 @@ let productionID = "dev.deweyou.dewshot"
 let files = FileManager.default
 let folder = URL.applicationSupportDirectory.appending(path: "DewShot Development")
 let state = folder.appending(path: "session.json")
-let installedProduction = URL(fileURLWithPath: "/Applications/dewShot.app")
+let websiteInstallation = URL(fileURLWithPath: "/Applications/DewShot.app")
+let installedProduction = files.fileExists(atPath: websiteInstallation.path)
+    ? websiteInstallation
+    : URL(fileURLWithPath: "/Applications/dewShot.app")
 
 func locked<T>(_ work: () throws -> T) throws -> T {
     try files.createDirectory(at: folder, withIntermediateDirectories: true)

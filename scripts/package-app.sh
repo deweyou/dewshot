@@ -44,6 +44,9 @@ fi
 case "$APP_VARIANT" in
     production)
         APP_NAME="dewShot"
+        if [[ "$WEBSITE_UPDATES" == true ]]; then
+            APP_NAME="DewShot"
+        fi
         BUNDLE_IDENTIFIER="dev.deweyou.dewshot"
         ;;
     development)
