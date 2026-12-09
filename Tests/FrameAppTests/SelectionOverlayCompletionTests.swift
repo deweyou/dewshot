@@ -780,6 +780,29 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
+    func testCancelSelectionReleasesOverlayView() throws {
+        let application = NSApplication.shared
+        let controller = SelectionOverlayController(
+            rememberedSelectionProvider: { _ in nil },
+            persistRememberedSelection: { _ in }
+        )
+        weak var overlayView: NSView?
+
+        try autoreleasepool {
+            let existingWindows = Set(application.windows.map(ObjectIdentifier.init))
+            controller.startSelection { _ in }
+            defer { controller.cancelSelection() }
+
+            let window = try XCTUnwrap(application.windows.first {
+                $0.isVisible && $0.level == .screenSaver && !existingWindows.contains(ObjectIdentifier($0))
+            })
+            overlayView = try XCTUnwrap(window.contentView)
+        }
+
+        XCTAssertNil(overlayView)
+    }
+
+    @MainActor
     func testMissingInputMonitoringOffersSettingsAndRecordingStillStarts() throws {
         let previousOptions = SettingsStore.recordingOptions()
         SettingsStore.setRecordingOptions(.defaults)
