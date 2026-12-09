@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Release screenshot selection windows after capture or cancellation to prevent memory from building up.
+- Fix a memory leak when completing or canceling a screenshot selection.
 
 - Mirror published website release DMGs and ZIPs to GitHub Packages by version after production verification.
 

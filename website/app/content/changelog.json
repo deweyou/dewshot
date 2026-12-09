@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.0.1",
+    "notes": {
+      "zh-Hans": {
+        "summary": "修复反复截图时内存持续上涨的问题。",
+        "changes": [
+          "完成截图或按 Esc 取消后，释放截图选区占用的内存。"
+        ]
+      },
+      "en": {
+        "summary": "This update fixes memory buildup when taking screenshots repeatedly.",
+        "changes": [
+          "Release memory used by the screenshot selection after taking a screenshot or canceling with Esc."
+        ]
+      }
+    }
+  },
+  {
     "version": "1.0.0",
     "notes": {
       "zh-Hans": {
