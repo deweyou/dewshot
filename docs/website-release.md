@@ -35,6 +35,18 @@ scripts/package-release.sh
 4. 把签名的 `appcast.xml` 原样放入 `website/public/updates/`，用已核验的公开下载地址更新 `latest.json`，填写[双语更新日志](../website/app/content/changelog.json)的发布日期和 GitHub Release 链接。把仓库本次条目移到带实际日期的 changelog 版本段，保留其他 Unreleased 条目。将这些文件提交到同一条 Draft PR。
 5. 核对出包 SHA 之后的提交，确认发布 PR 的产品代码与验收的候选一致。生成并检查官网静态产物，检查最终 PR SHA 的 CI 后转正并合入 `main`。按[官网部署流程](development.md#product-website)跟进 Cloudflare 生产构建，核对部署对应的 `main` 提交、两种语言的下载入口和正式 `/updates/appcast.xml`。如部署失败，检查构建日志和当前线上版本，再修复并重新触发部署。
 
+## 同步到 GitHub Packages
+
+官网验收后，用当前版本号（例如 `1.0.1`）触发同步。若恢复已有发布，先通过 `gh run list --workflow mirror-release-packages.yml -R deweyou/dewshot` 查找当版的运行记录。
+
+```bash
+gh workflow run mirror-release-packages.yml -R deweyou/dewshot --ref main -f version="$VERSION"
+```
+
+用 `gh run list` 找到名称为 `Mirror DewShot <版本号> to GitHub Packages` 的本次运行，再用 `gh run watch <run-id> -R deweyou/dewshot --exit-status` 跟进。工作流用仓库的 `GITHUB_TOKEN` 将公开 GitHub Release 的 DMG、ZIP 和 `SHA256SUMS` 同步到 `ghcr.io/deweyou/dewshot:<版本号>`，并匿名拉取校验。每版新增自己的标签，保留旧版本。重跑时校验已有标签，发现同版本内容不一致时停止并报告。
+
+记录成功的运行链接和[仓库关联的 Packages 页面](https://github.com/deweyou/dewshot/pkgs/container/dewshot)。如同步失败，排查日志后单独重试，并在交接中说明镜像状态。官网与 Sparkle 继续使用 GitHub Releases，网站发布可独立验收。
+
 ## 持续推进与交接
 
 每次恢复先核对版本、build、SHA、CI、本机产物和验收结果、Draft Release、官网清单与 Draft PR。用 `gh` 查询和推进支持的操作。返工或重试前先确认远端状态，以及能否复用现有候选和产物。
