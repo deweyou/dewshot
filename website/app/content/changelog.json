@@ -10,7 +10,9 @@
         "summary": "Fix excessive memory usage.",
         "changes": []
       }
-    }
+    },
+    "publishedAt": "2026-12-09",
+    "githubURL": "https://github.com/deweyou/dewshot/releases/tag/v1.0.1"
   },
   {
     "version": "1.0.0",

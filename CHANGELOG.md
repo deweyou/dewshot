@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-- Fix excessive memory usage.
-
 - Mirror published website release DMGs and ZIPs to GitHub Packages by version after production verification.
 
 - Open Draft PRs early for Store releases and patches, then merge after Apple confirms the version is live.
@@ -26,6 +24,10 @@
 
 - Add a local App Sandbox test build. It asks for a destination folder on first
   save and remembers permission to save screenshots and recordings there.
+
+## 1.0.1 - 2026-12-09
+
+- Fix excessive memory usage.
 
 ## 1.0.0 - 2026-12-09
 
