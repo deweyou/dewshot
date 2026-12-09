@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?><!-- sparkle-sign-warning:
+IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
+--><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+  <channel>
+    <title>DewShot</title>
+    <item>
+      <title>1.0.0</title>
+      <pubDate>Wed, 09 Dec 2026 09:51:46 +0800</pubDate>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>1.0.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+      <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+      <enclosure url="https://github.com/deweyou/dewshot/releases/download/v1.0.0/dewShot-1.0.0-build.6.zip" length="4570212" type="application/octet-stream" sparkle:edSignature="Q2h5+yQUFacWNJZFIaSQb2OxN0bYRnj+j+wBGgpWvgVe6poWY33xXrE35A16FFXDv22eC1WeqEn+0YY9Y4wjAQ=="></enclosure>
+      <description xml:lang="en">&lt;p&gt;Screenshots and recordings appear in the corner of your screen, where you can copy or save them.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Capture long pages and see the stitched screenshot as you scroll. Recognize and copy text from screenshots.&lt;/li&gt;&lt;li&gt;Record a selected area as MP4 or GIF, with optional pointer, click, and keystroke overlays.&lt;/li&gt;&lt;li&gt;Find recent screenshots and recordings in Capture History. Double-click the corner preview to open a copy in the default app.&lt;/li&gt;&lt;li&gt;Check for and install website releases from Settings → General → Software Updates.&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;Requires a Mac with Apple silicon and macOS 26 or later.&lt;/p&gt;</description>
+      <description xml:lang="zh-Hans">&lt;p&gt;截图或录屏后，可以直接在屏幕角落预览、复制或保存成品。&lt;/p&gt;&lt;ul&gt;&lt;li&gt;用滚动截图捕获长页面，边滚动边预览拼接结果。截图里的文字也可以直接识别和复制。&lt;/li&gt;&lt;li&gt;把选定区域录成 MP4 或 GIF，按需显示鼠标指针、点击和按键。&lt;/li&gt;&lt;li&gt;从捕获历史找回最近的截图和录屏。双击角落预览，即可用系统默认 App 打开副本。&lt;/li&gt;&lt;li&gt;在「设置 → 通用 → 软件更新」检查并安装官网新版。&lt;/li&gt;&lt;/ul&gt;&lt;p&gt;需要搭载 Apple 芯片且运行 macOS 26 或更高版本的 Mac。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss><!-- sparkle-signatures:
+edSignature: KCqsr22b2uxBwuPoFAgxDlPfgrkBsWifKH9YAjZmQqHBr1/Ew2TkwOa/3in6vgmpa9UJJKZ4uOHdvpi2d5DOAQ==
+length: 2562
+-->
