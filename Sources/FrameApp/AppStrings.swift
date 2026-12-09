@@ -153,6 +153,11 @@ struct AppStrings {
         }
     }
 
+    var settingsAppUpdates: String { language == .zhHans ? "软件更新" : "Software Updates" }
+    var settingsCurrentVersion: String { language == .zhHans ? "当前版本" : "Current Version" }
+    var settingsCheckForUpdates: String { language == .zhHans ? "检查更新" : "Check for Updates" }
+    var settingsUpdaterUnavailable: String { language == .zhHans ? "此构建未配置更新服务。" : "Updates are unavailable for this build." }
+
     var settingsShortcuts: String {
         switch language {
         case .zhHans: "快捷键"

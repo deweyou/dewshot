@@ -25,10 +25,11 @@ final class ReleaseToolingTests: XCTestCase {
 
         XCTAssertEqual(result.exitCode, 0, result.diagnosticOutput)
         XCTAssertTrue(result.stdout.contains("FRAME_APP_VARIANT=production"), result.diagnosticOutput)
-        XCTAssertTrue(result.stdout.contains("FRAME_APP_NAME=dewShot"), result.diagnosticOutput)
+        XCTAssertTrue(result.stdout.contains("FRAME_APP_NAME=DewShot"), result.diagnosticOutput)
         XCTAssertTrue(result.stdout.contains("FRAME_BUNDLE_ID=dev.deweyou.dewshot"), result.diagnosticOutput)
+        XCTAssertTrue(result.stdout.contains("FRAME_WEBSITE_UPDATES=true"), result.diagnosticOutput)
         XCTAssertTrue(
-            result.stdout.contains("FRAME_APP_PATH=\(repositoryRoot.path)/.build/app/dewShot.app"),
+            result.stdout.contains("FRAME_APP_PATH=\(repositoryRoot.path)/.build/app/DewShot.app"),
             result.diagnosticOutput
         )
     }
@@ -64,6 +65,7 @@ final class ReleaseToolingTests: XCTestCase {
         )
 
         XCTAssertEqual(result.exitCode, 0, result.diagnosticOutput)
+        XCTAssertTrue(result.stdout.contains("FRAME_WEBSITE_UPDATES=false"), result.diagnosticOutput)
         XCTAssertTrue(
             result.stdout.contains("FRAME_APP_PATH=\(repositoryRoot.path)/.build/app-sandbox/dewShot Dev.app"),
             result.diagnosticOutput
@@ -99,6 +101,16 @@ final class ReleaseToolingTests: XCTestCase {
 
         XCTAssertTrue(script.contains("FRAME_APP_VARIANT=production"), script)
         XCTAssertFalse(script.contains("FRAME_APP_VARIANT=development"), script)
+    }
+
+    func testPackageReleaseRejectsAppStoreSigningIdentity() throws {
+        let result = try run(
+            ["bash", repositoryRoot.appendingPathComponent("scripts/package-release.sh").path],
+            environment: ["FRAME_RELEASE_CODESIGN_IDENTITY": "Apple Distribution: Fixture"]
+        )
+
+        XCTAssertNotEqual(result.exitCode, 0)
+        XCTAssertTrue(result.stderr.contains("Developer ID Application"), result.diagnosticOutput)
     }
 
     private var repositoryRoot: URL {

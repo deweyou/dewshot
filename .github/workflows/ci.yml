@@ -42,10 +42,14 @@ jobs:
 
       - name: Verify App Bundle
         run: |
-          test -d .build/app/dewShot.app
-          test -x .build/app/dewShot.app/Contents/MacOS/dewShot
-          plutil -lint .build/app/dewShot.app/Contents/Info.plist
-          test "$(plutil -extract CFBundleDisplayName raw .build/app/dewShot.app/Contents/Info.plist)" = "dewShot"
-          test "$(plutil -extract CFBundleIdentifier raw .build/app/dewShot.app/Contents/Info.plist)" = "dev.deweyou.dewshot"
-          test "$(plutil -extract LSMinimumSystemVersion raw .build/app/dewShot.app/Contents/Info.plist)" = "26.0"
-          codesign -dv .build/app/dewShot.app
+          app=.build/app/DewShot.app
+          test -d "$app"
+          test -x "$app/Contents/MacOS/dewShot"
+          test -f "$app/Contents/Frameworks/Sparkle.framework/Sparkle"
+          test -f "$app/Contents/Resources/Sparkle-LICENSE.txt"
+          plutil -lint "$app/Contents/Info.plist"
+          test "$(plutil -extract CFBundleDisplayName raw "$app/Contents/Info.plist")" = "DewShot"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = "dev.deweyou.dewshot"
+          test "$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")" = "26.0"
+          codesign -dv "$app"
+          codesign --verify --strict --deep "$app"

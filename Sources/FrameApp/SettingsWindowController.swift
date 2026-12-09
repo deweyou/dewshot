@@ -2,6 +2,7 @@ import AppKit
 import Carbon
 import FrameCore
 import Observation
+import Sparkle
 import SwiftUI
 
 @MainActor
@@ -528,6 +529,9 @@ private struct GeneralSettingsView: View {
                     }
                 }
             }
+            if Bundle.main.object(forInfoDictionaryKey: "FrameWebsiteUpdatesEnabled") as? Bool == true {
+                WebsiteUpdateSettingsView(strings: strings, updater: WebsiteUpdater.shared.updater)
+            }
             SettingsControlGroup {
                 SettingsLinkRow(title: strings.settingsContactSupport, symbol: "envelope",
                                 destination: URL(string: "mailto:deweyou97@gmail.com")!)
@@ -577,6 +581,41 @@ private struct GeneralSettingsView: View {
         guard !CaptureSaveDirectory.isSandboxed else { return nil }
         let directory = (try? SettingsStore.screenshotDirectory()) ?? FileManager.default.homeDirectoryForCurrentUser
         return SettingsSaveLocationSummary(url: directory)
+    }
+}
+
+private struct WebsiteUpdateSettingsView: View {
+    let strings: AppStrings
+    let updater: SPUUpdater?
+
+    var body: some View {
+        SettingsSectionGroup(title: strings.settingsAppUpdates) {
+            SettingsControlGroup {
+                SettingsControlRow(
+                    strings.settingsCurrentVersion,
+                    subtitle: updater == nil ? strings.settingsUpdaterUnavailable : FrameVersion.displayName
+                ) {
+                    if let updater {
+                        CheckForUpdatesButton(title: strings.settingsCheckForUpdates, updater: updater)
+                    } else {
+                        Button(strings.settingsCheckForUpdates) {}.disabled(true)
+                    }
+                }
+            }
+        }
+    }
+
+}
+
+private struct CheckForUpdatesButton: View {
+    let title: String
+    let updater: SPUUpdater
+    @State private var canCheckForUpdates = false
+
+    var body: some View {
+        Button(title) { updater.checkForUpdates() }
+            .disabled(!canCheckForUpdates)
+            .onReceive(updater.publisher(for: \.canCheckForUpdates)) { canCheckForUpdates = $0 }
     }
 }
 

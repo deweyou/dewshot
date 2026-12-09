@@ -9,7 +9,7 @@ The packaging script owns the registered app identity mapping. Callers select a 
 
 | Variant | App name | Bundle identifier | Output |
 | --- | --- | --- | --- |
-| `production` (default) | dewShot | `dev.deweyou.dewshot` | `.build/app/dewShot.app` |
+| `production` (default) | DewShot | `dev.deweyou.dewshot` | `.build/app/DewShot.app` |
 | `development` | dewShot Dev | `dev.deweyou.dewshot.dev` | `.build/app/dewShot Dev.app` |
 
 Inspect the resolved configuration without building:
@@ -34,6 +34,8 @@ Production candidates follow the [release and patch SOP](release.md).
 
 ## Mac App Store and TestFlight
 
+This lane is paused. Follow the [website release runbook](website-release.md) for current release acceptance.
+
 The Store package uses the production App ID `dev.deweyou.dewshot` with
 App Sandbox enabled. Have the App Store Connect app record and these signing
 assets ready before building for TestFlight:
@@ -53,7 +55,7 @@ scripts/package-app-store.sh
 
 Use the exact identity names from `security find-identity -v` and keep the
 profile and private keys outside the repository. The script creates a signed
-`.pkg` in `.build/app-store/` for validation and upload in Transporter.
+`.pkg` in `.build/app-store/`. Follow the [App Store Connect CLI runbook](store-cli.md#上传与-testflight) to verify and upload the registered package.
 For release acceptance, install the selected version and build through TestFlight.
 Run that copy, record its version and build, then check capture, saving from History,
 and playback of a saved recording. For first-run testing use a fresh test account
@@ -111,7 +113,7 @@ on a Mac with production installed. A website preview or a unit test alone
 does not require an app switch.
 
 1. **Start.** Identify the signed Dev build under test and the running production
-   app's path (normally `/Applications/dewShot.app`). If a recording is in
+   app's path (normally `/Applications/DewShot.app`). If a recording is in
    progress, wait for it to finish before switching. Run
    `scripts/dev-session.swift start "<verified Dev app path>"` in a retained
    terminal session. The helper requests a normal quit and waits for production
@@ -123,7 +125,7 @@ does not require an app switch.
    a failed test.
 3. **Restore.** Run `scripts/dev-session.swift stop` in a separate terminal.
    This also works if the start terminal has closed. It quits Dev and reopens
-   the recorded production copy, falling back to `/Applications/dewShot.app`
+   the recorded production copy, falling back to `/Applications/DewShot.app`
    when no production path was recorded. Honor an explicit request to leave
    an app open or keep all apps closed.
 4. **Verify and report.** Check the running application paths. Confirm that
@@ -271,8 +273,15 @@ sentry-cli debug-files upload --org dewey-ou --project dewshot-macos "$DEWSHOT_D
 
 ## Product website
 
-The Cloudflare Worker `dewshot` serves the static files in `website/public/`.
-Preview them from the repository root with `python3 -m http.server --directory website/public`.
-After checking the home page, support email link, and privacy link, deploy with
-`npx wrangler deploy --config website/wrangler.jsonc` using an account with Workers write access.
-Website deployments are independent of the macOS release.
+The Nuxt site lives in `website/`. Use Node.js 24 and run `npm ci` there.
+Use `npm run dev` while editing. To verify the deployment output, run
+`npm run typecheck`, `npm run generate`, and `npm run check:static`. Start the
+local Workers preview with `npm run preview`. Nuxt prerenders both languages
+into `.output/public/`, including the sitemap and the update files copied from
+`public/updates/`. Check direct navigation, language and theme controls, and both download formats.
+
+The Cloudflare Worker `dewshot` watches `website/*` on `main`. Workers Builds runs
+`npm run generate` from `website/`, then `npx wrangler deploy` publishes `.output/public/`.
+Check the production deployment against the merged commit. For a macOS release,
+merge the download manifest and signed appcast in the same PR. See the
+[website release procedure](website-release.md#打包验收和上架).

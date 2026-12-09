@@ -1,3 +1,59 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-ring: var(--primary);
+  --radius: 10px;
+}
+
+:root {
+  --background: light-dark(#faf9f5, #171b18);
+  --foreground: light-dark(#212c27, #e8eee9);
+  --popover: light-dark(#faf9f5, #212823);
+  --primary: light-dark(#233b30, #c8e3d1);
+  --primary-foreground: light-dark(#fff, #182820);
+  --accent: light-dark(#eaece5, #29322d);
+  --border: light-dark(#d8dbd3, #39423c);
+}
+
+.download-trigger {
+  gap: 8px;
+  margin-top: 20px;
+  padding-inline: 12px 8px;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.download-menu {
+  border-color: var(--border);
+  border-radius: 10px;
+}
+
+.download-menu [role="menuitem"] {
+  font-family: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.download-menu [role="menuitem"][data-highlighted] {
+  background: var(--accent);
+}
+
 :root {
   color-scheme: light dark;
   font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
@@ -11,6 +67,11 @@
 body {
   margin: 0;
 }
+#__nuxt {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
 a {
   color: inherit;
   text-underline-offset: 0.26em;
@@ -22,32 +83,40 @@ footer {
   margin: auto;
 }
 nav,
-footer,
-.brand {
+footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 nav {
-  min-height: 78px;
-  border-bottom: 1px solid light-dark(#d8dbd3, #39423c);
+  min-height: 60px;
 }
 nav a,
 footer a {
   text-decoration: none;
 }
-nav a:hover,
 footer a:hover {
   text-decoration: underline;
 }
-.brand {
-  gap: 10px;
+.nav-links {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: clamp(22px, 4vw, 44px);
+  margin-left: auto;
 }
-.brand img:first-child {
-  width: 26px;
+.nav-links a {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  color: light-dark(#536059, #b4c2b8);
+  white-space: nowrap;
 }
-.brand img:last-child {
-  width: 92px;
+.nav-links a:is(:hover, [aria-current="page"]) {
+  color: light-dark(#244c39, #b3dfc2);
+}
+.nav-links [aria-current="page"] {
+  font-weight: 600;
 }
 nav,
 footer {
@@ -70,27 +139,63 @@ footer {
   margin: 32px 0 8px;
   font-size: 1.35rem;
 }
+.changelog {
+  max-width: 780px;
+}
+.release-history {
+  margin-top: 38px;
+}
+.release-entry {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  gap: 6px 24px;
+  padding: 26px 0;
+  border-top: 1px solid light-dark(#d8dbd3, #39423c);
+}
+.release-entry h2 {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.release-entry > div > p:first-child {
+  margin-top: 0;
+}
+.release-entry ul {
+  padding-inline-start: 1.2em;
+  margin: 10px 0;
+}
+.release-entry li + li {
+  margin-top: 5px;
+}
+.release-entry a {
+  font-size: 0.9rem;
+}
+.release-downloads:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+}
 footer {
+  gap: 12px 24px;
+  flex-wrap: wrap;
   padding: 24px 0 38px;
   border-top: 1px solid light-dark(#cdd4cb, #39423c);
   color: light-dark(#536059, #b4c2b8);
 }
 @media (max-width: 740px) {
   nav {
-    min-height: 65px;
+    min-height: 52px;
   }
   .policy {
     margin: 36px auto;
   }
-  .brand img:last-child {
-    width: 76px;
+  .release-history {
+    margin-top: 26px;
   }
-}
-
-.home {
-  min-height: 100svh;
-  display: grid;
-  grid-template-rows: 1fr auto;
+  .release-entry {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 20px 0;
+  }
 }
 .intro {
   display: grid;
@@ -98,8 +203,6 @@ footer {
   justify-items: center;
   gap: clamp(24px, 3vw, 40px);
   padding: clamp(28px, 4vw, 52px) 0 32px;
-  position: relative;
-  top: clamp(-28px, -1.6svh, -8px);
   text-align: center;
 }
 .identity h1 {
@@ -119,6 +222,11 @@ footer {
   color: light-dark(#536059, #b4c2b8);
   font-size: clamp(1rem, 1.35vw, 1.18rem);
   margin: 14px 0 0;
+}
+.identity .download-requirements {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  margin-top: 8px;
 }
 .gallery {
   width: 100%;
@@ -164,10 +272,6 @@ footer {
 .switcher input:focus-visible + span {
   outline: 2px solid #526f60;
 }
-.home footer {
-  gap: 12px 24px;
-  flex-wrap: wrap;
-}
 
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -175,7 +279,7 @@ footer {
 :root[data-theme="light"] {
   color-scheme: light;
 }
-:root[data-theme="dark"] :is(.mark, .wordmark, .brand img) {
+:root[data-theme="dark"] :is(.mark, .wordmark) {
   filter: invert(1);
 }
 .preferences {
@@ -185,12 +289,6 @@ footer {
 }
 .preferences {
   gap: 2px;
-}
-nav .brand {
-  margin-right: auto;
-}
-nav .preferences {
-  margin-left: 14px;
 }
 .support-email,
 .preferences :is(a, button) {

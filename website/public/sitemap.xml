@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://dewshot.deweyou.me/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://dewshot.deweyou.me/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dewshot.deweyou.me/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dewshot.deweyou.me/" />
+  </url>
+  <url>
+    <loc>https://dewshot.deweyou.me/en/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://dewshot.deweyou.me/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dewshot.deweyou.me/en/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dewshot.deweyou.me/" />
+  </url>
+  <url>
+    <loc>https://dewshot.deweyou.me/changelog/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://dewshot.deweyou.me/changelog/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dewshot.deweyou.me/en/changelog/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dewshot.deweyou.me/changelog/" />
+  </url>
+  <url>
+    <loc>https://dewshot.deweyou.me/en/changelog/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://dewshot.deweyou.me/changelog/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dewshot.deweyou.me/en/changelog/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dewshot.deweyou.me/changelog/" />
+  </url>
+  <url>
+    <loc>https://dewshot.deweyou.me/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://dewshot.deweyou.me/privacy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dewshot.deweyou.me/en/privacy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dewshot.deweyou.me/privacy/" />
+  </url>
+  <url>
+    <loc>https://dewshot.deweyou.me/en/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://dewshot.deweyou.me/privacy/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://dewshot.deweyou.me/en/privacy/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://dewshot.deweyou.me/privacy/" />
+  </url>
+</urlset>

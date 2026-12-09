@@ -26,7 +26,7 @@ history remains in the same directories.
 | --- | --- | --- | --- | --- |
 | CI package check | `production` | Ad hoc | CI workspace only | Compile and validate bundle structure |
 | Daily local GUI work | `development` | Apple Development | `~/Applications/dewShot Dev.app` | Stable development identity for TCC and Launch at Login |
-| Public release | `production` | Developer ID Application | `/Applications/dewShot.app` | Hardened, notarized distribution outside the Mac App Store |
+| Public release | `production` | Developer ID Application | `/Applications/DewShot.app` | Hardened, notarized distribution outside the Mac App Store |
 
 Developer ID must never be used for ordinary local iteration. Public artifacts must never fall back to ad-hoc or Apple Development signing.
 

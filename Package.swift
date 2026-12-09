@@ -19,11 +19,13 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/firebase/firebase-ios-sdk.git", exact: "13.2.0"),
         .package(url: "https://github.com/getsentry/sentry-cocoa.git", exact: "9.35.0"),
+        .package(url: "https://github.com/sparkle-project/Sparkle.git", exact: "2.10.1"),
     ],
     targets: [
         .executableTarget(
             name: "dewShot",
-            dependencies: ["FrameApp"]
+            dependencies: ["FrameApp"],
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
         .target(
             name: "FrameApp",
@@ -32,6 +34,7 @@ let package = Package(
                 .product(name: "FirebaseAnalyticsCore", package: "firebase-ios-sdk"),
                 .product(name: "FirebaseCore", package: "firebase-ios-sdk"),
                 .product(name: "Sentry", package: "sentry-cocoa"),
+                .product(name: "Sparkle", package: "Sparkle"),
             ],
             exclude: ["Resources"]
         ),

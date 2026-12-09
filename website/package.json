@@ -1,0 +1,39 @@
+{
+  "name": "dewshot-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "wrangler dev",
+    "typecheck": "nuxt typecheck",
+    "check:static": "node --test tests/static.test.mjs",
+    "deploy": "npm run generate && wrangler deploy"
+  },
+  "dependencies": {
+    "@vueuse/core": "^15.1.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "nuxt": "4.7.1",
+    "reka-ui": "^2.12.0",
+    "tailwind-merge": "^3.7.3",
+    "tw-animate-css": "^1.4.0",
+    "vue": "^3.5.0",
+    "vue-router": "^5.5.3"
+  },
+  "overrides": {
+    "@mapbox/node-pre-gyp": {
+      "tar": "8.1.5"
+    },
+    "readdir-glob": {
+      "minimatch": "11.0.11"
+    }
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.4.1",
+    "wrangler": "^4.171.1"
+  }
+}
