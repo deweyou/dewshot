@@ -1,0 +1,97 @@
+name: Mirror DewShot release to GitHub Packages
+run-name: Mirror DewShot ${{ inputs.version }} to GitHub Packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version without the v prefix
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: dewshot-package-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+    steps:
+      - name: Verify and download published assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ ! "$RELEASE_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo 'Enter a stable release version such as 1.0.1.' >&2
+            exit 1
+          fi
+
+          tag="v$RELEASE_VERSION"
+          release=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets)
+          jq -e '.isDraft == false and .isPrerelease == false' <<< "$release" > /dev/null
+          dmg=$(jq -er --arg version "$RELEASE_VERSION" '
+            [.assets[].name
+              | select(startswith("dewShot-\($version)-build."))
+              | select(ltrimstr("dewShot-\($version)-build.") | test("^[1-9][0-9]*\\.dmg$"))]
+            | if length == 1 then .[0] else error("Expected one DMG for the release") end
+          ' <<< "$release")
+          zip="${dmg%.dmg}.zip"
+          jq -e --arg zip "$zip" '
+            [.assets[].name] | index($zip) != null and index("SHA256SUMS") != null
+          ' <<< "$release" > /dev/null
+
+          mkdir "$RUNNER_TEMP/release-assets"
+          cd "$RUNNER_TEMP/release-assets"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern "$dmg" --pattern "$zip" --pattern SHA256SUMS
+          sha256sum "$zip" "$dmg" | cmp SHA256SUMS -
+          printf 'RELEASE_DMG=%s\nRELEASE_ZIP=%s\n' "$dmg" "$zip" >> "$GITHUB_ENV"
+
+      - name: Install ORAS
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --location --silent --show-error --retry 3 \
+            https://github.com/oras-project/oras/releases/download/v1.4.0/oras_1.4.0_linux_amd64.tar.gz \
+            -o oras.tar.gz
+          echo 'd8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1  oras.tar.gz' | sha256sum -c -
+          tar -xzf oras.tar.gz oras
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Mirror and verify the package
+        shell: bash
+        env:
+          REGISTRY_TOKEN: ${{ github.token }}
+        run: |
+          package_ref="ghcr.io/${GITHUB_REPOSITORY,,}:$RELEASE_VERSION"
+          printf '%s' "$REGISTRY_TOKEN" | oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          cd "$RUNNER_TEMP/release-assets"
+          if descriptor_error=$(oras manifest fetch --descriptor "$package_ref" 2>&1 >/dev/null); then
+            echo "Verifying the existing package $package_ref"
+          elif [[ "$descriptor_error" == *"$package_ref: not found" ]]; then
+            oras push "$package_ref" \
+              --artifact-type application/vnd.deweyou.dewshot.macos-release.v1 \
+              --annotation "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+              --annotation "org.opencontainers.image.version=$RELEASE_VERSION" \
+              "$RELEASE_DMG:application/x-apple-diskimage" \
+              "$RELEASE_ZIP:application/zip" \
+              SHA256SUMS:text/plain
+          else
+            printf '%s\n' "$descriptor_error" >&2
+            exit 1
+          fi
+
+          printf '{}\n' > "$RUNNER_TEMP/anonymous-registry.json"
+          oras pull --registry-config "$RUNNER_TEMP/anonymous-registry.json" \
+            "$package_ref" --output "$RUNNER_TEMP/mirrored-assets"
+          cmp SHA256SUMS "$RUNNER_TEMP/mirrored-assets/SHA256SUMS"
+          cd "$RUNNER_TEMP/mirrored-assets"
+          sha256sum -c SHA256SUMS

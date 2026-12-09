@@ -11,4 +11,5 @@ description: 在本机筹备或继续 DewShot 官网版发布，确认更新日�
 4. 文案确认且候选 SHA 的 CI 通过后，在[本机打包](../../../docs/website-release.md#本机发包)、签名和公证。恢复已有候选时先核对 SHA、build 和校验和，复用符合条件的本机产物。按 SOP 验收 DMG 安装和 Sparkle 更新。
 5. 验收通过后，用 `gh` 上传产物到 Draft Release。获准发布后，将版本 tag 指向出包 SHA，公开 GitHub Release，下载公开产物并核验校验和。
 6. 在同一条发布 PR 中提交 `latest.json`、签名的 `appcast.xml` 和更新日志。核对出包后补入的差异和最终 PR SHA 的 CI，转正并合入 `main`。等待 Cloudflare 自动部署，验收线上下载入口和 Sparkle 更新源。
-7. 按[持续推进与交接](../../../docs/website-release.md#持续推进与交接)执行。等待时继续独立步骤。需要用户登录、授权或真机操作时，说明卡在哪一步、具体要做什么、完成后如何继续。
+7. 官网验收后，按 [GitHub Packages 同步流程](../../../docs/website-release.md#同步到-github-packages)启动并核对当版 DMG 和 ZIP 的镜像。记录同步结果，失败时单独重试或交接。
+8. 按[持续推进与交接](../../../docs/website-release.md#持续推进与交接)执行。等待时继续独立步骤。需要用户登录、授权或真机操作时，说明卡在哪一步、具体要做什么、完成后如何继续。
