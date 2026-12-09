@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Fix a memory leak when completing or canceling a screenshot selection.
+- Fix excessive memory usage.
 
 - Mirror published website release DMGs and ZIPs to GitHub Packages by version after production verification.
 
