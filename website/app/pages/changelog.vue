@@ -46,7 +46,7 @@ const entries = computed(() => (changelog as ChangelogEntry[]).map((entry) => ({
         </div>
         <div>
           <p>{{ entry.notes.summary }}</p>
-          <ul>
+          <ul v-if="entry.notes.changes.length">
             <li v-for="change in entry.notes.changes" :key="change">{{ change }}</li>
           </ul>
           <p v-if="entry.notes.requirements">{{ entry.notes.requirements }}</p>

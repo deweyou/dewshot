@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.0.1",
+    "notes": {
+      "zh-Hans": {
+        "summary": "修复内存占用过大问题。",
+        "changes": []
+      },
+      "en": {
+        "summary": "Fix excessive memory usage.",
+        "changes": []
+      }
+    },
+    "publishedAt": "2026-12-09",
+    "githubURL": "https://github.com/deweyou/dewshot/releases/tag/v1.0.1"
+  },
+  {
     "version": "1.0.0",
     "notes": {
       "zh-Hans": {
