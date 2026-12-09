@@ -142,7 +142,7 @@ final class SelectionOverlayController: SelectionOverlayControlling {
             let initialSelection = rememberedSelection.flatMap { selection in
                 screen.frame.contains(selection.rect.center) ? selection : nil
             }
-            var createdWindow: SelectionOverlayWindow?
+            weak var createdWindow: SelectionOverlayWindow?
             let window = SelectionOverlayWindow(
                 screen: screen,
                 initialGlobalRect: initialSelection?.rect,

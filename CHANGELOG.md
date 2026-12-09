@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Release screenshot selection windows after capture or cancellation to prevent memory from building up.
+
 - Mirror published website release DMGs and ZIPs to GitHub Packages by version after production verification.
 
 - Open Draft PRs early for Store releases and patches, then merge after Apple confirms the version is live.
