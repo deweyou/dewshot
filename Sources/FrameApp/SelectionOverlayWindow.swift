@@ -180,8 +180,8 @@ final class SelectionOverlayWindow {
         overlayView.moveMouseForTesting(toLocalPoint: localPoint(fromGlobalPoint: globalPoint))
     }
 
-    func mouseDownForTesting(atGlobalPoint globalPoint: CGPoint) {
-        overlayView.mouseDownForTesting(atLocalPoint: localPoint(fromGlobalPoint: globalPoint))
+    func mouseDownForTesting(atGlobalPoint globalPoint: CGPoint, clickCount: Int = 1) {
+        overlayView.mouseDownForTesting(atLocalPoint: localPoint(fromGlobalPoint: globalPoint), clickCount: clickCount)
     }
 
     func mouseDraggedForTesting(toGlobalPoint globalPoint: CGPoint) {
@@ -584,8 +584,6 @@ private final class SelectionOverlayView: NSView {
         pendingScreenClick = false
         pointerDidDrag = false
         if clickCount == 2 {
-            isWindowHoverPreselectionEnabled = false
-            pendingAutoWindowClickCandidate = nil
             selectWindowCandidate(at: point)
             return
         }
@@ -1651,22 +1649,18 @@ private final class SelectionOverlayView: NSView {
     }
 
     private func selectWindowCandidate(at localPoint: CGPoint) {
-        guard !hudPresentationView.frame.contains(localPoint) else {
+        guard !hudPresentationView.frame.contains(localPoint),
+              let candidate = onWindowSelectionRequested(
+                  globalPoint(fromLocalPoint: localPoint),
+                  overlayWindowNumber()
+              ) else {
             return
         }
 
         onInteraction()
+        isWindowHoverPreselectionEnabled = false
         pendingAutoWindowClickCandidate = nil
         dragOperation = nil
-
-        guard let candidate = onWindowSelectionRequested(
-            globalPoint(fromLocalPoint: localPoint),
-            overlayWindowNumber()
-        ) else {
-            clearSelection()
-            return
-        }
-
         windowCandidate = candidate
         selectionRect = localRect(fromGlobalRect: candidate.bounds)
         updateMetrics()
@@ -1985,8 +1979,8 @@ private final class SelectionOverlayView: NSView {
         handleMouseMoved(at: clampedPoint(localPoint))
     }
 
-    func mouseDownForTesting(atLocalPoint localPoint: CGPoint) {
-        handleMouseDown(at: clampedPoint(localPoint), clickCount: 1, modifiers: [])
+    func mouseDownForTesting(atLocalPoint localPoint: CGPoint, clickCount: Int) {
+        handleMouseDown(at: clampedPoint(localPoint), clickCount: clickCount, modifiers: [])
     }
 
     func mouseDraggedForTesting(toLocalPoint localPoint: CGPoint) {

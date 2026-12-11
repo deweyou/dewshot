@@ -15,6 +15,9 @@ final class SelectionOverlayCompletionTests: XCTestCase {
 
         XCTAssertEqual(window.selectedGlobalRect, screen.frame)
         XCTAssertNil(completionBox.completion)
+        window.mouseDownForTesting(atGlobalPoint: point, clickCount: 2)
+        window.mouseUpForTesting(atGlobalPoint: point)
+        XCTAssertEqual(window.selectedGlobalRect, screen.frame)
         window.confirmSelection()
         guard case .singleScreen(let frame) = completionBox.completion else {
             return XCTFail("Return should capture the clicked display")
@@ -32,7 +35,37 @@ final class SelectionOverlayCompletionTests: XCTestCase {
 
         window.mouseDownForTesting(atGlobalPoint: point)
         window.mouseUpForTesting(atGlobalPoint: point)
+        window.mouseDownForTesting(atGlobalPoint: point, clickCount: 2)
+        window.mouseUpForTesting(atGlobalPoint: point)
         XCTAssertEqual(window.selectedGlobalRect, region)
+    }
+
+    @MainActor
+    func testDoubleClickingAWindowReplacesTheScreenSelection() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let emptyPoint = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
+        let bounds = CGRect(x: screen.frame.minX + 30, y: screen.frame.midY + 30, width: 160, height: 120)
+        let candidate = WindowCandidate(id: 42, ownerProcessID: 100, bounds: bounds)
+        let completionBox = CompletionBox()
+        let window = try makeOverlayWindowForTesting(
+            onComplete: { completionBox.completion = $0 },
+            onWindowSelectionRequested: { point, _ in bounds.contains(point) ? candidate : nil }
+        )
+        window.mouseDownForTesting(atGlobalPoint: emptyPoint)
+        window.mouseUpForTesting(atGlobalPoint: emptyPoint)
+        XCTAssertEqual(window.selectedGlobalRect, screen.frame)
+
+        window.mouseDownForTesting(atGlobalPoint: bounds.center)
+        window.mouseUpForTesting(atGlobalPoint: bounds.center)
+        window.mouseDownForTesting(atGlobalPoint: bounds.center, clickCount: 2)
+        window.mouseUpForTesting(atGlobalPoint: bounds.center)
+        XCTAssertNil(completionBox.completion)
+
+        window.confirmSelection()
+        guard case .capture(let selection) = completionBox.completion else {
+            return XCTFail("Return should capture the window")
+        }
+        XCTAssertEqual(selection, SelectionCapture(rect: bounds, kind: .window(id: candidate.id)))
     }
 
     @MainActor
