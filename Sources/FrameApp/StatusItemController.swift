@@ -18,15 +18,17 @@ final class StatusItemController: NSObject {
     private let onSettingsAction: () -> Void
     private let onStopRecordingAction: () -> Void
     private var strings: AppStrings
-    private var screenshotShortcut: ScreenshotShortcut
+    private var screenshotShortcut: ScreenshotShortcut?
+    private let isDevelopment: Bool
     private var recordingShortcut: ScreenshotShortcut?
     private var recordingState: StatusItemRecordingState = .idle
 
     init(
         statusItem: NSStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength),
         strings: AppStrings = AppStrings.current(),
-        screenshotShortcut: ScreenshotShortcut = SettingsStore.screenshotShortcut(),
+        screenshotShortcut: ScreenshotShortcut? = SettingsStore.screenshotShortcut(),
         recordingShortcut: ScreenshotShortcut? = SettingsStore.recordingShortcut(),
+        isDevelopment: Bool = false,
         onCapture: @escaping () -> Void,
         onRecord: @escaping () -> Void = {},
         onHistory: @escaping () -> Void,
@@ -39,6 +41,7 @@ final class StatusItemController: NSObject {
         self.strings = strings
         self.screenshotShortcut = screenshotShortcut
         self.recordingShortcut = recordingShortcut
+        self.isDevelopment = isDevelopment
         self.onCaptureAction = onCapture
         self.onRecordAction = onRecord
         self.onHistoryAction = onHistory
@@ -77,21 +80,13 @@ final class StatusItemController: NSObject {
 
     private func configureStatusItem() {
         if let statusButton = statusItem.button {
-            if recordingState != .idle {
-                let image = makeRecordingIcon()
-                image.size = NSSize(width: 18, height: 18)
-                statusButton.image = image
-                statusButton.imagePosition = .imageOnly
-                statusButton.toolTip = "DewShot"
-            } else if let image = loadStatusIcon() {
-                image.isTemplate = true
-                image.size = NSSize(width: 18, height: 18)
-                statusButton.image = image
-                statusButton.imagePosition = .imageOnly
-                statusButton.toolTip = "DewShot"
-            } else {
-                statusButton.title = "DewShot"
-            }
+            let image = recordingState == .idle ? loadStatusIcon() : makeRecordingIcon()
+            image?.isTemplate = recordingState == .idle
+            image?.size = NSSize(width: 18, height: 18)
+            statusButton.image = image
+            statusButton.toolTip = isDevelopment ? "DewShot Dev" : "DewShot"
+            statusButton.title = isDevelopment ? "Dev" : (image == nil ? "DewShot" : "")
+            statusButton.imagePosition = image == nil ? .noImage : (isDevelopment ? .imageLeft : .imageOnly)
         }
 
         let menu = NSMenu()

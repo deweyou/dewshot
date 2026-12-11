@@ -108,31 +108,27 @@ require the installed signed bundle for end-to-end verification.
 
 ### Local GUI test SOP
 
-The agent owns the app switch whenever a task needs the signed local Dev app
-on a Mac with production installed. A website preview or a unit test alone
-does not require an app switch.
+DewShot Dev can run alongside production. It has a labeled menu bar item and
+uses the menu for captures. Its welcome page requires Screen Recording access.
+This workflow uses the existing setup and capture telemetry and needs no
+additional event.
 
-1. **Start.** Identify the signed Dev build under test and the running production
-   app's path (normally `/Applications/DewShot.app`). If a recording is in
-   progress, wait for it to finish before switching. Run
+1. **Start.** Verify the signed Dev bundle and check for active recordings
+   before switching a running app. Use
    `scripts/dev-session.swift start "<verified Dev app path>"` in a retained
-   terminal session. The helper requests a normal quit and waits for production
-   to exit before launching Dev. For settings review, pass `--settings` to
-   `start` to open General on launch after onboarding. Verify the running Dev path before testing.
-2. **Test or hand off.** Exercise the requested behavior. If the user is trying
-   the UI, leave Dev open and retain the session until they indicate they are
-   finished. For agent-only tests, proceed directly to cleanup, including after
-   a failed test.
-3. **Restore.** Run `scripts/dev-session.swift stop` in a separate terminal.
-   This also works if the start terminal has closed. It quits Dev and reopens
-   the recorded production copy, falling back to `/Applications/DewShot.app`
-   when no production path was recorded. Honor an explicit request to leave
-   an app open or keep all apps closed.
-4. **Verify and report.** Check the running application paths. Confirm that
-   Dev has exited and the intended production app is running before reporting
-   restoration. If normal quit or launch fails, inspect the remaining processes
-   and retry safely. Report any unresolved blocker and the actual running
-   state. Only ask the user to intervene when their action is necessary.
+   terminal session for parallel operation. Add `--settings` to open General
+   after onboarding. Verify the Dev process is running from the expected path.
+2. **Test global shortcuts.** Use
+   `scripts/dev-session.swift start --hotkeys "<verified Dev app path>"`.
+   The helper restarts Dev and waits for the running production app to exit.
+   Dev then uses the same shortcut checks and registrations as production.
+3. **Test or hand off.** Keep Dev open when the user is trying it. For
+   agent-only tests, end the session after the checks, including after a failure.
+4. **Finish.** Run `scripts/dev-session.swift stop` from a separate terminal,
+   even if the start terminal has closed. A shortcut session restores the
+   production copy it paused when Dev quits. A parallel session leaves the
+   current production process in place. Verify the running paths and retry
+   safely if quit or restoration fails.
 
 ## Manual Smoke Test
 

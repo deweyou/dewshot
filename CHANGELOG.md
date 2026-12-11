@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.
+
 - Standardize the product name as DewShot across app text, filenames, and new release packages.
 
 - Simplify empty screenshot and recording filters in Recent Captures to a single message.

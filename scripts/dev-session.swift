@@ -87,7 +87,7 @@ func launch(_ url: URL, id: String, arguments: [String] = []) throws -> NSRunnin
     return app
 }
 
-func start(_ override: String?, settings: Bool) throws -> (Session, NSRunningApplication) {
+func start(_ override: String?, settings: Bool, hotkeys: Bool) throws -> (Session, NSRunningApplication) {
     let prior = try savedSession()
     let runningDev = instances(devID)
     let runningProduction = instances(productionID)
@@ -100,21 +100,32 @@ func start(_ override: String?, settings: Bool) throws -> (Session, NSRunningApp
     let sandboxDev = appPath(named: "DewShot Dev.app", in: sandboxDirectory)
     let dev = override.map { URL(fileURLWithPath: $0).standardizedFileURL }
         ?? prior?.dev ?? runningDev.first?.bundleURL ?? (files.fileExists(atPath: installedDev.path) ? installedDev : sandboxDev)
-    if settings && !runningDev.isEmpty { throw SessionError("Stop the current Dev session before requesting a settings launch.") }
     let production = runningProduction.first?.bundleURL ?? prior?.production ?? installedProduction
     try verify(dev, id: devID)
-    try verify(production, id: productionID)
     if let running = runningDev.first?.bundleURL, running.standardizedFileURL.path != dev.standardizedFileURL.path {
         throw SessionError("A different Dev build is running at \(running.path). Quit it and retry.")
     }
-    let session = Session(dev: dev, production: production, restoreOnQuit: !runningProduction.isEmpty || prior?.restoreOnQuit == true)
+    let restoreProduction = prior?.restoreOnQuit == true || (hotkeys && !runningProduction.isEmpty)
+    if restoreProduction {
+        try verify(production, id: productionID)
+    }
+    // Launch arguments only take effect in a new process.
+    try quit(runningDev)
+    let session = Session(dev: dev, production: production, restoreOnQuit: hotkeys && restoreProduction)
     try JSONEncoder().encode(session).write(to: state, options: .atomic)
-    try quit(runningProduction)
     do {
-        return (session, try launch(dev, id: devID, arguments: settings ? ["--settings"] : []))
+        if hotkeys {
+            try quit(runningProduction)
+        } else if restoreProduction {
+            _ = try launch(production, id: productionID)
+        }
+        var arguments: [String] = []
+        if hotkeys { arguments.append("--hotkeys") }
+        if settings { arguments.append("--settings") }
+        return (session, try launch(dev, id: devID, arguments: arguments))
     } catch {
         if instances(devID).isEmpty {
-            if session.restoreOnQuit { _ = try launch(production, id: productionID) }
+            if restoreProduction { _ = try launch(production, id: productionID) }
             try files.removeItem(at: state)
         }
         throw error
@@ -125,10 +136,14 @@ do {
     let args = Array(CommandLine.arguments.dropFirst())
     switch args.first {
     case "start":
-        let paths = args.dropFirst().filter { $0 != "--settings" }
-        guard paths.count <= 1 else { throw SessionError("Expected at most one Dev app path.") }
-        let (session, app) = try locked { try start(paths.first, settings: args.contains("--settings")) }
-        print("Dev is running at \(session.dev.path). Use dev-session.swift stop to return to production.")
+        let paths = args.dropFirst().filter { $0 != "--settings" && $0 != "--hotkeys" }
+        guard paths.count <= 1, paths.first?.hasPrefix("--") != true else {
+            throw SessionError("Expected --settings, --hotkeys, or one Dev app path.")
+        }
+        let hotkeys = args.contains("--hotkeys")
+        let (session, app) = try locked { try start(paths.first, settings: args.contains("--settings"), hotkeys: hotkeys) }
+        let mode = hotkeys ? "global shortcuts" : "parallel"
+        print("Dev is running at \(session.dev.path) in \(mode) mode. Use dev-session.swift stop to end the session.")
         while !app.isTerminated { RunLoop.current.run(until: Date().addingTimeInterval(0.5)) }
         try locked {
             guard try savedSession()?.id == session.id, instances(devID).isEmpty else { return }
@@ -138,15 +153,16 @@ do {
     case "stop" where args.count == 1:
         try locked {
             let session = try savedSession()
-            let destination = session?.production ?? instances(productionID).first?.bundleURL ?? installedProduction
-            try verify(destination, id: productionID)
             try quit(instances(devID))
-            _ = try launch(destination, id: productionID)
+            if let session, session.restoreOnQuit {
+                _ = try launch(session.production, id: productionID)
+                print("Production is running at \(session.production.path).")
+            }
             if session != nil { try files.removeItem(at: state) }
-            print("Production is running at \(destination.path).")
+            print("Dev has stopped.")
         }
     default:
-        throw SessionError("Usage: scripts/dev-session.swift start [--settings] [path-to-dev.app] | stop")
+        throw SessionError("Usage: scripts/dev-session.swift start [--settings] [--hotkeys] [path-to-dev.app] | stop")
     }
 } catch {
     fputs("\(error.localizedDescription)\n", stderr)

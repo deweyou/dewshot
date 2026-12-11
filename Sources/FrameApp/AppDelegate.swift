@@ -5,6 +5,7 @@ import ImageIO
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let launchMode = AppLaunchMode.current
     private let overlayDismissalCaptureDelay: DispatchTimeInterval = .milliseconds(80)
 
     private var statusItemController: StatusItemController?
@@ -94,6 +95,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         SettingsStore.appTheme().apply(to: NSApp)
         try? captureHistoryStore.cleanup()
 
+        if launchMode.usesGlobalShortcuts {
+            configureGlobalShortcutController()
+        }
+        if SettingsStore.firstRunSetupProgress().requiresSetup {
+            showFirstRunSetup()
+        } else {
+            registerConfiguredShortcuts()
+            showStatusItem()
+            if let message = shortcutStatus.messages[.screenshot] ?? shortcutStatus.messages[.recording] {
+                showHotKeyConflictAlert(message: message)
+            }
+            if launchMode.isDevelopment, CommandLine.arguments.contains("--settings") {
+                onSettings()
+            }
+        }
+    }
+
+    private func configureGlobalShortcutController() {
         let hotKeyController = HotKeyController(
             shortcut: SettingsStore.screenshotShortcut(),
             recordingShortcut: SettingsStore.recordingShortcut()
@@ -106,24 +125,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         self.hotKeyController = hotKeyController
-        if SettingsStore.firstRunSetupProgress().requiresSetup {
-            showFirstRunSetup()
-        } else {
-            registerConfiguredShortcuts()
-            showStatusItem()
-            if let message = shortcutStatus.messages[.screenshot] ?? shortcutStatus.messages[.recording] {
-                showHotKeyConflictAlert(message: message)
-            }
-            if Bundle.main.bundleIdentifier == "dev.deweyou.dewshot.dev",
-               CommandLine.arguments.contains("--settings") {
-                onSettings()
-            }
-        }
     }
 
     private func showStatusItem() {
         statusItemController = StatusItemController(
             strings: strings,
+            screenshotShortcut: launchMode.usesGlobalShortcuts ? SettingsStore.screenshotShortcut() : nil,
+            recordingShortcut: launchMode.usesGlobalShortcuts ? SettingsStore.recordingShortcut() : nil,
+            isDevelopment: launchMode.isDevelopment,
             onCapture: { [weak self] in
                 self?.onCapture()
             },
@@ -197,6 +206,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             strings: strings,
             screenshotShortcut: SettingsStore.screenshotShortcut(),
             recordingShortcut: SettingsStore.recordingShortcut(),
+            requiresShortcuts: launchMode.usesGlobalShortcuts,
             shortcutControls: FirstRunShortcutControls(
                 status: shortcutStatus,
                 apply: { [weak self] kind, shortcut in
@@ -212,6 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             hasAccess: hasScreenRecordingAccess,
             canFinish: { [weak self] in
                 guard let self, self.hasScreenRecordingAccess() else { return false }
+                guard self.launchMode.usesGlobalShortcuts else { return true }
                 self.registerConfiguredShortcuts()
                 guard self.shortcutStatus.messages.isEmpty, SettingsStore.recordingShortcut() != nil else {
                     self.hotKeyController?.unregister()
@@ -1759,6 +1770,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func applySettingsShortcut(_ kind: HotKeyController.HotKeyKind, value: ScreenshotShortcut?) -> Bool {
+        guard launchMode.usesGlobalShortcuts else { return false }
         if let value, !confirmShortcutChange(value) { return false }
         if let message = applyShortcut(kind, value: value) {
             showHotKeyConflictAlert(message: message)
@@ -1797,10 +1809,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func registerConfiguredShortcuts() {
+        guard let hotKeyController else { return }
         for kind in [HotKeyController.HotKeyKind.screenshot, .recording] {
             let shortcut = kind == .screenshot ? SettingsStore.screenshotShortcut() : SettingsStore.recordingShortcut()
             do {
-                try hotKeyController?.register(kind, value: shortcut)
+                try hotKeyController.register(kind, value: shortcut)
                 shortcutStatus.messages[kind] = nil
             } catch {
                 shortcutStatus.messages[kind] = shortcutFailureMessage(error)

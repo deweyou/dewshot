@@ -5,6 +5,32 @@ import XCTest
 
 @MainActor
 final class StatusItemControllerTests: XCTestCase {
+    func testParallelDevMenuIsLabeledAndKeepsCaptureActionsWithoutShortcuts() throws {
+        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        defer { NSStatusBar.system.removeStatusItem(statusItem) }
+        var didCapture = false
+        let controller = StatusItemController(
+            statusItem: statusItem,
+            strings: AppStrings(language: .en),
+            screenshotShortcut: nil,
+            recordingShortcut: nil,
+            isDevelopment: true,
+            onCapture: { didCapture = true },
+            onHistory: {},
+            onSettings: {}
+        )
+
+        XCTAssertEqual(statusItem.button?.title, "Dev")
+        XCTAssertEqual(statusItem.button?.toolTip, "DewShot Dev")
+        let capture = try XCTUnwrap(statusItem.menu?.item(withTitle: "Capture Screenshot"))
+        let record = try XCTUnwrap(statusItem.menu?.item(withTitle: "Record Screen"))
+        XCTAssertEqual(capture.keyEquivalent, "")
+        XCTAssertEqual(record.keyEquivalent, "")
+        NSApp.sendAction(try XCTUnwrap(capture.action), to: capture.target, from: capture)
+        XCTAssertTrue(didCapture)
+        withExtendedLifetime(controller) {}
+    }
+
     func testMenuIncludesCaptureHistoryItem() {
         let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         defer {

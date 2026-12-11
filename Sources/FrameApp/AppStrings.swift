@@ -155,6 +155,13 @@ struct AppStrings {
     var settingsCheckForUpdates: String { language == .zhHans ? "检查更新" : "Check for Updates" }
     var settingsUpdaterUnavailable: String { language == .zhHans ? "此构建未配置更新服务。" : "Updates are unavailable for this build." }
 
+    var developmentShortcutsDisabled: String {
+        switch language {
+        case .zhHans: "Dev 并行模式下，全局快捷键由正式版使用。可从 Dev 菜单栏发起截图或录屏。"
+        case .en: "Global shortcuts stay with the production app in parallel mode. Use the Dev menu to capture."
+        }
+    }
+
     var settingsShortcuts: String {
         switch language {
         case .zhHans: "快捷键"

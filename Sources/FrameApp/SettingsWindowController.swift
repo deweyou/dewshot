@@ -475,58 +475,63 @@ private struct GeneralSettingsView: View {
             }
 
             SettingsSectionGroup(title: strings.settingsShortcuts) {
-                SettingsControlGroup {
-                    SettingsControlRow(strings.settingsScreenshotShortcut) {
-                        VStack(alignment: .trailing, spacing: 5) {
-                            ShortcutRecorderControl(
-                                strings: strings,
-                                accessibilityLabel: strings.settingsScreenshotShortcut,
-                                shortcut: selectedShortcut,
-                                allowsEmptyShortcut: false,
-                                reservedShortcuts: [],
-                                duplicateShortcut: selectedRecordingShortcut,
-                                onShortcutChange: { shortcut in
-                                    guard let shortcut else {
-                                        return false
-                                    }
+                if AppLaunchMode.current.usesGlobalShortcuts {
+                    SettingsControlGroup {
+                        SettingsControlRow(strings.settingsScreenshotShortcut) {
+                            VStack(alignment: .trailing, spacing: 5) {
+                                ShortcutRecorderControl(
+                                    strings: strings,
+                                    accessibilityLabel: strings.settingsScreenshotShortcut,
+                                    shortcut: selectedShortcut,
+                                    allowsEmptyShortcut: false,
+                                    reservedShortcuts: [],
+                                    duplicateShortcut: selectedRecordingShortcut,
+                                    onShortcutChange: { shortcut in
+                                        guard let shortcut else {
+                                            return false
+                                        }
 
-                                    return changeShortcut(shortcut)
-                                },
-                                onValidationFailure: updateShortcutValidationFailure,
-                                onRecordingChange: onShortcutRecordingChange
-                            )
+                                        return changeShortcut(shortcut)
+                                    },
+                                    onValidationFailure: updateShortcutValidationFailure,
+                                    onRecordingChange: onShortcutRecordingChange
+                                )
 
-                            if let shortcutErrorText {
-                                Text(shortcutErrorText)
-                                    .font(.system(size: SettingsTypographyMetrics.secondaryFontSize))
-                                    .foregroundStyle(Color(nsColor: .systemRed))
+                                if let shortcutErrorText {
+                                    Text(shortcutErrorText)
+                                        .font(.system(size: SettingsTypographyMetrics.secondaryFontSize))
+                                        .foregroundStyle(Color(nsColor: .systemRed))
+                                }
+                            }
+                        }
+
+                        SettingsControlDivider()
+
+                        SettingsControlRow(strings.settingsRecordingShortcut) {
+                            VStack(alignment: .trailing, spacing: 5) {
+                                ShortcutRecorderControl(
+                                    strings: strings,
+                                    accessibilityLabel: strings.settingsRecordingShortcut,
+                                    shortcut: selectedRecordingShortcut,
+                                    allowsEmptyShortcut: true,
+                                    reservedShortcuts: [],
+                                    duplicateShortcut: selectedShortcut,
+                                    onShortcutChange: changeRecordingShortcut,
+                                    onValidationFailure: updateRecordingShortcutValidationFailure,
+                                    onRecordingChange: onShortcutRecordingChange
+                                )
+
+                                if let recordingShortcutErrorText {
+                                    Text(recordingShortcutErrorText)
+                                        .font(.system(size: SettingsTypographyMetrics.secondaryFontSize))
+                                        .foregroundStyle(Color(nsColor: .systemRed))
+                                }
                             }
                         }
                     }
-
-                    SettingsControlDivider()
-
-                    SettingsControlRow(strings.settingsRecordingShortcut) {
-                        VStack(alignment: .trailing, spacing: 5) {
-                            ShortcutRecorderControl(
-                                strings: strings,
-                                accessibilityLabel: strings.settingsRecordingShortcut,
-                                shortcut: selectedRecordingShortcut,
-                                allowsEmptyShortcut: true,
-                                reservedShortcuts: [],
-                                duplicateShortcut: selectedShortcut,
-                                onShortcutChange: changeRecordingShortcut,
-                                onValidationFailure: updateRecordingShortcutValidationFailure,
-                                onRecordingChange: onShortcutRecordingChange
-                            )
-
-                            if let recordingShortcutErrorText {
-                                Text(recordingShortcutErrorText)
-                                    .font(.system(size: SettingsTypographyMetrics.secondaryFontSize))
-                                    .foregroundStyle(Color(nsColor: .systemRed))
-                            }
-                        }
-                    }
+                } else {
+                    Text(strings.developmentShortcutsDisabled)
+                        .foregroundStyle(.secondary)
                 }
             }
             if Bundle.main.object(forInfoDictionaryKey: "FrameWebsiteUpdatesEnabled") as? Bool == true {
