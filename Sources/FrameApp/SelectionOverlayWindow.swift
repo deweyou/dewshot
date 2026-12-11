@@ -20,7 +20,7 @@ final class SelectionOverlayWindow {
         delayCountdownNanoseconds: UInt64 = 5_000_000_000,
         hasKeyboardHintsPermission: @escaping @MainActor () -> Bool = { InputMonitoringPermission.hasAccess },
         showKeyboardHintsPermissionHelp: @escaping @MainActor (AppStrings, NSWindow?) -> Bool = InputMonitoringPermission.confirmOpeningSettings,
-        hasSelectionOnAnotherDisplay: @escaping () -> Bool = { false },
+        selectionKindOnAnotherDisplay: @escaping () -> SelectionCaptureKind? = { nil },
         onInteraction: @escaping () -> Void,
         onWindowSelectionRequested: @escaping (CGPoint, Int?) -> WindowCandidate?,
         onStartRecording: @escaping (SelectionCapture, RecordingOptions) -> Void = { _, _ in },
@@ -39,7 +39,7 @@ final class SelectionOverlayWindow {
             delayCountdownNanoseconds: delayCountdownNanoseconds,
             hasKeyboardHintsPermission: hasKeyboardHintsPermission,
             showKeyboardHintsPermissionHelp: showKeyboardHintsPermissionHelp,
-            hasSelectionOnAnotherDisplay: hasSelectionOnAnotherDisplay,
+            selectionKindOnAnotherDisplay: selectionKindOnAnotherDisplay,
             onInteraction: onInteraction,
             onWindowSelectionRequested: onWindowSelectionRequested,
             onStartRecording: onStartRecording,
@@ -318,7 +318,7 @@ private final class SelectionOverlayView: NSView {
     private let sizeViewWidth: CGFloat = 127
     private let activeRecordingElapsedWidth: CGFloat = 56
     private let screenFrame: CGRect
-    private let hasSelectionOnAnotherDisplay: () -> Bool
+    private let selectionKindOnAnotherDisplay: () -> SelectionCaptureKind?
     private let onInteraction: () -> Void
     private let onWindowSelectionRequested: (CGPoint, Int?) -> WindowCandidate?
     private let onStartRecording: (SelectionCapture, RecordingOptions) -> Void
@@ -396,7 +396,7 @@ private final class SelectionOverlayView: NSView {
         delayCountdownNanoseconds: UInt64,
         hasKeyboardHintsPermission: @escaping @MainActor () -> Bool,
         showKeyboardHintsPermissionHelp: @escaping @MainActor (AppStrings, NSWindow?) -> Bool,
-        hasSelectionOnAnotherDisplay: @escaping () -> Bool,
+        selectionKindOnAnotherDisplay: @escaping () -> SelectionCaptureKind?,
         onInteraction: @escaping () -> Void,
         onWindowSelectionRequested: @escaping (CGPoint, Int?) -> WindowCandidate?,
         onStartRecording: @escaping (SelectionCapture, RecordingOptions) -> Void,
@@ -406,7 +406,7 @@ private final class SelectionOverlayView: NSView {
         self.initialMode = initialMode
         self.strings = strings
         self.showsCenteredHUDWhenEmpty = showsCenteredHUDWhenEmpty
-        self.hasSelectionOnAnotherDisplay = hasSelectionOnAnotherDisplay
+        self.selectionKindOnAnotherDisplay = selectionKindOnAnotherDisplay
         self.onInteraction = onInteraction
         self.onWindowSelectionRequested = onWindowSelectionRequested
         self.onStartRecording = onStartRecording
@@ -584,7 +584,7 @@ private final class SelectionOverlayView: NSView {
         pendingScreenClick = false
         pointerDidDrag = false
         if clickCount == 2 {
-            selectWindowCandidate(at: point)
+            handleDoubleClick(at: point)
             return
         }
 
@@ -605,8 +605,8 @@ private final class SelectionOverlayView: NSView {
         pendingAutoWindowClickCandidate = nil
         clearAutoWindowPreselectionBeforeManualInteraction()
         isWindowHoverPreselectionEnabled = false
-        pendingScreenClick = initialMode == .screenshot && recordingHUDMode == .screenshot
-            && !hasSelection && !hasSelectionOnAnotherDisplay()
+        pendingScreenClick = canSelectScreenFromDesktop
+            && !hasSelection && selectionKindOnAnotherDisplay() == nil
             && onWindowSelectionRequested(globalPoint(fromLocalPoint: point), overlayWindowNumber()) == nil
         isShiftTemporarilyLocking = modifiers.contains(.shift)
         dragOperation = dragOperation(startingAt: point, modifiers: modifiers)
@@ -623,7 +623,7 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
-        guard isWindowHoverPreselectionEnabled, !hasSelectionOnAnotherDisplay() else {
+        guard isWindowHoverPreselectionEnabled, selectionKindOnAnotherDisplay() == nil else {
             return
         }
 
@@ -669,11 +669,8 @@ private final class SelectionOverlayView: NSView {
         }
 
         if pendingScreenClick {
-            pendingScreenClick = false
-            onInteraction()
-            selectionRect = bounds
-            isScreenSelected = true
-            needsDisplay = true
+            selectScreen()
+            return
         }
         dragOperation = nil
         isShiftTemporarilyLocking = false
@@ -1648,12 +1645,37 @@ private final class SelectionOverlayView: NSView {
         needsDisplay = true
     }
 
-    private func selectWindowCandidate(at localPoint: CGPoint) {
-        guard !hudPresentationView.frame.contains(localPoint),
-              let candidate = onWindowSelectionRequested(
-                  globalPoint(fromLocalPoint: localPoint),
-                  overlayWindowNumber()
-              ) else {
+    private var canSelectScreenFromDesktop: Bool {
+        initialMode == .screenshot && recordingHUDMode == .screenshot
+    }
+
+    private func selectScreen() {
+        onInteraction()
+        isWindowHoverPreselectionEnabled = false
+        pendingAutoWindowClickCandidate = nil
+        pendingScreenClick = false
+        dragOperation = nil
+        isShiftTemporarilyLocking = false
+        windowCandidate = nil
+        selectionRect = bounds
+        isScreenSelected = true
+        updateMetrics()
+        needsDisplay = true
+    }
+
+    private func handleDoubleClick(at localPoint: CGPoint) {
+        guard hudPresentationView.isHidden || !hudPresentationView.frame.contains(localPoint) else {
+            return
+        }
+
+        guard let candidate = onWindowSelectionRequested(
+            globalPoint(fromLocalPoint: localPoint),
+            overlayWindowNumber()
+        ) else {
+            let selectionKind = hasCommittedSelection ? activeSelection?.kind : selectionKindOnAnotherDisplay()
+            if canSelectScreenFromDesktop, case .window = selectionKind {
+                selectScreen()
+            }
             return
         }
 

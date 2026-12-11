@@ -69,17 +69,46 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
+    func testDoubleClickingEmptyDesktopReplacesAnExistingWindowSelection() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let bounds = CGRect(x: screen.frame.minX + 30, y: screen.frame.midY + 30, width: 160, height: 120)
+        let candidate = WindowCandidate(id: 42, ownerProcessID: 100, bounds: bounds)
+        let point = screen.frame.center
+        let completionBox = CompletionBox()
+        let window = try makeOverlayWindowForTesting(
+            initialWindowCandidate: candidate,
+            onComplete: { completionBox.completion = $0 }
+        )
+
+        window.mouseDownForTesting(atGlobalPoint: point)
+        window.mouseUpForTesting(atGlobalPoint: point)
+        XCTAssertEqual(window.selectedGlobalRect, bounds)
+        window.mouseDownForTesting(atGlobalPoint: point, clickCount: 2)
+        window.mouseUpForTesting(atGlobalPoint: point)
+        XCTAssertEqual(window.selectedGlobalRect, screen.frame)
+        XCTAssertNil(completionBox.completion)
+
+        window.confirmSelection()
+        guard case .singleScreen(let frame) = completionBox.completion else {
+            return XCTFail("Return should capture the clicked display")
+        }
+        XCTAssertEqual(frame, screen.frame)
+    }
+
+    @MainActor
     func testClickingEmptyDesktopDoesNotReplaceAnExistingSelectionOnAnotherDisplay() throws {
         let screen = try XCTUnwrap(NSScreen.screens.first)
         let start = CGPoint(x: screen.frame.minX + 50, y: screen.frame.minY + 50)
         let end = CGPoint(x: start.x + 180, y: start.y + 100)
         var activations = 0
         let window = try makeOverlayWindowForTesting(
-            hasSelectionOnAnotherDisplay: { true },
+            selectionKindOnAnotherDisplay: { .region },
             onInteraction: { activations += 1 }
         )
 
         window.mouseDownForTesting(atGlobalPoint: start)
+        window.mouseUpForTesting(atGlobalPoint: start)
+        window.mouseDownForTesting(atGlobalPoint: start, clickCount: 2)
         window.mouseUpForTesting(atGlobalPoint: start)
         XCTAssertNil(window.selectedGlobalRect)
         XCTAssertEqual(activations, 0)
@@ -88,6 +117,25 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         window.mouseDraggedForTesting(toGlobalPoint: end)
         window.mouseUpForTesting(atGlobalPoint: end)
         XCTAssertEqual(window.selectedGlobalRect, CGRect(x: start.x, y: start.y, width: 180, height: 100))
+        XCTAssertEqual(activations, 1)
+    }
+
+    @MainActor
+    func testDoubleClickingEmptyDesktopCanReplaceAWindowSelectedOnAnotherDisplay() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let point = screen.frame.center
+        var activations = 0
+        let window = try makeOverlayWindowForTesting(
+            selectionKindOnAnotherDisplay: { .window(id: 42) },
+            onInteraction: { activations += 1 }
+        )
+
+        window.mouseDownForTesting(atGlobalPoint: point)
+        window.mouseUpForTesting(atGlobalPoint: point)
+        XCTAssertNil(window.selectedGlobalRect)
+        window.mouseDownForTesting(atGlobalPoint: point, clickCount: 2)
+        window.mouseUpForTesting(atGlobalPoint: point)
+        XCTAssertEqual(window.selectedGlobalRect, screen.frame)
         XCTAssertEqual(activations, 1)
     }
 
@@ -972,7 +1020,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         onWindowSelectionRequested: @escaping (CGPoint, Int?) -> WindowCandidate? = { _, _ in nil },
         hasKeyboardHintsPermission: @escaping @MainActor () -> Bool = { true },
         showKeyboardHintsPermissionHelp: @escaping @MainActor (AppStrings, NSWindow?) -> Bool = { _, _ in false },
-        hasSelectionOnAnotherDisplay: @escaping () -> Bool = { false },
+        selectionKindOnAnotherDisplay: @escaping () -> SelectionCaptureKind? = { nil },
         onInteraction: @escaping () -> Void = {}
     ) throws -> SelectionOverlayWindow {
         _ = NSApplication.shared
@@ -988,7 +1036,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
             delayCountdownNanoseconds: delayCountdownNanoseconds,
             hasKeyboardHintsPermission: hasKeyboardHintsPermission,
             showKeyboardHintsPermissionHelp: showKeyboardHintsPermissionHelp,
-            hasSelectionOnAnotherDisplay: hasSelectionOnAnotherDisplay,
+            selectionKindOnAnotherDisplay: selectionKindOnAnotherDisplay,
             onInteraction: onInteraction,
             onWindowSelectionRequested: onWindowSelectionRequested,
             onStartRecording: onStartRecording,

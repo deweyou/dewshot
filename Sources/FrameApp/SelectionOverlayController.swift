@@ -167,10 +167,10 @@ final class SelectionOverlayController: SelectionOverlayControlling {
                 scrollingActionText: strings.scrollingScreenshotAction,
                 ocrActionText: strings.quickAccessOCR,
                 strings: strings,
-                hasSelectionOnAnotherDisplay: { [weak self] in
-                    self?.overlayWindows.contains {
+                selectionKindOnAnotherDisplay: { [weak self] in
+                    self?.overlayWindows.first {
                         $0 !== createdWindow && $0.hasCommittedSelection
-                    } ?? false
+                    }?.activeSelection?.kind
                 },
                 onInteraction: { [weak self] in
                     guard let createdWindow else {
