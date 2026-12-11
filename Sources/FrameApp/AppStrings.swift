@@ -1117,8 +1117,8 @@ struct AppStrings {
 
     var captureHistoryTitle: String {
         switch language {
-        case .zhHans: "最近截图与录屏"
-        case .en: "Recent Captures"
+        case .zhHans: "历史记录"
+        case .en: "History"
         }
     }
 
@@ -1166,8 +1166,8 @@ struct AppStrings {
 
     var captureHistoryFilterAccessibilityLabel: String {
         switch language {
-        case .zhHans: "筛选截图与录屏"
-        case .en: "Filter Recent Captures"
+        case .zhHans: "筛选历史记录"
+        case .en: "Filter History"
         }
     }
 

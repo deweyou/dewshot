@@ -325,9 +325,9 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   or video is visible; recording previews play muted and close with the hover
   state.
 
-## Recent Captures
+## History
 
-- Recent Captures is a recovery browser, not a file manager. Prefer preview
+- Use History to recover recent captures. Prefer preview
   tiles over table rows so screenshot content remains the primary surface.
 - Use a native macOS window with system traffic-light controls, a material
   background, a unified AppKit toolbar, and `fullSizeContentView`. Keep the

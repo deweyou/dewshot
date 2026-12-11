@@ -20,7 +20,7 @@ final class StatusItemControllerTests: XCTestCase {
         let items = try XCTUnwrap(statusItem.menu?.items.filter { !$0.isSeparatorItem })
         XCTAssertEqual(items.map(\.title), [
             "截屏", "录屏", "全屏截屏", "延时截屏", "滚动长截图", "识别文字",
-            "最近截图与录屏", "设置…", "退出",
+            "历史记录", "设置…", "退出",
         ])
         for item in items[2..<6] {
             NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item)
@@ -70,9 +70,9 @@ final class StatusItemControllerTests: XCTestCase {
         )
 
         let titles = statusItem.menu?.items.map(\.title) ?? []
-        XCTAssertTrue(titles.contains("Recent Captures"))
+        XCTAssertTrue(titles.contains("History"))
         XCTAssertLessThan(
-            titles.firstIndex(of: "Recent Captures") ?? Int.max,
+            titles.firstIndex(of: "History") ?? Int.max,
             titles.firstIndex(of: "Settings...") ?? Int.max
         )
     }

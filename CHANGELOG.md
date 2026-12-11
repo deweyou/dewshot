@@ -12,11 +12,11 @@
 
 - Standardize the product name as DewShot across app text, filenames, and new release packages.
 
-- Simplify empty screenshot and recording filters in Recent Captures to a single message.
+- Simplify empty screenshot and recording filters in History to a single message.
 
-- Rename the Capture History menu item and window to Recent Captures (最近截图与录屏).
+- Rename the Capture History menu item and window to History (历史记录).
 
-- Speed up opening, filtering, and scrolling Recent Captures by loading only nearby cards and generating thumbnails in the background.
+- Speed up opening, filtering, and scrolling History by loading only nearby cards and generating thumbnails in the background.
 
 - Name new release branches with the full version, such as `release/1.0.0`. Delete website release branches after verifying the merge and published tag.
 
