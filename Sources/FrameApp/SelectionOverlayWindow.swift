@@ -450,7 +450,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     var hasSelection: Bool {
-        selectionRect != nil
+        displayedLocalRect != nil
     }
 
     var hasCommittedSelection: Bool {
@@ -462,11 +462,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     var selectedGlobalRect: CGRect? {
-        guard let selectionRect else {
-            return nil
-        }
-
-        return globalRect(fromLocalRect: selectionRect)
+        displayedLocalRect.map(globalRect(fromLocalRect:))
     }
 
     var activeSelection: SelectionCapture? {
@@ -644,6 +640,12 @@ private final class SelectionOverlayView: NSView {
         }
 
         if !pointerDidDrag {
+            if case .create(let startPoint, _) = dragOperation {
+                let movement = SelectionGeometry.normalizedRect(from: startPoint, to: point)
+                guard max(movement.width, movement.height) >= SelectionGeometry.minimumSelectionSize else {
+                    return
+                }
+            }
             onInteraction()
             pointerDidDrag = true
         }
@@ -674,6 +676,10 @@ private final class SelectionOverlayView: NSView {
         }
         dragOperation = nil
         isShiftTemporarilyLocking = false
+        if pointerDidDrag, displayedLocalRect == nil {
+            clearSelection()
+            return
+        }
         updateMetrics()
     }
 
@@ -2129,6 +2135,9 @@ private final class SelectionOverlayView: NSView {
             return localRect(fromGlobalRect: windowCandidate.bounds)
         }
 
+        guard let selectionRect, SelectionGeometry.isValidSelection(selectionRect) else {
+            return nil
+        }
         return selectionRect
     }
 

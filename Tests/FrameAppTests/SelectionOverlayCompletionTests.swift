@@ -5,6 +5,40 @@ import XCTest
 
 final class SelectionOverlayCompletionTests: XCTestCase {
     @MainActor
+    func testReturningToTheDragOriginHidesInvalidSelectionAndClearsItOnRelease() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let origin = CGPoint(x: screen.frame.minX + 50, y: screen.frame.minY + 50)
+        let valid = CGPoint(x: origin.x + 180, y: origin.y + 100)
+        let window = try makeOverlayWindowForTesting()
+
+        window.mouseDownForTesting(atGlobalPoint: origin)
+        window.mouseDraggedForTesting(toGlobalPoint: valid)
+        XCTAssertFalse(window.sizeHUDIsHiddenForTesting())
+
+        window.mouseDraggedForTesting(toGlobalPoint: origin)
+        XCTAssertTrue(window.sizeHUDIsHiddenForTesting())
+        XCTAssertNil(window.sizeHUDTextForTesting())
+        XCTAssertTrue(window.placeholderIsVisibleForTesting())
+
+        window.mouseUpForTesting(atGlobalPoint: origin)
+        XCTAssertNil(window.selectedGlobalRect)
+    }
+
+    @MainActor
+    func testTinyMovementDuringADesktopClickKeepsTheCurrentSelection() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let region = CGRect(x: screen.frame.minX + 40, y: screen.frame.minY + 40, width: 180, height: 100)
+        let point = screen.frame.center
+        let jitter = CGPoint(x: point.x + 1, y: point.y)
+        let window = try makeOverlayWindowForTesting(initialGlobalRect: region)
+
+        window.mouseDownForTesting(atGlobalPoint: point)
+        window.mouseDraggedForTesting(toGlobalPoint: jitter)
+        window.mouseUpForTesting(atGlobalPoint: jitter)
+        XCTAssertEqual(window.selectedGlobalRect, region)
+    }
+
+    @MainActor
     func testClickingEmptyDesktopSelectsOnlyThatScreenUntilConfirmed() throws {
         let completionBox = CompletionBox()
         let screen = try XCTUnwrap(NSScreen.screens.first)

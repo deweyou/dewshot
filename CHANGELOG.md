@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the size HUD hidden when a drag leaves the screenshot selection too small to capture.
+
 - Click an unoccupied part of the desktop to select that display when there is no active screenshot selection. Double-click a window to select it, or double-click the desktop to switch from a window to that display.
 
 - Add direct menu bar actions for full-screen, delayed, and scrolling screenshots and text recognition. Shorten the Chinese capture and recording menu labels.
