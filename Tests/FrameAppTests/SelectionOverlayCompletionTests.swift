@@ -5,20 +5,49 @@ import XCTest
 
 final class SelectionOverlayCompletionTests: XCTestCase {
     @MainActor
+    func testSizeControlRejectsZeroWidthOrHeightMetrics() {
+        _ = NSApplication.shared
+        let control = HUDSizeControl()
+        func update(width: Int, height: Int) {
+            control.update(
+                width: width, height: height, maximumWidth: 1920, maximumHeight: 1080,
+                isLocked: false, foregroundColor: .labelColor
+            )
+        }
+
+        update(width: 0, height: 0)
+        XCTAssertEqual(control.textForTesting(), " x ")
+        update(width: 320, height: 180)
+        for (width, height) in [(0, 0), (0, 180), (320, 0)] {
+            update(width: width, height: height)
+            XCTAssertEqual(control.textForTesting(), "320 x 180")
+        }
+        update(width: 640, height: 360)
+        XCTAssertEqual(control.textForTesting(), "640 x 360")
+    }
+
+    @MainActor
     func testReturningToTheDragOriginHidesInvalidSelectionAndClearsItOnRelease() throws {
         let screen = try XCTUnwrap(NSScreen.screens.first)
         let origin = CGPoint(x: screen.frame.minX + 50, y: screen.frame.minY + 50)
         let valid = CGPoint(x: origin.x + 180, y: origin.y + 100)
-        let window = try makeOverlayWindowForTesting()
+        let completionBox = CompletionBox()
+        let window = try makeOverlayWindowForTesting(onComplete: { completionBox.completion = $0 })
 
         window.mouseDownForTesting(atGlobalPoint: origin)
         window.mouseDraggedForTesting(toGlobalPoint: valid)
         XCTAssertFalse(window.sizeHUDIsHiddenForTesting())
 
-        window.mouseDraggedForTesting(toGlobalPoint: origin)
-        XCTAssertTrue(window.sizeHUDIsHiddenForTesting())
-        XCTAssertNil(window.sizeHUDTextForTesting())
-        XCTAssertTrue(window.placeholderIsVisibleForTesting())
+        let horizontal = CGPoint(x: valid.x, y: origin.y)
+        let vertical = CGPoint(x: origin.x, y: valid.y)
+        for invalid in [horizontal, vertical, origin] {
+            window.mouseDraggedForTesting(toGlobalPoint: invalid)
+            XCTAssertTrue(window.sizeHUDIsHiddenForTesting())
+            XCTAssertNil(window.sizeHUDTextForTesting())
+            XCTAssertTrue(window.placeholderIsVisibleForTesting())
+            window.confirmSelection()
+            XCTAssertNil(completionBox.completion)
+        }
 
         window.mouseUpForTesting(atGlobalPoint: origin)
         XCTAssertNil(window.selectedGlobalRect)

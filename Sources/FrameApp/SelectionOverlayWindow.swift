@@ -1221,10 +1221,7 @@ private final class SelectionOverlayView: NSView {
         updateRecordingElapsedColor()
         tooltipView.applyTheme(theme)
         if let displayedLocalRect {
-            updateSizeControl(
-                width: Int(displayedLocalRect.width.rounded()),
-                height: Int(displayedLocalRect.height.rounded())
-            )
+            updateSizeControl(for: displayedLocalRect)
         }
     }
 
@@ -1748,7 +1745,7 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
-        guard let displayedLocalRect else {
+        guard let displayedLocalRect, updateSizeControl(for: displayedLocalRect) else {
             hudPresentationView.isHidden = true
             modeView.isHidden = true
             sizeView.isHidden = true
@@ -1762,18 +1759,15 @@ private final class SelectionOverlayView: NSView {
         hudPresentationView.isHidden = false
         modeView.isHidden = false
         sizeView.isHidden = false
-        updateSizeControl(
-            width: Int(displayedLocalRect.width.rounded()),
-            height: Int(displayedLocalRect.height.rounded())
-        )
         positionHUD()
         positionPlaceholder()
     }
 
-    private func updateSizeControl(width: Int, height: Int) {
+    @discardableResult
+    private func updateSizeControl(for rect: CGRect) -> Bool {
         sizeControl.update(
-            width: width,
-            height: height,
+            width: Int(rect.width.rounded()),
+            height: Int(rect.height.rounded()),
             maximumWidth: Int(bounds.width.rounded(.down)),
             maximumHeight: Int(bounds.height.rounded(.down)),
             isLocked: effectiveSizingMode != .unlocked,
