@@ -9,8 +9,10 @@ TestFlight 和 Mac App Store 当前暂停。此规范保留供追溯历史候选
 
 | 入口 | 用户确认后切分支 | 产品版本 | 上线前返工 |
 | --- | --- | --- | --- |
-| release | 从审阅过的 main SHA 切 release/X.Y | X.Y.0 | 原分支升 build |
+| release | 从审阅过的 main SHA 切 `release/X.Y.0`，例如 `release/1.0.0` | X.Y.0 | 原分支升 build |
 | patch | 从正式 tag 切 patch/X.Y.Z | 下一补丁号 | 原分支升 build |
+
+恢复远端已有的商店候选时，沿用原分支名。
 
 对 diff 同时看提交、PR 和实际文件。仓库级 CHANGELOG.md 保留工程变化和有助追溯的 PR 引用。功能分支上的条目写入 Unreleased。记录本次候选覆盖的条目，版本段的发布日期在上架核对后填写。
 
