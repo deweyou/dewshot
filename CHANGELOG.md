@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Speed up opening, filtering, and scrolling Capture History by loading only nearby cards and generating thumbnails in the background.
+
 - Name new release branches with the full version, such as `release/1.0.0`. Delete website release branches after verifying the merge and published tag.
 
 - Mirror published website release DMGs and ZIPs to GitHub Packages by version after production verification.

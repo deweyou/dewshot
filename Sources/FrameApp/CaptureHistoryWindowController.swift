@@ -23,6 +23,13 @@ final class CaptureHistoryWindowController: NSObject, NSToolbarDelegate {
     private static let moreItemID = NSToolbarItem.Identifier("CaptureHistoryMore")
     private let store: CaptureHistoryStore
     private let thumbnailProvider: RecordingThumbnailProvider
+    private let thumbnailCache = NSCache<NSURL, CGImage>()
+    private let thumbnailQueue: OperationQueue = {
+        let queue = OperationQueue()
+        queue.qualityOfService = .userInitiated
+        queue.maxConcurrentOperationCount = 2
+        return queue
+    }()
     private let open: (CaptureHistoryRecord) -> Void
     private let restore: (CaptureHistoryRecord) -> Void
     private let copy: (CaptureHistoryRecord) -> Void
@@ -41,7 +48,9 @@ final class CaptureHistoryWindowController: NSObject, NSToolbarDelegate {
     private var emptyAction: NSButton?
     private var filterControl: CaptureHistoryFilterControl?
     private weak var clearHistoryMenuItem: NSMenuItem?
-    private var tileViewsByRecordID: [UUID: CaptureHistoryTileView] = [:]
+    private var tileViewsByRecordID: [UUID: CaptureHistoryTileView] {
+        gridView?.tilesByRecordID ?? [:]
+    }
     private var activeHoverRecordID: UUID?
     private var records: [CaptureHistoryRecord] = []
     private var hasStoredRecords = false
@@ -78,6 +87,7 @@ final class CaptureHistoryWindowController: NSObject, NSToolbarDelegate {
         self.confirmDelete = confirmDelete
         self.confirmClear = confirmClear
         super.init()
+        thumbnailCache.totalCostLimit = 32 * 1024 * 1024
     }
 
     var isWindowVisible: Bool {
@@ -131,6 +141,7 @@ final class CaptureHistoryWindowController: NSObject, NSToolbarDelegate {
     }
 
     func close() {
+        thumbnailQueue.cancelAllOperations()
         window?.makeFirstResponder(nil)
         window?.contentView = nil
         window?.orderOut(nil)
@@ -143,7 +154,6 @@ final class CaptureHistoryWindowController: NSObject, NSToolbarDelegate {
         emptyAction = nil
         filterControl = nil
         clearHistoryMenuItem = nil
-        tileViewsByRecordID = [:]
         activeHoverRecordID = nil
     }
 
@@ -336,6 +346,11 @@ final class CaptureHistoryWindowController: NSObject, NSToolbarDelegate {
         let gridView = CaptureHistoryGridView()
         gridView.translatesAutoresizingMaskIntoConstraints = false
         self.gridView = gridView
+        gridView.makeTile = { [weak self] record in self?.makeTile(for: record) }
+        gridView.onOpen = open
+        gridView.onRemoveTile = { [weak self] record in
+            self?.setActionsVisible(false, forRecordID: record.id)
+        }
 
         let scrollView = NSScrollView()
         scrollView.translatesAutoresizingMaskIntoConstraints = false
@@ -392,32 +407,56 @@ final class CaptureHistoryWindowController: NSObject, NSToolbarDelegate {
     }
 
     private func reloadGrid() {
-        tileViewsByRecordID = [:]
-        activeHoverRecordID = nil
-        let tileViews = records.map { record in
-            let tileView = CaptureHistoryTileView(
-                record: record,
-                image: previewImage(for: record),
-                timeText: record.createdAt.formatted(date: .abbreviated, time: .shortened),
-                metadata: metadataText(for: record),
-                accessibilityTitle: kindTitle(for: record.kind),
-                strings: strings
-            )
-            tileView.onSelect = { [weak self] record in self?.gridView?.select(recordID: record.id) }
-            tileView.onOpen = { [weak self] record in self?.open(record) }
-            tileView.onRestore = { [weak self] record in self?.restoreRecord(record) }
-            tileView.onCopy = { [weak self] record in self?.copyRecord(record) }
-            tileView.onSave = { [weak self] record in self?.saveRecord(record) }
-            tileView.onDelete = { [weak self] record in self?.deleteRecord(record) }
-            tileView.onHoverChanged = { [weak self] record, isHovered in
-                self?.setActionsVisible(isHovered, forRecordID: record.id)
-            }
-            tileViewsByRecordID[record.id] = tileView
-            return tileView
+        gridView?.setRecords(records)
+        updateEmptyState()
+        window?.contentView?.layoutSubtreeIfNeeded()
+    }
+
+    private func makeTile(for record: CaptureHistoryRecord) -> CaptureHistoryTileView {
+        let symbol = record.kind == .screenshot ? "photo" : "video"
+        let placeholder = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage()
+        let tile = CaptureHistoryTileView(
+            record: record,
+            image: placeholder,
+            timeText: record.createdAt.formatted(date: .abbreviated, time: .shortened),
+            metadata: metadataText(for: record),
+            accessibilityTitle: kindTitle(for: record.kind),
+            strings: strings
+        )
+        tile.onSelect = { [weak self] record in self?.gridView?.select(recordID: record.id) }
+        tile.onOpen = { [weak self] record in self?.open(record) }
+        tile.onRestore = { [weak self] record in self?.restoreRecord(record) }
+        tile.onCopy = { [weak self] record in self?.copyRecord(record) }
+        tile.onSave = { [weak self] record in self?.saveRecord(record) }
+        tile.onDelete = { [weak self] record in self?.deleteRecord(record) }
+        tile.onHoverChanged = { [weak self] record, isHovered in
+            self?.setActionsVisible(isHovered, forRecordID: record.id)
+        }
+        loadThumbnail(for: tile)
+        return tile
+    }
+
+    private func loadThumbnail(for tile: CaptureHistoryTileView) {
+        let url = store.fileURL(for: tile.record)
+        if let image = thumbnailCache.object(forKey: url as NSURL) {
+            tile.setThumbnail(image)
+            return
         }
 
-        gridView?.setTileViews(tileViews)
-        updateEmptyState()
+        let isRecording = tile.record.kind == .recording
+        let operation = BlockOperation { [weak self, weak tile, thumbnailProvider] in
+            let image = isRecording
+                ? thumbnailProvider.historyThumbnail(for: url)
+                : RecordingThumbnailProvider.downsampledImage(at: url)
+            guard let image else { return }
+            Task { @MainActor in
+                guard let self, let tile, tile.superview != nil else { return }
+                self.thumbnailCache.setObject(image, forKey: url as NSURL, cost: image.bytesPerRow * image.height)
+                tile.setThumbnail(image)
+            }
+        }
+        tile.thumbnailOperation = operation
+        thumbnailQueue.addOperation(operation)
     }
 
     private enum EmptyReason {
@@ -468,21 +507,6 @@ final class CaptureHistoryWindowController: NSObject, NSToolbarDelegate {
         } else {
             records = storedRecords
         }
-    }
-
-    private func previewImage(for record: CaptureHistoryRecord) -> NSImage {
-        if record.kind == .screenshot,
-           let data = try? store.data(for: record),
-           let image = NSImage(data: data) {
-            return image
-        }
-
-        if record.kind == .recording,
-           let thumbnail = thumbnailProvider.thumbnail(for: store.fileURL(for: record)) {
-            return thumbnail
-        }
-
-        return NSImage(systemSymbolName: "video", accessibilityDescription: kindTitle(for: record.kind)) ?? NSImage()
     }
 
     private func metadataText(for record: CaptureHistoryRecord) -> String {
@@ -773,7 +797,11 @@ private final class CaptureHistoryFilterButton: NSButton {
 }
 
 private final class CaptureHistoryGridView: NSView {
-    private var tileViews: [CaptureHistoryTileView] = []
+    private var records: [CaptureHistoryRecord] = []
+    private(set) var tilesByRecordID: [UUID: CaptureHistoryTileView] = [:]
+    var makeTile: ((CaptureHistoryRecord) -> CaptureHistoryTileView?)?
+    var onOpen: ((CaptureHistoryRecord) -> Void)?
+    var onRemoveTile: ((CaptureHistoryRecord) -> Void)?
     private var selectedRecordID: UUID?
     private let contentInsets = NSEdgeInsets(top: 14, left: 18, bottom: 22, right: 18)
     private let horizontalSpacing: CGFloat = 14
@@ -798,13 +826,13 @@ private final class CaptureHistoryGridView: NSView {
     }
 
     override func keyDown(with event: NSEvent) {
-        let index = tileViews.firstIndex { $0.record.id == selectedRecordID }
+        let index = selectedRecordID.flatMap { id in records.firstIndex { $0.id == id } }
         let columns = layoutMetrics(for: bounds.width).columns
         let nextIndex: Int
         switch event.keyCode {
         case 36, 76:
             if let index {
-                tileViews[index].openRecord()
+                onOpen?(records[index])
             }
             return
         case 123:
@@ -820,74 +848,123 @@ private final class CaptureHistoryGridView: NSView {
             return
         }
 
-        guard tileViews.indices.contains(nextIndex) else { return }
-        let tile = tileViews[nextIndex]
-        select(recordID: tile.record.id)
-        scrollToVisible(tile.frame)
+        guard records.indices.contains(nextIndex) else { return }
+        select(recordID: records[nextIndex].id)
+        scrollToVisible(tileFrame(at: nextIndex, metrics: layoutMetrics(for: bounds.width)))
     }
 
     func select(recordID: UUID) {
-        selectedRecordID = recordID
-        for tile in tileViews {
-            tile.setSelected(tile.record.id == recordID)
+        if let selectedRecordID {
+            tilesByRecordID[selectedRecordID]?.setSelected(false)
         }
+        selectedRecordID = recordID
+        tilesByRecordID[recordID]?.setSelected(true)
     }
 
-    func setTileViews(_ tileViews: [CaptureHistoryTileView]) {
-        for subview in self.tileViews {
-            subview.removeFromSuperview()
+    func setRecords(_ records: [CaptureHistoryRecord]) {
+        for id in Array(tilesByRecordID.keys) {
+            removeTile(id: id)
         }
-
-        self.tileViews = tileViews
-        for tileView in tileViews {
-            addSubview(tileView)
+        self.records = records
+        if let selectedRecordID, !records.contains(where: { $0.id == selectedRecordID }) {
+            self.selectedRecordID = nil
         }
-        if let selectedRecordID, tileViews.contains(where: { $0.record.id == selectedRecordID }) {
-            select(recordID: selectedRecordID)
-        } else {
-            selectedRecordID = nil
-        }
-
         invalidateIntrinsicContentSize()
         needsLayout = true
     }
 
     override func layout() {
         super.layout()
-        guard !tileViews.isEmpty else {
-            frame.size.height = contentInsets.top + contentInsets.bottom
-            return
+        let height = requiredHeight(for: bounds.width)
+        if frame.height != height {
+            frame.size.height = height
         }
-
-        let metrics = layoutMetrics(for: bounds.width)
-        for (index, tileView) in tileViews.enumerated() {
-            let row = index / metrics.columns
-            let column = index % metrics.columns
-            let x = contentInsets.left + CGFloat(column) * (metrics.tileWidth + horizontalSpacing)
-            let y = contentInsets.top + CGFloat(row) * (metrics.tileHeight + verticalSpacing)
-            tileView.frame = NSRect(x: x, y: y, width: metrics.tileWidth, height: metrics.tileHeight)
-        }
-
-        frame.size.height = requiredHeight(for: bounds.width)
+        updateVisibleTiles()
     }
 
     override func viewDidMoveToSuperview() {
         super.viewDidMoveToSuperview()
-        postsFrameChangedNotifications = true
+        let center = NotificationCenter.default
+        center.removeObserver(self, name: NSView.boundsDidChangeNotification, object: nil)
+        if let clipView = superview as? NSClipView {
+            postsFrameChangedNotifications = true
+            clipView.postsBoundsChangedNotifications = true
+            center.addObserver(
+                self, selector: #selector(clipBoundsChanged),
+                name: NSView.boundsDidChangeNotification, object: clipView
+            )
+        }
     }
 
     override func setFrameSize(_ newSize: NSSize) {
+        let widthChanged = frame.width != newSize.width
         super.setFrameSize(newSize)
-        invalidateIntrinsicContentSize()
+        if widthChanged {
+            invalidateIntrinsicContentSize()
+            needsLayout = true
+        }
+    }
+
+    @objc private func clipBoundsChanged() {
+        updateVisibleTiles()
+    }
+
+    private func updateVisibleTiles() {
+        guard !records.isEmpty, bounds.width > 0,
+              let clipView = superview as? NSClipView else { return }
+        let viewport = clipView.documentVisibleRect
+        guard viewport.height > 0 else { return }
+        let metrics = layoutMetrics(for: bounds.width)
+        let rowStride = metrics.tileHeight + verticalSpacing
+        let lastRow = (records.count - 1) / metrics.columns
+        // Keep one extra row on either side to absorb small scroll movements.
+        let firstRow = min(lastRow, max(0, Int(floor((viewport.minY - contentInsets.top) / rowStride)) - 1))
+        let endRow = min(lastRow, max(firstRow, Int(floor((viewport.maxY - contentInsets.top) / rowStride)) + 1))
+        let indices = (firstRow * metrics.columns)..<min(records.count, (endRow + 1) * metrics.columns)
+        let nearbyIDs = Set(records[indices].map(\.id))
+
+        for id in tilesByRecordID.keys.filter({ !nearbyIDs.contains($0) }) {
+            removeTile(id: id)
+        }
+        for index in indices {
+            let record = records[index]
+            let frame = tileFrame(at: index, metrics: metrics)
+            if let tile = tilesByRecordID[record.id] {
+                if tile.frame != frame {
+                    tile.frame = frame
+                }
+            } else if let tile = makeTile?(record) {
+                tile.frame = frame
+                tile.setSelected(record.id == selectedRecordID)
+                tilesByRecordID[record.id] = tile
+                addSubview(tile)
+            }
+        }
+    }
+
+    private func removeTile(id: UUID) {
+        guard let tile = tilesByRecordID[id] else { return }
+        onRemoveTile?(tile.record)
+        tilesByRecordID.removeValue(forKey: id)
+        tile.thumbnailOperation?.cancel()
+        tile.removeFromSuperview()
+    }
+
+    private func tileFrame(at index: Int, metrics: LayoutMetrics) -> NSRect {
+        let row = index / metrics.columns
+        let column = index % metrics.columns
+        let x = contentInsets.left + CGFloat(column) * (metrics.tileWidth + horizontalSpacing)
+        let y = contentInsets.top + CGFloat(row) * (metrics.tileHeight + verticalSpacing)
+        return NSRect(x: x, y: y, width: metrics.tileWidth, height: metrics.tileHeight)
     }
 
     private func requiredHeight(for width: CGFloat) -> CGFloat {
-        guard !tileViews.isEmpty else {
+        guard !records.isEmpty else {
             return contentInsets.top + contentInsets.bottom
         }
 
         let metrics = layoutMetrics(for: width)
-        let rowCount = Int(ceil(Double(tileViews.count) / Double(metrics.columns)))
+        let rowCount = Int(ceil(Double(records.count) / Double(metrics.columns)))
         return contentInsets.top
             + CGFloat(rowCount) * metrics.tileHeight
             + CGFloat(max(0, rowCount - 1)) * verticalSpacing
@@ -913,6 +990,7 @@ private final class CaptureHistoryGridView: NSView {
 
 private final class CaptureHistoryTileView: NSView {
     let record: CaptureHistoryRecord
+    var thumbnailOperation: Operation?
     private let previewShadowView = NSView()
     private let imageView: CaptureHistoryPreviewImageView
     private let actionsView: NSVisualEffectView
@@ -966,6 +1044,10 @@ private final class CaptureHistoryTileView: NSView {
     func previewFrame() -> NSRect {
         layoutSubtreeIfNeeded()
         return previewShadowView.frame
+    }
+
+    func setThumbnail(_ image: CGImage) {
+        imageView.image = NSImage(cgImage: image, size: .zero)
     }
 
     func previewImageSizeForTesting() -> CGSize {
@@ -1244,7 +1326,9 @@ private final class CaptureHistoryTileView: NSView {
 }
 
 private final class CaptureHistoryPreviewImageView: NSView {
-    private let image: NSImage
+    var image: NSImage {
+        didSet { needsDisplay = true }
+    }
 
     var imageSizeForTesting: CGSize {
         image.size

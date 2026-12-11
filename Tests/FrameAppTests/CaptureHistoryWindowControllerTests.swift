@@ -102,6 +102,42 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
     }
 
     @MainActor
+    func testLongHistoryMountsOnlyNearbyTilesAndUpdatesWhenScrolled() throws {
+        for index in 0..<80 {
+            _ = try addRecord(kind: .screenshot, date: Date(timeIntervalSince1970: Double(index)))
+        }
+        let recording = try addRecord(kind: .recording, date: Date(timeIntervalSince1970: 80))
+        let controller = CaptureHistoryWindowController(store: store)
+        controller.show(strings: AppStrings(language: .en))
+        defer { controller.close() }
+
+        let content = try XCTUnwrap(controller.visibleWindow?.contentView)
+        let scrollView = try XCTUnwrap(findView(in: content, ofType: NSScrollView.self))
+        let grid = try XCTUnwrap(scrollView.documentView)
+        content.layoutSubtreeIfNeeded()
+        let records = controller.visibleRecords()
+        let newest = try XCTUnwrap(records.first)
+        let oldest = try XCTUnwrap(records.last)
+        XCTAssertEqual(records.count, 81)
+        XCTAssertLessThan(controller.visibleTileCount(), 30)
+        XCTAssertNotNil(controller.previewFrame(for: newest))
+        XCTAssertNil(controller.previewFrame(for: oldest))
+
+        grid.scroll(NSPoint(x: 0, y: grid.bounds.height - scrollView.contentSize.height))
+        content.layoutSubtreeIfNeeded()
+        XCTAssertLessThan(controller.visibleTileCount(), 30)
+        XCTAssertNil(controller.previewFrame(for: newest))
+        XCTAssertNotNil(controller.previewFrame(for: oldest))
+
+        controller.setFilter(.recordings)
+        XCTAssertEqual(controller.visibleTileCount(), 1)
+        XCTAssertNotNil(controller.previewFrame(for: recording))
+        XCTAssertTrue(grid.visibleRect.intersects(try XCTUnwrap(
+            grid.subviews.first { $0.identifier?.rawValue == recording.id.uuidString }
+        ).frame))
+    }
+
+    @MainActor
     func testFilterCanShowScreenshotsOrRecordings() throws {
         let screenshot = try addRecord(kind: .screenshot, date: Date(timeIntervalSince1970: 100))
         let recording = try addRecord(kind: .recording, date: Date(timeIntervalSince1970: 101))
@@ -510,7 +546,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testRecordingTileUsesFirstFrameThumbnailWhenAvailable() throws {
+    func testRecordingTileUsesFirstFrameThumbnailWhenAvailable() async throws {
         let gifData = try makeOneFrameGIFData()
         let record = try addRecord(
             kind: .recording,
@@ -527,7 +563,12 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
             controller.close()
         }
 
-        XCTAssertEqual(controller.previewImageSize(for: record), CGSize(width: 2, height: 2))
+        let expectedSize = CGSize(width: 2, height: 2)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while controller.previewImageSize(for: record) != expectedSize, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(controller.previewImageSize(for: record), expectedSize)
     }
 
     private func addRecord(
