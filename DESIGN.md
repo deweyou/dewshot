@@ -73,6 +73,10 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   direct actions. Show configured shortcuts using native menu key equivalents;
   use Command+Shift+R as the default for Record Screen, and keep the menu
   action available when the shortcut is unset.
+- Group full-screen capture, delayed screenshots, scrolling screenshots, and
+  text recognition below the main capture actions. Full-screen capture
+  runs immediately. For the other actions, use the existing selection overlay
+  and run the chosen action on Return.
 
 - Use untinted AppKit Regular Liquid Glass for both capture HUD capsules.
   The glass and tooltip follow the app appearance. Pair the native material

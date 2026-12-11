@@ -79,9 +79,13 @@ protocol SelectionOverlayControlling: AnyObject {
     func dismissSelectionForRecording()
 }
 
-enum SelectionOverlayInitialMode: Equatable {
+enum SelectionOverlayInitialMode: String {
     case screenshot
-    case recordingSetup
+    case recordingSetup = "recording"
+    case fullScreen = "fullscreen"
+    case delayedScreenshot = "delayed_screenshot"
+    case scrollingScreenshot = "scrolling"
+    case recognizeText = "ocr"
 }
 
 @MainActor
@@ -125,6 +129,10 @@ final class SelectionOverlayController: SelectionOverlayControlling {
         finishSelection(with: nil)
 
         self.completion = completion
+        if initialMode == .fullScreen {
+            finishSelection(with: .fullScreen)
+            return
+        }
 
         let screens = NSScreen.screens
         guard !screens.isEmpty else {
@@ -137,6 +145,12 @@ final class SelectionOverlayController: SelectionOverlayControlling {
 
         let activeScreen = activeScreen(from: screens)
         let rememberedSelection = resolvedRememberedSelection()
+        let placeholderText = switch initialMode {
+        case .delayedScreenshot: strings.captureSelectionPrompt(action: strings.menuDelayedCapture)
+        case .scrollingScreenshot: strings.captureSelectionPrompt(action: strings.scrollingScreenshotAction)
+        case .recognizeText: strings.captureSelectionPrompt(action: strings.quickAccessOCR)
+        case .screenshot, .recordingSetup, .fullScreen: strings.capturePlaceholder
+        }
         var createdWindows: [SelectionOverlayWindow] = []
         for screen in screens {
             let initialSelection = rememberedSelection.flatMap { selection in
@@ -149,7 +163,7 @@ final class SelectionOverlayController: SelectionOverlayControlling {
                 initialWindowCandidate: initialSelection?.windowCandidate,
                 initialMode: initialMode,
                 showsCenteredHUDWhenEmpty: screen === activeScreen,
-                placeholderText: strings.capturePlaceholder,
+                placeholderText: placeholderText,
                 scrollingActionText: strings.scrollingScreenshotAction,
                 ocrActionText: strings.quickAccessOCR,
                 strings: strings,
@@ -297,17 +311,12 @@ final class SelectionOverlayController: SelectionOverlayControlling {
     }
 
     private func confirmCurrentSelection() {
-        guard let selection = overlayWindows.first(where: { $0.activeSelection != nil })?.activeSelection else {
+        guard let window = overlayWindows.first(where: { $0.activeSelection != nil }) else {
             NSSound.beep()
             return
         }
 
-        guard SelectionGeometry.isValidSelection(selection.rect) else {
-            NSSound.beep()
-            return
-        }
-
-        finishSelection(with: .capture(selection))
+        window.confirmSelection()
     }
 
     private func installKeyMonitor() {

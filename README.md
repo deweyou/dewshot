@@ -32,8 +32,9 @@ By default, DewShot also copies the finished screenshot or recording to the clip
 You can turn this off in Settings → Capture.
 Corner previews close after 30 seconds by default once the capture has been
 copied or saved in history. Change the delay in the same settings pane.
-The menu keeps Capture Screenshot and Record Screen as separate direct actions
-and shows each configured shortcut beside its action.
+The menu keeps Capture Screenshot and Record Screen as separate actions with
+their configured shortcuts. It also has direct entries for full-screen capture,
+delayed screenshots, scrolling screenshots, and text recognition.
 Record Screen defaults to `Command+Shift+R`.
 Customize these shortcuts in General settings with Command, Option, or Control
 and a letter or number. DewShot checks for known conflicts before saving.

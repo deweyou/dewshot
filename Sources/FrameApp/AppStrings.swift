@@ -85,21 +85,33 @@ struct AppStrings {
 
     var menuCapture: String {
         switch language {
-        case .zhHans: "截取屏幕"
+        case .zhHans: "截屏"
         case .en: "Capture Screenshot"
         }
     }
 
     var menuRecordScreen: String {
         switch language {
-        case .zhHans: "录制屏幕"
+        case .zhHans: "录屏"
         case .en: "Record Screen"
         }
     }
 
+    var menuFullScreenCapture: String {
+        language == .zhHans ? "全屏截屏" : "Capture Full Screen"
+    }
+
+    var menuDelayedCapture: String {
+        language == .zhHans ? "延时截屏" : "Delayed Screenshot"
+    }
+
+    func captureSelectionPrompt(action: String) -> String {
+        language == .zhHans ? "拖拽选区，按回车确认「\(action)」" : "Select an area and press Return for \(action)"
+    }
+
     var menuSettings: String {
         switch language {
-        case .zhHans: "设置..."
+        case .zhHans: "设置…"
         case .en: "Settings..."
         }
     }

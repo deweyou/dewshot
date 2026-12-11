@@ -82,6 +82,10 @@ final class SelectionOverlayWindow {
         overlayView.hasSelection
     }
 
+    func confirmSelection() {
+        overlayView.confirmSelection()
+    }
+
     var isEditingSize: Bool {
         overlayView.isEditingSize
     }
@@ -353,6 +357,7 @@ private final class SelectionOverlayView: NSView {
     private var isWindowHoverPreselectionEnabled = false
     private var delaySnapshotSelection: SelectionCapture?
     private var dragOperation: SelectionDragOperation?
+    private let initialMode: SelectionOverlayInitialMode
     private var hasCompleted = false
     private var isDelayCountdownActive = false
     private var showsCenteredHUDWhenEmpty: Bool
@@ -385,6 +390,7 @@ private final class SelectionOverlayView: NSView {
         onComplete: @escaping (SelectionOverlayCompletion?) -> Void
     ) {
         self.screenFrame = screen.frame
+        self.initialMode = initialMode
         self.strings = strings
         self.showsCenteredHUDWhenEmpty = showsCenteredHUDWhenEmpty
         self.onInteraction = onInteraction
@@ -931,6 +937,7 @@ private final class SelectionOverlayView: NSView {
         )
         button.target = self
         button.action = #selector(delayButtonClicked)
+        button.isPrimaryAction = initialMode == .delayedScreenshot
         button.onHoverChange = { [weak self, weak button] isHovering in
             self?.setHUDTooltip(isHovering ? "延迟截图" : nil, anchorView: button)
         }
@@ -945,6 +952,7 @@ private final class SelectionOverlayView: NSView {
         )
         button.target = self
         button.action = #selector(scrollingScreenshotButtonClicked)
+        button.isPrimaryAction = initialMode == .scrollingScreenshot
         button.onHoverChange = { [weak self, weak button] isHovering in
             guard let self else {
                 return
@@ -963,6 +971,7 @@ private final class SelectionOverlayView: NSView {
         )
         button.target = self
         button.action = #selector(ocrButtonClicked)
+        button.isPrimaryAction = initialMode == .recognizeText
         button.onHoverChange = { [weak self, weak button] isHovering in
             guard let self else {
                 return
@@ -1342,11 +1351,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     @objc private func regionModeButtonClicked() {
-        guard !isDelayCountdownActive else {
-            return
-        }
-
-        confirmSelection()
+        confirmSelection(as: .screenshot)
     }
 
     @objc private func fullScreenButtonClicked() {
@@ -1358,45 +1363,15 @@ private final class SelectionOverlayView: NSView {
     }
 
     @objc private func delayButtonClicked() {
-        guard !isDelayCountdownActive else {
-            return
-        }
-
-        guard let activeSelection,
-              SelectionGeometry.isValidSelection(activeSelection.rect) else {
-            NSSound.beep()
-            return
-        }
-
-        beginDelayCountdown(for: activeSelection)
+        confirmSelection(as: .delayedScreenshot)
     }
 
     @objc private func ocrButtonClicked() {
-        guard !isDelayCountdownActive else {
-            return
-        }
-
-        guard let activeSelection,
-              SelectionGeometry.isValidSelection(activeSelection.rect) else {
-            NSSound.beep()
-            return
-        }
-
-        completeSelection(with: .recognizeText(activeSelection))
+        confirmSelection(as: .recognizeText)
     }
 
     @objc private func scrollingScreenshotButtonClicked() {
-        guard !isDelayCountdownActive else {
-            return
-        }
-
-        guard let activeSelection,
-              SelectionGeometry.isValidSelection(activeSelection.rect) else {
-            NSSound.beep()
-            return
-        }
-
-        completeSelection(with: .scrollingScreenshot(activeSelection))
+        confirmSelection(as: .scrollingScreenshot)
     }
 
     @objc private func recordingButtonClicked() {
@@ -1545,7 +1520,11 @@ private final class SelectionOverlayView: NSView {
         return String(format: "%02d:%02d", wholeSeconds / 60, wholeSeconds % 60)
     }
 
-    private func confirmSelection() {
+    func confirmSelection() {
+        confirmSelection(as: recordingHUDMode == .screenshot ? initialMode : .screenshot)
+    }
+
+    private func confirmSelection(as mode: SelectionOverlayInitialMode) {
         guard !isDelayCountdownActive else {
             return
         }
@@ -1556,7 +1535,16 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
-        completeSelection(with: .capture(activeSelection))
+        switch mode {
+        case .delayedScreenshot:
+            beginDelayCountdown(for: activeSelection)
+        case .scrollingScreenshot:
+            completeSelection(with: .scrollingScreenshot(activeSelection))
+        case .recognizeText:
+            completeSelection(with: .recognizeText(activeSelection))
+        case .screenshot, .recordingSetup, .fullScreen:
+            completeSelection(with: .capture(activeSelection))
+        }
     }
 
     private func beginDelayCountdown(for selection: SelectionCapture) {

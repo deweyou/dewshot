@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var activeRecordingQuickAccessAnchor: CGRect?
     private var pendingRecordingStartTask: Task<Void, Never>?
     private var isStoppingActiveRecording = false
+    private var isCapturingFullScreen = false
 
     init(
         selectionOverlayController: SelectionOverlayControlling = SelectionOverlayController(),
@@ -135,6 +136,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             isDevelopment: launchMode.isDevelopment,
             onCapture: { [weak self] in
                 self?.onCapture()
+            },
+            onCaptureMode: { [weak self] mode in
+                self?.startCaptureFlow(initialMode: mode)
             },
             onRecord: { [weak self] in
                 self?.startRecordingCaptureFlow()
@@ -246,6 +250,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             || pendingRecordingStartTask != nil
             || activeRecordingSession != nil
             || isStoppingActiveRecording
+            || isCapturingFullScreen
     }
 
     @discardableResult
@@ -302,6 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
 
+            if case .fullScreen = completion { self.isCapturingFullScreen = true }
             let confirmed = ContinuousClock.now
             DispatchQueue.main.asyncAfter(deadline: .now() + overlayDismissalCaptureDelay) { [weak self] in
                 Task { @MainActor [weak self] in
@@ -318,6 +324,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             anchor: quickAccessAnchor
                         )
                     case .fullScreen:
+                        defer { self.isCapturingFullScreen = false }
                         do {
                             let screenshots = try self.captureService.captureFullScreens()
                             let anchorPoint = quickAccessAnchor?.center ?? NSEvent.mouseLocation
@@ -364,7 +371,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if selectionOverlayController.isSelecting {
             AppTelemetry.capture(.overlayReady, since: overlayStart, fields: [
-                "entry": entry, "initial_mode": initialMode == .screenshot ? "screenshot" : "recording"
+                "entry": entry, "initial_mode": initialMode.rawValue
             ])
         }
         return true

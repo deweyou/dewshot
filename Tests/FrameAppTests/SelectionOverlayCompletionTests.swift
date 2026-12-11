@@ -4,6 +4,45 @@ import XCTest
 @testable import FrameCore
 
 final class SelectionOverlayCompletionTests: XCTestCase {
+    @MainActor
+    func testDirectFullScreenCompletesWithoutPresentingASelection() {
+        let controller = SelectionOverlayController(
+            persistRememberedSelection: { XCTAssertNil($0) },
+            resetCursor: {}
+        )
+        var completion: SelectionOverlayCompletion?
+        controller.startSelection(initialMode: .fullScreen) { completion = $0 }
+
+        guard case .fullScreen = completion else {
+            return XCTFail("The full-screen action should complete immediately")
+        }
+        XCTAssertFalse(controller.isSelecting)
+    }
+
+    @MainActor
+    func testConfirmingDirectCaptureModesRunsTheirSelectedAction() throws {
+        let completionBox = CompletionBox()
+        let rect = CGRect(x: 40, y: 40, width: 200, height: 100)
+        for mode in [SelectionOverlayInitialMode.delayedScreenshot, .scrollingScreenshot, .recognizeText] {
+            completionBox.completion = nil
+            let window = try makeOverlayWindowForTesting(
+                initialGlobalRect: rect,
+                initialMode: mode,
+                delayCountdownNanoseconds: 0,
+                onComplete: { completionBox.completion = $0 }
+            )
+            window.confirmSelection()
+            switch (mode, completionBox.completion) {
+            case (.delayedScreenshot, .capture(let selection)),
+                 (.scrollingScreenshot, .scrollingScreenshot(let selection)),
+                 (.recognizeText, .recognizeText(let selection)):
+                XCTAssertEqual(selection.rect, rect)
+            default:
+                XCTFail("Unexpected completion for \(mode)")
+            }
+        }
+    }
+
     func testCaptureCompletionExposesSelection() {
         let selection = SelectionCapture(
             rect: CGRect(x: 10, y: 20, width: 120, height: 80),

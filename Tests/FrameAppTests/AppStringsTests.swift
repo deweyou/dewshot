@@ -59,8 +59,8 @@ final class AppStringsTests: XCTestCase {
     func testExplicitChineseStrings() {
         let strings = AppStrings(language: .zhHans)
 
-        XCTAssertEqual(strings.menuCapture, "截取屏幕")
-        XCTAssertEqual(strings.menuRecordScreen, "录制屏幕")
+        XCTAssertEqual(strings.menuCapture, "截屏")
+        XCTAssertEqual(strings.menuRecordScreen, "录屏")
         XCTAssertEqual(strings.menuCaptureHistory, "最近截图与录屏")
         XCTAssertEqual(strings.settingsTitle, "设置")
         XCTAssertEqual(strings.settingsScreenshot, "截图")
