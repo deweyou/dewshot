@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Speed up opening, filtering, and scrolling Capture History by loading only nearby cards and generating thumbnails in the background.
+- Rename the Capture History menu item and window to Recent Captures (最近截图与录屏).
+
+- Speed up opening, filtering, and scrolling Recent Captures by loading only nearby cards and generating thumbnails in the background.
 
 - Name new release branches with the full version, such as `release/1.0.0`. Delete website release branches after verifying the merge and published tag.
 

@@ -143,7 +143,7 @@ final class WindowCandidateProviderTests: XCTestCase {
                     windowID: 43,
                     ownerProcessID: 100,
                     bounds: quartzBounds,
-                    name: "捕获历史"
+                    name: "最近截图与录屏"
                 )]
             }
         )

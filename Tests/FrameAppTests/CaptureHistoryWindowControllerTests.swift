@@ -38,7 +38,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
 
         controller.show(strings: AppStrings(language: .en))
         defer { controller.close() }
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Capture History" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Recent Captures" && $0.isVisible })
         let root = try XCTUnwrap(window.contentView)
         let scrollView = try XCTUnwrap(findView(in: root, ofType: NSScrollView.self))
         let grid = try XCTUnwrap(scrollView.documentView)
@@ -88,7 +88,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
         XCTAssertEqual(controller.selectedFilter, .all)
         XCTAssertEqual(controller.visibleColumnIdentifiers(), [])
         XCTAssertEqual(controller.visibleTileCount(), 1)
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Capture History" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Recent Captures" && $0.isVisible })
         XCTAssertFalse(window.titlebarAppearsTransparent)
         XCTAssertEqual(window.toolbarStyle, .unified)
         XCTAssertNotNil(window.standardWindowButton(.closeButton))
@@ -206,13 +206,13 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
             controller.close()
         }
 
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Capture History" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Recent Captures" && $0.isVisible })
         let toolbar = try XCTUnwrap(window.toolbar)
         XCTAssertEqual(toolbar.displayMode, .iconOnly)
         XCTAssertEqual(toolbar.items.map(\.itemIdentifier), [.flexibleSpace, .init("CaptureHistoryFilter"), .space, .init("CaptureHistoryMore")])
         let filterControl = try XCTUnwrap(toolbar.items.first { $0.itemIdentifier.rawValue == "CaptureHistoryFilter" }?.view)
         filterControl.layoutSubtreeIfNeeded()
-        XCTAssertEqual(filterControl.accessibilityLabel(), "Capture History Filter")
+        XCTAssertEqual(filterControl.accessibilityLabel(), "Filter Recent Captures")
         XCTAssertTrue(filterControl.window === window)
         XCTAssertGreaterThan(filterControl.frame.height, 0)
         XCTAssertEqual(filterControl.layer?.cornerRadius ?? 0, filterControl.frame.height / 2, accuracy: 1)
@@ -252,10 +252,10 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
             controller.close()
         }
 
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "捕获历史" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "最近截图与录屏" && $0.isVisible })
         let filterControl = try XCTUnwrap(window.toolbar?.items.first { $0.itemIdentifier.rawValue == "CaptureHistoryFilter" }?.view)
         filterControl.layoutSubtreeIfNeeded()
-        XCTAssertEqual(filterControl.accessibilityLabel(), "捕获历史筛选")
+        XCTAssertEqual(filterControl.accessibilityLabel(), "筛选截图与录屏")
         let buttons = findButtons(in: filterControl)
         XCTAssertEqual(buttons.map(\.title), ["全部", "截图", "录屏"])
         XCTAssertLessThanOrEqual(filterControl.frame.width, 152)
@@ -279,7 +279,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
         controller.show(strings: AppStrings(language: .en))
         defer { controller.close() }
         controller.setFilter(.screenshots)
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Capture History" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Recent Captures" && $0.isVisible })
         let moreButton = try XCTUnwrap(window.toolbar?.items.last?.view as? NSPopUpButton)
         let clearItem = try XCTUnwrap(moreButton.menu?.item(withTitle: "Clear History…"))
         let action = try XCTUnwrap(clearItem.action)
@@ -451,7 +451,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
         let controller = CaptureHistoryWindowController(store: store)
         controller.show(strings: AppStrings(language: .en))
         defer { controller.close() }
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Capture History" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Recent Captures" && $0.isVisible })
         let contentView = try XCTUnwrap(window.contentView)
         let grid = try XCTUnwrap(findView(in: contentView, ofType: NSScrollView.self)?.documentView)
         contentView.layoutSubtreeIfNeeded()

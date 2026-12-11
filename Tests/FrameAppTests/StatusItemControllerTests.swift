@@ -20,9 +20,9 @@ final class StatusItemControllerTests: XCTestCase {
         )
 
         let titles = statusItem.menu?.items.map(\.title) ?? []
-        XCTAssertTrue(titles.contains("Capture History"))
+        XCTAssertTrue(titles.contains("Recent Captures"))
         XCTAssertLessThan(
-            titles.firstIndex(of: "Capture History") ?? Int.max,
+            titles.firstIndex(of: "Recent Captures") ?? Int.max,
             titles.firstIndex(of: "Settings...") ?? Int.max
         )
     }

@@ -201,7 +201,7 @@ does not require an app switch.
 20. Confirm copy places an image on the pasteboard.
 21. Confirm save writes `dewShot yyyy-MM-dd HH.mm.ss.png` to the configured screenshot folder, or Desktop after reset.
 22. Double-click an eligible app window, capture it, and confirm the output uses the selected window screenshot style. Confirm Original keeps the cropped raw window output without an added background canvas while region screenshots remain undecorated.
-23. Double-click the screenshot in Quick Access and confirm macOS opens a PNG copy. Repeat with Open in Default App and with a double-click in Capture History.
+23. Double-click the screenshot in Quick Access and confirm macOS opens a PNG copy. Repeat with Open in Default App and with a double-click in Recent Captures.
 24. Confirm pin closes the originating Quick Access card and opens a persistent image-only pinned window.
 25. Confirm the pinned window has no toolbar or visible output buttons, keeps the image edge-to-edge, stays open after focus changes, and closes with the native red traffic-light close button.
 26. Right-click the pinned window and confirm Copy and Download work without closing it.

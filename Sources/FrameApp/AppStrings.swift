@@ -105,10 +105,7 @@ struct AppStrings {
     }
 
     var menuCaptureHistory: String {
-        switch language {
-        case .zhHans: "捕获历史"
-        case .en: "Capture History"
-        }
+        captureHistoryTitle
     }
 
     var menuStopRecording: String {
@@ -1101,8 +1098,8 @@ struct AppStrings {
 
     var captureHistoryTitle: String {
         switch language {
-        case .zhHans: "捕获历史"
-        case .en: "Capture History"
+        case .zhHans: "最近截图与录屏"
+        case .en: "Recent Captures"
         }
     }
 
@@ -1136,7 +1133,7 @@ struct AppStrings {
 
     var captureHistoryDeleteConfirmationTitle: String {
         switch language {
-        case .zhHans: "删除这条捕获记录？"
+        case .zhHans: "删除这条记录？"
         case .en: "Delete this capture?"
         }
     }
@@ -1150,8 +1147,8 @@ struct AppStrings {
 
     var captureHistoryFilterAccessibilityLabel: String {
         switch language {
-        case .zhHans: "捕获历史筛选"
-        case .en: "Capture History Filter"
+        case .zhHans: "筛选截图与录屏"
+        case .en: "Filter Recent Captures"
         }
     }
 
@@ -1164,7 +1161,7 @@ struct AppStrings {
 
     var captureHistoryEmptyMessage: String {
         switch language {
-        case .zhHans: "截图或录屏后，可以在这里找到最近的捕获。"
+        case .zhHans: "新截图和录屏会显示在这里。"
         case .en: "Screenshots and recordings you take will appear here."
         }
     }
