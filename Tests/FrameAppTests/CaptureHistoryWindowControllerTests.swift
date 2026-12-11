@@ -156,7 +156,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testEmptyStateOffersCaptureSettingsOrResettingTheFilter() throws {
+    func testEmptyStateOffersActionsOnlyWhenHistoryIsEmptyOrDisabled() throws {
         var historyEnabled = true
         var beginFilters: [CaptureHistoryFilter] = []
         var settingsOpened = false
@@ -166,7 +166,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
             startCapture: { beginFilters.append($0) },
             openHistorySettings: { settingsOpened = true }
         )
-        let strings = AppStrings(language: .en)
+        let strings = AppStrings(language: .zhHans)
         controller.show(strings: strings)
         defer { controller.close() }
 
@@ -176,6 +176,8 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
         let action = try XCTUnwrap(findButtons(in: contentView).first {
             $0.identifier?.rawValue == "CaptureHistoryEmptyAction"
         })
+        let emptyStack = try XCTUnwrap(action.superview as? NSStackView)
+        let labels = emptyStack.arrangedSubviews.compactMap { $0 as? NSTextField }
         XCTAssertEqual(action.title, strings.menuCapture)
         action.performClick(nil)
         XCTAssertEqual(beginFilters, [.all])
@@ -187,12 +189,24 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
         XCTAssertTrue(settingsOpened)
 
         historyEnabled = true
-        _ = try addRecord(kind: .screenshot, date: Date(timeIntervalSince1970: 100))
+        let screenshot = try addRecord(kind: .screenshot, date: Date(timeIntervalSince1970: 100))
         controller.setFilter(.recordings)
-        XCTAssertEqual(action.title, strings.captureHistoryFilterAll)
-        action.performClick(nil)
-        XCTAssertEqual(controller.selectedFilter, .all)
+        XCTAssertTrue(action.isHidden)
+        XCTAssertEqual(labels.filter { !$0.isHidden }.map(\.stringValue), ["暂无录屏"])
+
+        controller.setFilter(.all)
         XCTAssertEqual(controller.visibleTileCount(), 1)
+
+        try store.delete(recordID: screenshot.id)
+        let recording = try addRecord(kind: .recording, date: Date(timeIntervalSince1970: 101))
+        controller.setFilter(.screenshots)
+        XCTAssertTrue(action.isHidden)
+        XCTAssertEqual(labels.filter { !$0.isHidden }.map(\.stringValue), ["暂无截图"])
+
+        try store.delete(recordID: recording.id)
+        controller.refreshRecords()
+        XCTAssertFalse(action.isHidden)
+        XCTAssertEqual(action.title, strings.menuCapture)
     }
 
     @MainActor

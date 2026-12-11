@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Simplify empty screenshot and recording filters in Recent Captures to a single message.
+
 - Rename the Capture History menu item and window to Recent Captures (最近截图与录屏).
 
 - Speed up opening, filtering, and scrolling Recent Captures by loading only nearby cards and generating thumbnails in the background.

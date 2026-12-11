@@ -1166,17 +1166,12 @@ struct AppStrings {
         }
     }
 
-    var captureHistoryFilterEmptyTitle: String {
-        switch language {
-        case .zhHans: "这个分类还没有记录"
-        case .en: "No captures in this category"
-        }
-    }
-
-    var captureHistoryFilterEmptyMessage: String {
-        switch language {
-        case .zhHans: "查看全部记录，找回其他截图和录屏。"
-        case .en: "View all captures to find other screenshots and recordings."
+    func captureHistoryFilterEmptyTitle(for kind: CaptureHistoryKind) -> String {
+        switch (language, kind) {
+        case (.zhHans, .screenshot): "暂无截图"
+        case (.zhHans, .recording): "暂无录屏"
+        case (.en, .screenshot): "No screenshots"
+        case (.en, .recording): "No recordings"
         }
     }
 

@@ -460,13 +460,15 @@ final class CaptureHistoryWindowController: NSObject, NSToolbarDelegate {
     }
 
     private enum EmptyReason {
-        case disabled, filter, noCaptures
+        case disabled
+        case filter(CaptureHistoryKind)
+        case noCaptures
     }
 
     private var emptyReason: EmptyReason {
         if !isHistoryEnabled() { return .disabled }
-        if selectedFilter != .all, hasStoredRecords {
-            return .filter
+        if let kind = selectedFilter.kind, hasStoredRecords {
+            return .filter(kind)
         }
         return .noCaptures
     }
@@ -474,15 +476,17 @@ final class CaptureHistoryWindowController: NSObject, NSToolbarDelegate {
     private func updateEmptyState() {
         emptyStateView?.isHidden = !records.isEmpty
         guard records.isEmpty else { return }
+        emptyMessage?.isHidden = false
+        emptyAction?.isHidden = false
         switch emptyReason {
         case .disabled:
             emptyTitle?.stringValue = strings.captureHistoryDisabledTitle
             emptyMessage?.stringValue = strings.captureHistoryDisabledMessage
             emptyAction?.title = strings.settingsTitle
-        case .filter:
-            emptyTitle?.stringValue = strings.captureHistoryFilterEmptyTitle
-            emptyMessage?.stringValue = strings.captureHistoryFilterEmptyMessage
-            emptyAction?.title = strings.captureHistoryFilterAll
+        case .filter(let kind):
+            emptyTitle?.stringValue = strings.captureHistoryFilterEmptyTitle(for: kind)
+            emptyMessage?.isHidden = true
+            emptyAction?.isHidden = true
         case .noCaptures:
             emptyTitle?.stringValue = strings.captureHistoryEmpty
             emptyMessage?.stringValue = strings.captureHistoryEmptyMessage
@@ -493,7 +497,7 @@ final class CaptureHistoryWindowController: NSObject, NSToolbarDelegate {
     @objc private func performEmptyAction() {
         switch emptyReason {
         case .disabled: openHistorySettings()
-        case .filter: setFilter(.all)
+        case .filter: break
         case .noCaptures: startCapture(selectedFilter)
         }
     }
