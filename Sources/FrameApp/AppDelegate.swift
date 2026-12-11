@@ -322,7 +322,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                                 )
                                 if index == 0 { AppTelemetry.capture(.screenshotPreview, since: confirmed, fields: ["kind": "fullscreen"]) }
                             }
-                            NSLog("dewShot 已捕获全屏截图：screens=\(screenshots.count)")
+                            NSLog("DewShot 已捕获全屏截图：screens=\(screenshots.count)")
                         } catch {
                             self.quickAccessPanelController.restoreTemporarilyHiddenPreviews()
                             AppTelemetry.capture(.screenshotPreview, since: confirmed, fields: ["kind": "fullscreen"], failed: true)
@@ -338,7 +338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             self.quickAccessPanelController.restoreTemporarilyHiddenPreviews()
                             self.showQuickAccess(for: screenshot, anchor: quickAccessAnchor, canAutoDismiss: copied || stored)
                             AppTelemetry.capture(.screenshotPreview, since: confirmed, fields: ["kind": selection.kind == .region ? "region" : "window"])
-                            NSLog("dewShot 截图选区类型：\(selection.kind)")
+                            NSLog("DewShot 截图选区类型：\(selection.kind)")
                         } catch {
                             self.quickAccessPanelController.restoreTemporarilyHiddenPreviews()
                             AppTelemetry.capture(.screenshotPreview, since: confirmed, fields: ["kind": selection.kind == .region ? "region" : "window"], failed: true)
@@ -418,7 +418,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 pendingPreview = nil
                 AppTelemetry.capture(.scrollFinalize, since: finishStart, fields: ["kind": "scrolling", "scroll_mode": scrollMode])
-                NSLog("dewShot 已完成滚动长截图：rect=\(screenshot.rect.debugDescription)")
+                NSLog("DewShot 已完成滚动长截图：rect=\(screenshot.rect.debugDescription)")
             },
             onCancel: { [weak self] in
                 guard let self else {
@@ -429,7 +429,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.endQuickAccessLifecycle(for: pendingPreview)
                 }
                 self.quickAccessPanelController.restoreTemporarilyHiddenPreviews()
-                NSLog("dewShot 滚动长截图已取消")
+                NSLog("DewShot 滚动长截图已取消")
             },
             onRetryableFailure: { [weak self] error in
                 guard let self else {
@@ -441,7 +441,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 pendingPreview = nil
                 self.quickAccessPanelController.temporarilyHidePreviews()
-                NSLog("dewShot 滚动长截图拼接失败，已恢复采样：\(error.localizedDescription)")
+                NSLog("DewShot 滚动长截图拼接失败，已恢复采样：\(error.localizedDescription)")
             },
             onFailure: { [weak self] error in
                 guard let self else {
@@ -483,7 +483,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
 
             showOCRPanel(layout, for: screenshot)
-            NSLog("dewShot 已从截图 HUD 识别文字：选区类型=\(selection.kind)")
+            NSLog("DewShot 已从截图 HUD 识别文字：选区类型=\(selection.kind)")
         } catch {
             showQuickAccessFailedAlert(title: strings.ocrFailedTitle, error: error)
         }
@@ -572,12 +572,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             close: { [weak self] in
                 self?.endQuickAccessLifecycle(for: screenshot)
-                NSLog("dewShot 快速操作已关闭")
+                NSLog("DewShot 快速操作已关闭")
             }
         )
 
         NSLog(
-            "dewShot 已捕获截图：rect=\(screenshot.rect.debugDescription), pngSize=\(screenshot.pngData.count) bytes"
+            "DewShot 已捕获截图：rect=\(screenshot.rect.debugDescription), pngSize=\(screenshot.pngData.count) bytes"
         )
     }
 
@@ -678,7 +678,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.startRecordingElapsedTimer()
 
                 AppTelemetry.capture(.recordingStart, since: preparationStart, fields: ["format": options.format.rawValue])
-                NSLog("dewShot 已开始录屏：rect=\(selection.rect.debugDescription), format=\(options.format.rawValue)")
+                NSLog("DewShot 已开始录屏：rect=\(selection.rect.debugDescription), format=\(options.format.rawValue)")
             } catch {
                 AppTelemetry.capture(.recordingStart, since: preparationStart, fields: ["format": options.format.rawValue], failed: true)
                 self.quickAccessPanelController.setPreviewRestorationSuppressed(false)
@@ -707,7 +707,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let elapsed = self.currentRecordingElapsed()
                 self.activeRecordingHUDPanelController.update(elapsed: elapsed, isPaused: true)
                 self.statusItemController?.setRecordingState(.paused)
-                NSLog("dewShot 录屏已暂停")
+                NSLog("DewShot 录屏已暂停")
             } catch {
                 self.showCaptureFailedAlert(error)
             }
@@ -732,7 +732,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 let elapsed = self.currentRecordingElapsed()
                 self.activeRecordingHUDPanelController.update(elapsed: elapsed, isPaused: false)
                 self.statusItemController?.setRecordingState(.recording)
-                NSLog("dewShot 录屏已继续")
+                NSLog("DewShot 录屏已继续")
             } catch {
                 self.showCaptureFailedAlert(error)
             }
@@ -778,7 +778,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     && self.copyRecordingFileToClipboard(stableRecording.fileURL, showsFailureAlert: false, source: .automatic)
                 self.showVideoQuickAccess(for: stableRecording, anchor: anchor, canAutoDismiss: copied || stored)
                 NSLog(
-                    "dewShot 已停止录屏：url=\(stableRecording.fileURL.path), duration=\(stableRecording.duration)"
+                    "DewShot 已停止录屏：url=\(stableRecording.fileURL.path), duration=\(stableRecording.duration)"
                 )
             } catch {
                 AppTelemetry.capture(.recordingFinalize, since: stopStart, fields: ["kind": "recording", "format": format, "length_bucket": lengthBucket], failed: true)
@@ -810,7 +810,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 overlayWindow: nil,
                 anchor: anchor
             )
-            NSLog("dewShot 录屏已重新开始")
+            NSLog("DewShot 录屏已重新开始")
         }
     }
 
@@ -827,7 +827,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
             await session.cancel()
             self.finishActiveRecording()
-            NSLog("dewShot 录屏已删除")
+            NSLog("DewShot 录屏已删除")
         }
     }
 
@@ -984,7 +984,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return self.openExternally(media: .recording) { try self.externalCaptureOpener.open(recording) }
             },
             close: {
-                NSLog("dewShot 录屏快速操作已关闭")
+                NSLog("DewShot 录屏快速操作已关闭")
             }
         )
     }
@@ -1105,7 +1105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             return try captureHistoryStore.addScreenshot(screenshot) != nil
         } catch {
-            NSLog("dewShot 写入截图历史失败: \(error.localizedDescription)")
+            NSLog("DewShot 写入截图历史失败: \(error.localizedDescription)")
             return false
         }
     }
@@ -1133,7 +1133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             )
             return (storedRecording, true)
         } catch {
-            NSLog("dewShot 写入录屏历史失败: \(error.localizedDescription)")
+            NSLog("DewShot 写入录屏历史失败: \(error.localizedDescription)")
             return (recording, false)
         }
     }
@@ -1500,7 +1500,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func copyRecognizedText(_ text: String) -> Bool {
         do {
             try clipboardWriter.write(text: text)
-            NSLog("dewShot 已复制识别文字到剪贴板")
+            NSLog("DewShot 已复制识别文字到剪贴板")
             return true
         } catch {
             showQuickAccessFailedAlert(title: strings.copyFailedTitle, error: error)
@@ -1538,7 +1538,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func copyToClipboard(_ screenshot: CapturedScreenshot, showsFailureAlert: Bool = true, source: AppTelemetry.Source = .preview) -> Bool {
         do {
             try clipboardWriter.write(image: screenshot.image, pngData: screenshot.pngData)
-            NSLog("dewShot 已复制截图到剪贴板")
+            NSLog("DewShot 已复制截图到剪贴板")
             AppTelemetry.action(.copy, source: source, media: .screenshot, success: true)
             return true
         } catch {
@@ -1565,7 +1565,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func copyRecordingFileToClipboard(_ fileURL: URL, showsFailureAlert: Bool = true, source: AppTelemetry.Source = .preview) -> Bool {
         do {
             try clipboardWriter.write(fileURL: fileURL)
-            NSLog("dewShot 已复制录屏文件到剪贴板")
+            NSLog("DewShot 已复制录屏文件到剪贴板")
             AppTelemetry.action(.copy, source: source, media: .recording, success: true)
             return true
         } catch {
@@ -1579,7 +1579,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if showsAlert {
             showQuickAccessFailedAlert(title: strings.copyFailedTitle, error: error)
         } else {
-            NSLog("dewShot 自动复制失败: \(error.localizedDescription)")
+            NSLog("DewShot 自动复制失败: \(error.localizedDescription)")
         }
     }
 
@@ -1620,7 +1620,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 filename: screenshot.exportFilename,
                 directory: directory
             )
-            NSLog("dewShot 已保存截图：\(result.url.path)")
+            NSLog("DewShot 已保存截图：\(result.url.path)")
             return (result.url, result.reused ? "reused" : "created")
         }
     }
@@ -1653,7 +1653,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 date: date,
                 directory: directory
             )
-            NSLog("dewShot 已保存录屏：\(saveURL.path)")
+            NSLog("DewShot 已保存录屏：\(saveURL.path)")
             return (saveURL, "created")
         }
     }

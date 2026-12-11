@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Sources/FrameApp/Resources/dewShot.iconset/icon_256x256.png" alt="dewShot app icon" width="96" height="96">
+  <img src="Sources/FrameApp/Resources/DewShot.iconset/icon_256x256.png" alt="DewShot app icon" width="96" height="96">
 </p>
 
 <h1 align="center">DewShot</h1>
@@ -28,7 +28,7 @@
 ## 菜单栏与预览
 
 使用多块屏幕时，整组预览会跟随活跃窗口所在的屏幕。只移动鼠标时，预览留在原屏。
-截图或录屏完成后，dewShot 默认也会自动复制到剪贴板，可在「设置 → 捕获」中关闭。
+截图或录屏完成后，DewShot 默认也会自动复制到剪贴板，可在「设置 → 捕获」中关闭。
 成品复制成功或存入历史后，角落预览默认 30 秒后收起。可在同一设置页调整时长。
 菜单会把“截取屏幕”和“录制屏幕”作为两个独立入口，并在操作旁显示已配置的快捷键。
 录制屏幕的默认快捷键是 `Command+Shift+R`。
@@ -64,15 +64,15 @@
 
 ### 自动启动
 
-- 在设置中开启“登录时启动”，登录 Mac 后即可继续从菜单栏使用 dewShot。
+- 在设置中开启“登录时启动”，登录 Mac 后即可继续从菜单栏使用 DewShot。
 
 ## 权限
 
-dewShot 需要 macOS 的屏幕录制权限（Screen Recording），这样才能在截图或录屏时看到屏幕上的内容。这个名字听起来像只和录屏有关，但截图类应用也需要它。
+DewShot 需要 macOS 的屏幕录制权限（Screen Recording），这样才能在截图或录屏时看到屏幕上的内容。这个名字听起来像只和录屏有关，但截图类应用也需要它。
 首次打开时，欢迎窗口会引导你开启权限，并在首次截图前检查两组快捷键。
-打开系统设置后，dewShot 会提示你打开权限开关。列表里没有 dewShot 时，可以把提示卡上的图标拖进去。
+打开系统设置后，DewShot 会提示你打开权限开关。列表里没有 DewShot 时，可以把提示卡上的图标拖进去。
 
-欢迎窗口和设置里也会列出可选的辅助功能和输入监控权限，分别用于自动滚动和实时按键提示。从系统设置返回 dewShot 后，状态会自动刷新。
+欢迎窗口和设置里也会列出可选的辅助功能和输入监控权限，分别用于自动滚动和实时按键提示。从系统设置返回 DewShot 后，状态会自动刷新。
 
 更多细节见 [macOS Permissions](docs/permissions.md)。
 

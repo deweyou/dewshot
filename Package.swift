@@ -3,13 +3,13 @@
 import PackageDescription
 
 let package = Package(
-    name: "dewShot",
+    name: "DewShot",
     // The bundle requires macOS 26. The capture path still compiles against the legacy Core Graphics API.
     platforms: [.macOS(.v14)],
     products: [
         .executable(
-            name: "dewShot",
-            targets: ["dewShot"]
+            name: "DewShot",
+            targets: ["DewShot"]
         ),
         .library(
             name: "FrameCore",
@@ -23,7 +23,7 @@ let package = Package(
     ],
     targets: [
         .executableTarget(
-            name: "dewShot",
+            name: "DewShot",
             dependencies: ["FrameApp"],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),

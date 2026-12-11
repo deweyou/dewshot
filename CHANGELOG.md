@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Standardize the product name as DewShot across app text, filenames, and new release packages.
+
 - Simplify empty screenshot and recording filters in Recent Captures to a single message.
 
 - Rename the Capture History menu item and window to Recent Captures (最近截图与录屏).
@@ -83,8 +85,8 @@
   action card for Screen Recording access and a first screenshot.
   Accessibility and Input Monitoring are available as optional setup steps.
 
-- Show a small permission guide beside System Settings when dewShot needs
-  Screen Recording access. Drag the dewShot icon into the list if it is missing.
+- Show a small permission guide beside System Settings when DewShot needs
+  Screen Recording access. Drag the DewShot icon into the list if it is missing.
   The guide waits for the Settings window while the system permission prompt is open.
 
 - Double-click a screenshot or recording in Quick Access to open it in the macOS default app.
@@ -157,7 +159,7 @@
 - Open a copy of a history screenshot in the default app or play a recording
   with a double-click or Return.
 
-- Switch OCR results between selectable full text and individual blocks. dewShot
+- Switch OCR results between selectable full text and individual blocks. DewShot
   remembers the last view.
 
 - Explain when scrolling capture stops and how to continue or finish with the
@@ -170,8 +172,8 @@
 - Add a Launch at Login setting backed by macOS Service Management, with
   approval and failure feedback that reflects the system's real login-item state.
 
-- Separate development and production packaging as `dewShot Dev`
-  (`dev.deweyou.dewshot.dev`) and `dewShot` (`dev.deweyou.dewshot`), and document
+- Separate development packaging (`dev.deweyou.dewshot.dev`)
+  from production packaging (`dev.deweyou.dewshot`), and document
   signing setup and recovery for a new development Mac. Builds with these
   identifiers require fresh macOS permissions when upgrading from Frame.
 

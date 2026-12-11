@@ -44,7 +44,7 @@ final class CaptureHistoryStoreTests: XCTestCase {
         XCTAssertEqual(record.pixelWidth, 40)
         XCTAssertEqual(record.pixelHeight, 20)
         XCTAssertNil(record.screenshotExportFilename)
-        XCTAssertEqual(record.screenshotSaveFilename, "dewShot 1970-01-01 00.01.40.png")
+        XCTAssertEqual(record.screenshotSaveFilename, "DewShot 1970-01-01 00.01.40.png")
         XCTAssertEqual(try store.data(for: record), Data([1, 2, 3]))
         XCTAssertEqual(try store.records(), [record])
     }

@@ -5,7 +5,7 @@ struct ExternalCaptureOpener {
     var openFile: (URL) -> Bool = { NSWorkspace.shared.open($0) }
 
     func open(_ screenshot: CapturedScreenshot) throws {
-        try openCopy(named: "dewShot Screenshot.png") { fileURL in
+        try openCopy(named: "DewShot Screenshot.png") { fileURL in
             try screenshot.pngData.write(to: fileURL, options: .atomic)
         }
     }
@@ -18,7 +18,7 @@ struct ExternalCaptureOpener {
 
     private func openCopy(named name: String, write: (URL) throws -> Void) throws {
         let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("dewShot-Open-\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("DewShot-Open-\(UUID().uuidString)", isDirectory: true)
         let fileURL = directory.appendingPathComponent(name, isDirectory: false)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)

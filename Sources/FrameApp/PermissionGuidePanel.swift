@@ -46,7 +46,7 @@ final class PermissionGuidePanel {
     func show(title: String, strings: AppStrings, hasAccess: @escaping () -> Bool) {
         dismiss()
         let bundle = Bundle.main
-        let appName = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "dewShot"
+        let appName = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "DewShot"
         let icon = NSWorkspace.shared.icon(forFile: bundle.bundleURL.path)
         let card = PermissionGuideCard(
             title: title,

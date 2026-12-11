@@ -82,15 +82,15 @@ final class StatusItemController: NSObject {
                 image.size = NSSize(width: 18, height: 18)
                 statusButton.image = image
                 statusButton.imagePosition = .imageOnly
-                statusButton.toolTip = "dewShot"
+                statusButton.toolTip = "DewShot"
             } else if let image = loadStatusIcon() {
                 image.isTemplate = true
                 image.size = NSSize(width: 18, height: 18)
                 statusButton.image = image
                 statusButton.imagePosition = .imageOnly
-                statusButton.toolTip = "dewShot"
+                statusButton.toolTip = "DewShot"
             } else {
-                statusButton.title = "dewShot"
+                statusButton.title = "DewShot"
             }
         }
 

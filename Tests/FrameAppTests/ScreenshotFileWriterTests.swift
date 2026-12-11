@@ -42,7 +42,7 @@ final class ScreenshotFileWriterTests: XCTestCase {
         let directory = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let writer = ScreenshotFileWriter()
-        let filename = "dewShot 2026-11-23 10.20.30.png"
+        let filename = "DewShot 2026-11-23 10.20.30.png"
         let firstPNG = Data([1, 2, 3])
         let secondPNG = Data([3, 2, 1])
 

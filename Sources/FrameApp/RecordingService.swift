@@ -330,7 +330,7 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
 
     private func makeTemporaryOutputURL(format: RecordingFormat) -> URL {
         FileManager.default.temporaryDirectory
-            .appendingPathComponent("dewShot-\(UUID().uuidString)", isDirectory: false)
+            .appendingPathComponent("DewShot-\(UUID().uuidString)", isDirectory: false)
             .appendingPathExtension(format.fileExtension)
     }
 
@@ -505,7 +505,7 @@ final class RecordingKeyboardEventTap: @unchecked Sendable {
             callback: Self.handleEvent,
             userInfo: userInfo
         ) else {
-            NSLog("dewShot 录屏键盘提示无法创建 CGEvent tap；可能需要在系统设置中允许 Accessibility/输入监听权限。")
+            NSLog("DewShot 录屏键盘提示无法创建 CGEvent tap；可能需要在系统设置中允许 Accessibility/输入监听权限。")
             return false
         }
 

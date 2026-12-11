@@ -140,7 +140,7 @@ def preflight():
 
 def record(package, sha):
     version, build = read_version(VERSION_FILE.read_text())
-    require(package.name == f"dewShot-{version}-build.{build}-AppStore.pkg", "Unexpected package name")
+    require(package.name == f"DewShot-{version}-build.{build}-AppStore.pkg", "Unexpected package name")
     require(git("rev-parse", "HEAD") == sha and not git("status", "--porcelain"),
             "Source changed while packaging")
     require(remote_tag(f"store-build/{build}") == sha, "Build reservation mismatch")
@@ -169,7 +169,7 @@ def read_receipt(tag):
 
 
 def upload_package(package):
-    name = re.fullmatch(r"dewShot-(" + SEMVER + r")-build\.([1-9][0-9]*)-AppStore\.pkg", package.name)
+    name = re.fullmatch(r"[Dd]ewShot-(" + SEMVER + r")-build\.([1-9][0-9]*)-AppStore\.pkg", package.name)
     require(name, "Expected a registered DewShot App Store package")
     version, build = name.groups()
     git("fetch", "--tags", "origin")

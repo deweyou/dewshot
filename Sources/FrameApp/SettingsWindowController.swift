@@ -1725,7 +1725,7 @@ private struct SettingsAboutFooterView: View {
     }
 
     private var appName: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "dewShot"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "DewShot"
     }
 
     private var versionText: String {

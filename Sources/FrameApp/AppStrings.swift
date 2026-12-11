@@ -171,8 +171,8 @@ struct AppStrings {
 
     var settingsLaunchAtLoginRequiresApproval: String {
         switch language {
-        case .zhHans: "请在系统设置的“登录项与扩展”中允许 dewShot。"
-        case .en: "Allow dewShot in Login Items & Extensions in System Settings."
+        case .zhHans: "请在系统设置的“登录项与扩展”中允许 DewShot。"
+        case .en: "Allow DewShot in Login Items & Extensions in System Settings."
         }
     }
 
@@ -301,15 +301,15 @@ struct AppStrings {
 
     var settingsShortcutRecorderReservedShortcut: String {
         switch language {
-        case .zhHans: "这个快捷键已由 dewShot 保留"
-        case .en: "This shortcut is reserved by dewShot"
+        case .zhHans: "这个快捷键已由 DewShot 保留"
+        case .en: "This shortcut is reserved by DewShot"
         }
     }
 
     var settingsShortcutRecorderDuplicateShortcut: String {
         switch language {
-        case .zhHans: "这个快捷键已被 dewShot 的另一个操作使用"
-        case .en: "Already used by another dewShot shortcut"
+        case .zhHans: "这个快捷键已被 DewShot 的另一个操作使用"
+        case .en: "Already used by another DewShot shortcut"
         }
     }
 
@@ -398,8 +398,8 @@ struct AppStrings {
 
     var keyboardHintsPermissionMessage: String {
         switch language {
-        case .zhHans: "在系统设置中允许 dewShot 在录屏时显示按键。你也可以直接开始录制。"
-        case .en: "Allow dewShot in System Settings to show keystrokes in recordings. You can still start recording."
+        case .zhHans: "在系统设置中允许 DewShot 在录屏时显示按键。你也可以直接开始录制。"
+        case .en: "Allow DewShot in System Settings to show keystrokes in recordings. You can still start recording."
         }
     }
 
@@ -576,8 +576,8 @@ struct AppStrings {
 
     var settingsCaptureHistoryClearConfirmationMessage: String {
         switch language {
-        case .zhHans: "这会删除 dewShot 缓存中的全部截图和录屏。已另存的文件会保留。"
-        case .en: "This deletes all screenshots and recordings cached by dewShot. Files saved elsewhere will be kept."
+        case .zhHans: "这会删除 DewShot 缓存中的全部截图和录屏。已另存的文件会保留。"
+        case .en: "This deletes all screenshots and recordings cached by DewShot. Files saved elsewhere will be kept."
         }
     }
 
@@ -682,14 +682,14 @@ struct AppStrings {
     var scrollingScreenshotInsufficientProgress: String {
         switch language {
         case .zhHans: "没有检测到可滚动的内容。请确认选区覆盖可滚动区域。"
-        case .en: "dewShot did not detect scrollable content. Make sure the selection covers a scrollable area."
+        case .en: "DewShot did not detect scrollable content. Make sure the selection covers a scrollable area."
         }
     }
 
     var scrollingScreenshotNoReliableOverlap: String {
         switch language {
         case .zhHans: "没有找到可拼接的重叠区域。请慢一点滚动，并保持同一个区域可见。"
-        case .en: "dewShot could not match the captured frames. Scroll more slowly and keep the same region visible."
+        case .en: "DewShot could not match the captured frames. Scroll more slowly and keep the same region visible."
         }
     }
 
@@ -1140,8 +1140,8 @@ struct AppStrings {
 
     var captureHistoryDeleteConfirmationMessage: String {
         switch language {
-        case .zhHans: "这会永久删除 dewShot 缓存的文件，无法撤销。"
-        case .en: "This permanently deletes the cached file from dewShot and cannot be undone."
+        case .zhHans: "这会永久删除 DewShot 缓存的文件，无法撤销。"
+        case .en: "This permanently deletes the cached file from DewShot and cannot be undone."
         }
     }
 
@@ -1373,8 +1373,8 @@ struct AppStrings {
 
     var hotKeyRegistrationFailedTitle: String {
         switch language {
-        case .zhHans: "dewShot 快捷键注册失败"
-        case .en: "dewShot shortcut registration failed"
+        case .zhHans: "DewShot 快捷键注册失败"
+        case .en: "DewShot shortcut registration failed"
         }
     }
 
@@ -1408,8 +1408,8 @@ struct AppStrings {
 
     func commonHotKeyWarningMessage(shortcut: String) -> String {
         switch language {
-        case .zhHans: "\(shortcut) 是许多 App 的常用快捷键。设为全局快捷键后，在其他 App 里按下它也可能触发 dewShot。"
-        case .en: "Many apps use \(shortcut). If you use it as a global shortcut, pressing it in another app may trigger dewShot."
+        case .zhHans: "\(shortcut) 是许多 App 的常用快捷键。设为全局快捷键后，在其他 App 里按下它也可能触发 DewShot。"
+        case .en: "Many apps use \(shortcut). If you use it as a global shortcut, pressing it in another app may trigger DewShot."
         }
     }
 
@@ -1438,8 +1438,8 @@ struct AppStrings {
 
     var captureFailedTitle: String {
         switch language {
-        case .zhHans: "dewShot 截图失败"
-        case .en: "dewShot capture failed"
+        case .zhHans: "DewShot 截图失败"
+        case .en: "DewShot capture failed"
         }
     }
 
@@ -1447,14 +1447,14 @@ struct AppStrings {
 
     var firstRunPermissionExplanation: String {
         switch language {
-        case .zhHans: "允许 dewShot 读取屏幕，即可截图和录屏。"
+        case .zhHans: "允许 DewShot 读取屏幕，即可截图和录屏。"
         case .en: "Allow screen access to take screenshots and record."
         }
     }
 
     var firstRunPermissionWaiting: String {
         switch language {
-        case .zhHans: "在系统设置开启权限，按提示重开 dewShot。"
+        case .zhHans: "在系统设置开启权限，按提示重开 DewShot。"
         case .en: "Enable access in System Settings and reopen if prompted."
         }
     }
@@ -1526,15 +1526,15 @@ struct AppStrings {
 
     var copyFailedTitle: String {
         switch language {
-        case .zhHans: "dewShot 复制失败"
-        case .en: "dewShot copy failed"
+        case .zhHans: "DewShot 复制失败"
+        case .en: "DewShot copy failed"
         }
     }
 
     var saveFailedTitle: String {
         switch language {
-        case .zhHans: "dewShot 保存失败"
-        case .en: "dewShot save failed"
+        case .zhHans: "DewShot 保存失败"
+        case .en: "DewShot save failed"
         }
     }
 

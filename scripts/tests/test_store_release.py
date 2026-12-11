@@ -62,7 +62,7 @@ class ReleaseTests(unittest.TestCase):
                 return original(*args)
             cmd.side_effect = passed_ci
             self.assertEqual(release.preflight(), sha)
-        pkg = Path("../dewShot-1.0.0-build.4-AppStore.pkg")
+        pkg = Path("../DewShot-1.0.0-build.4-AppStore.pkg")
         pkg.write_bytes(b"fixture")
         release.record(pkg, sha)
         with self.assertRaisesRegex(ValueError, "keep the branch open"):
@@ -120,7 +120,7 @@ class ReleaseTests(unittest.TestCase):
         release.git("switch", "-c", "release/1.0.0")
         release.reserve("1.0.0")
         release.git("fetch", "--tags", "origin")
-        pkg = Path("../dewShot-1.0.0-build.4-AppStore.pkg")
+        pkg = Path("../DewShot-1.0.0-build.4-AppStore.pkg")
         pkg.write_bytes(b"fixture")
         release.record(pkg, release.git("rev-parse", "HEAD"))
         empty = json.dumps({"data": []})
@@ -134,6 +134,13 @@ class ReleaseTests(unittest.TestCase):
                 release.upload_package(pkg)
         command.assert_called_with("builds", "upload", "--app", release.APP_ID, "--platform", "MAC_OS",
                                    "--output", "json", "--pkg", str(pkg), "--version", "1.0.0", "--build-number", "4")
+        legacy_pkg = pkg.with_name("d" + pkg.name[1:])
+        pkg.rename(legacy_pkg)
+        with patch.object(release, "asc", return_value=existing) as command:
+            with patch("sys.stdout"):
+                release.upload_package(legacy_pkg)
+        command.assert_called_once()
+        legacy_pkg.rename(pkg)
         pkg.write_bytes(b"modified")
         with patch.object(release, "asc") as command:
             with self.assertRaisesRegex(ValueError, "differs from its registered receipt"):

@@ -1,6 +1,6 @@
 # macOS Permissions
 
-dewShot needs macOS Screen Recording permission because it captures pixels directly from the display instead of using the system screenshot picker.
+DewShot needs macOS Screen Recording permission because it captures pixels directly from the display instead of using the system screenshot picker.
 
 The first-run window shows both capture shortcuts and offers Screen Recording
 setup and a first screenshot. It also offers optional Accessibility and Input
@@ -12,19 +12,19 @@ setup, including after a permission-related relaunch.
 
 On recent macOS versions, the permission prompt may mention bypassing the system private window picker or directly accessing screen and audio. That wording is expected for apps that request Screen Recording or Screen & System Audio Recording access.
 
-When dewShot opens the Screen Recording pane, it shows a guide next to System
-Settings. Turn on dewShot if it is already listed. If it is missing, drag the app
+When DewShot opens the Screen Recording pane, it shows a guide next to System
+Settings. Turn on DewShot if it is already listed. If it is missing, drag the app
 from the guide into the list or use the system add button. Follow any macOS
-prompt to quit and reopen. The guide dismisses when dewShot can detect access.
+prompt to quit and reopen. The guide dismisses when DewShot can detect access.
 
-dewShot's Settings permission section also reports two feature-specific permissions:
+DewShot's Settings permission section also reports two feature-specific permissions:
 
-- Accessibility allows dewShot to post automatic scroll events for scrolling screenshots.
+- Accessibility allows DewShot to post automatic scroll events for scrolling screenshots.
 - Input Monitoring allows live keyboard hints during recordings.
 
-Screenshot and recording capture only require Screen Recording. In dewShot's
+Screenshot and recording capture only require Screen Recording. In DewShot's
 Privacy & Permissions pane, granted access shows a checkmark. Missing access shows a link
-to the corresponding macOS settings pane. dewShot checks again when the
+to the corresponding macOS settings pane. DewShot checks again when the
 Privacy & Permissions pane appears or the app becomes active.
 
 When Accessibility access is missing, the automatic scrolling control in the
@@ -39,7 +39,7 @@ closes the full-screen selection so that System Settings can receive input.
 TCC authorization is tied to app identity, path, and code signature. Ad-hoc signing is useful for CI and first-time setup, but it can make macOS treat rebuilt bundles as new apps.
 
 For repeat local testing, sign the `development` variant with Apple
-Development and keep one installed path, `~/Applications/dewShot Dev.app`.
+Development and keep one installed path, `~/Applications/DewShot Dev.app`.
 When upgrading from a build with a Frame bundle identifier, grant Screen
 Recording and any optional capture permissions again for the new app identity.
 Follow the [local installation flow](development.md#manual-smoke-test).
@@ -63,8 +63,8 @@ Developer ID Application and submit it for Apple notarization.
 
 The production and development bundle identifiers have separate TCC records:
 
-- `dev.deweyou.dewshot` for dewShot
-- `dev.deweyou.dewshot.dev` for dewShot Dev
+- `dev.deweyou.dewshot` for DewShot
+- `dev.deweyou.dewshot.dev` for DewShot Dev
 
 See [Signing and development-device migration](signing-and-device-migration.md) before setting up or replacing a development Mac.
 

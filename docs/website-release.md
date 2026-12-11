@@ -64,15 +64,15 @@ gh workflow run mirror-release-packages.yml -R deweyou/dewshot --ref main -f ver
 ```json
 {
   "release": {
-    "version": "1.0.0",
-    "build": 4,
-    "downloadURL": "https://github.com/deweyou/dewshot/releases/download/v1.0.0/dewShot-1.0.0-build.4.dmg",
-    "zipURL": "https://github.com/deweyou/dewshot/releases/download/v1.0.0/dewShot-1.0.0-build.4.zip"
+    "version": "X.Y.Z",
+    "build": 8,
+    "downloadURL": "https://github.com/deweyou/dewshot/releases/download/vX.Y.Z/DewShot-X.Y.Z-build.8.dmg",
+    "zipURL": "https://github.com/deweyou/dewshot/releases/download/vX.Y.Z/DewShot-X.Y.Z-build.8.zip"
   }
 }
 ```
 
-发布后续版本时，把仍提供下载的上一版 `release` 对象移入同级的 `previousReleases` 数组，再更新 `release`。更新日志的每个版本由相应的清单条目提供下载链接。
+发布后续版本时，把仍提供下载的上一版 `release` 对象移入同级的 `previousReleases` 数组，再更新 `release`。核对清单中的每个链接都指向对应版本的 GitHub Release 资产。更新日志的每个版本由相应的清单条目提供下载链接。
 
 App 从同一官网的 `/updates/appcast.xml` 检查更新。Sparkle 验证更新源、ZIP 签名和 App 签名，再按用户确认安装并重启。更新下载期间仍可使用 App，安装和重启等当前捕获流程结束再继续。后台检查和无人值守安装均关闭。部署后核对两种语言的下载入口，再用前一版安装新版，检查版本、应用签名和原有设置。若需撤下更新，通过 PR 恢复上一版留存的已签名 appcast 及其对应的官网版本清单，让 Cloudflare 随合入部署，已升级的用户保持当前版本。
 

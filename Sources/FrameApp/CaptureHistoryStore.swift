@@ -182,7 +182,7 @@ final class CaptureHistoryStore {
         let applicationSupport = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)
             .first
             ?? fileManager.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
-        // Keep existing history available after the product rename to dewShot.
+        // Keep existing history available after the product rename to DewShot.
         let appDirectoryName = bundleIdentifier == "dev.deweyou.dewshot.dev" ? "Frame Dev" : "Frame"
         return applicationSupport
             .appendingPathComponent(appDirectoryName, isDirectory: true)

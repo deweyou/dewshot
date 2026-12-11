@@ -20,10 +20,14 @@ let productionID = "dev.deweyou.dewshot"
 let files = FileManager.default
 let folder = URL.applicationSupportDirectory.appending(path: "DewShot Development")
 let state = folder.appending(path: "session.json")
-let websiteInstallation = URL(fileURLWithPath: "/Applications/DewShot.app")
-let installedProduction = files.fileExists(atPath: websiteInstallation.path)
-    ? websiteInstallation
-    : URL(fileURLWithPath: "/Applications/dewShot.app")
+let installedProduction = appPath(named: "DewShot.app", in: URL(fileURLWithPath: "/Applications"))
+
+func appPath(named name: String, in directory: URL) -> URL {
+    let entries = (try? files.contentsOfDirectory(atPath: directory.path)) ?? []
+    let installedName = entries.first { $0 == name }
+        ?? entries.first { $0.caseInsensitiveCompare(name) == .orderedSame }
+    return directory.appending(path: installedName ?? name)
+}
 
 func locked<T>(_ work: () throws -> T) throws -> T {
     try files.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -90,9 +94,10 @@ func start(_ override: String?, settings: Bool) throws -> (Session, NSRunningApp
     guard runningProduction.count <= 1, runningDev.count <= 1 else {
         throw SessionError("Multiple copies are running. Quit the extra copies before starting a session.")
     }
-    let installedDev = files.homeDirectoryForCurrentUser.appending(path: "Applications/dewShot Dev.app")
-    let sandboxDev = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        .appending(path: ".build/app-sandbox/dewShot Dev.app")
+    let installedDev = appPath(named: "DewShot Dev.app", in: files.homeDirectoryForCurrentUser.appending(path: "Applications"))
+    let sandboxDirectory = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appending(path: ".build/app-sandbox")
+    let sandboxDev = appPath(named: "DewShot Dev.app", in: sandboxDirectory)
     let dev = override.map { URL(fileURLWithPath: $0).standardizedFileURL }
         ?? prior?.dev ?? runningDev.first?.bundleURL ?? (files.fileExists(atPath: installedDev.path) ? installedDev : sandboxDev)
     if settings && !runningDev.isEmpty { throw SessionError("Stop the current Dev session before requesting a settings launch.") }

@@ -125,7 +125,7 @@ final class CaptureHistoryWindowController: NSObject, NSToolbarDelegate {
         window.toolbarStyle = .unified
         window.isMovableByWindowBackground = true
         window.acceptsMouseMovedEvents = true
-        let toolbar = NSToolbar(identifier: "dewShotCaptureHistory")
+        let toolbar = NSToolbar(identifier: "DewShotCaptureHistory")
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false
         toolbar.delegate = self

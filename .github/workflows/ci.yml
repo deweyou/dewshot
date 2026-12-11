@@ -44,7 +44,7 @@ jobs:
         run: |
           app=.build/app/DewShot.app
           test -d "$app"
-          test -x "$app/Contents/MacOS/dewShot"
+          test -x "$app/Contents/MacOS/DewShot"
           test -f "$app/Contents/Frameworks/Sparkle.framework/Sparkle"
           test -f "$app/Contents/Resources/Sparkle-LICENSE.txt"
           plutil -lint "$app/Contents/Info.plist"

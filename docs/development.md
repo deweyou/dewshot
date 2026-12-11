@@ -10,7 +10,7 @@ The packaging script owns the registered app identity mapping. Callers select a 
 | Variant | App name | Bundle identifier | Output |
 | --- | --- | --- | --- |
 | `production` (default) | DewShot | `dev.deweyou.dewshot` | `.build/app/DewShot.app` |
-| `development` | dewShot Dev | `dev.deweyou.dewshot.dev` | `.build/app/dewShot Dev.app` |
+| `development` | DewShot Dev | `dev.deweyou.dewshot.dev` | `.build/app/DewShot Dev.app` |
 
 Inspect the resolved configuration without building:
 
@@ -23,7 +23,7 @@ The release tooling always requests the `production` variant, even if the callin
 
 The different bundle identifiers isolate `UserDefaults` and macOS TCC permissions. Each variant keeps its existing capture history across the rename. Production uses `Application Support/Frame/History` and development uses `Application Support/Frame Dev/History`.
 
-The packaging script also copies app resources from `Sources/FrameApp/Resources` into the app bundle. `dewShot.icns` is written to `Contents/Resources` and referenced by `CFBundleIconFile`; menu bar PNG assets are copied so `StatusItemController` can load `FrameStatusIconTemplate` as a template image.
+The packaging script also copies app resources from `Sources/FrameApp/Resources` into the app bundle. `DewShot.icns` is written to `Contents/Resources` and referenced by `CFBundleIconFile`; menu bar PNG assets are copied so `StatusItemController` can load `FrameStatusIconTemplate` as a template image.
 
 For local GUI testing, sign the development variant with the exact Apple
 Development identity listed by `security find-identity -v -p codesigning`.
@@ -49,7 +49,7 @@ assets ready before building for TestFlight:
 ```sh
 FRAME_APP_STORE_APP_IDENTITY="Apple Distribution: Your Team (TEAMID)" \
 FRAME_APP_STORE_INSTALLER_IDENTITY="3rd Party Mac Developer Installer: Your Team (TEAMID)" \
-FRAME_APP_STORE_PROFILE="/path/to/dewShot.provisionprofile" \
+FRAME_APP_STORE_PROFILE="/path/to/DewShot.provisionprofile" \
 scripts/package-app-store.sh
 ```
 
@@ -73,7 +73,7 @@ Build with the existing Apple Development identity:
 FRAME_APP_SANDBOX=1 FRAME_APP_VARIANT=development \
 FRAME_CODESIGN_IDENTITY="Apple Development: Your Name (IDENTIFIER)" \
 scripts/package-app.sh
-frame_dev_source=".build/app-sandbox/dewShot Dev.app"
+frame_dev_source=".build/app-sandbox/DewShot Dev.app"
 ```
 
 The bundle uses the development App ID and writes its own settings and history
@@ -143,17 +143,17 @@ does not require an app switch.
    FRAME_APP_VARIANT=development \
    FRAME_CODESIGN_IDENTITY="Apple Development: Your Name (IDENTIFIER)" \
    scripts/package-app.sh
-   frame_dev_source=".build/app/dewShot Dev.app"
+   frame_dev_source=".build/app/DewShot Dev.app"
    ```
 
-2. Quit the installed development app, replace it at `~/Applications/dewShot Dev.app`,
+2. Quit the installed development app, replace it at `~/Applications/DewShot Dev.app`,
    then verify the signature before opening it:
 
    ```sh
    (
        set -eu
        : "${frame_dev_source:?Select the Dev bundle from the packaging step first}"
-       installed="$HOME/Applications/dewShot Dev.app"
+       installed="$HOME/Applications/DewShot Dev.app"
        codesign --verify --strict --deep "$frame_dev_source"
        mkdir -p "$HOME/Applications"
        if [ -d "$installed" ]; then
@@ -172,7 +172,7 @@ does not require an app switch.
    following command and confirm it prints `True` before opening the app:
 
    ```sh
-   codesign -d --entitlements - --xml "$HOME/Applications/dewShot Dev.app" 2>/dev/null |
+   codesign -d --entitlements - --xml "$HOME/Applications/DewShot Dev.app" 2>/dev/null |
        python3 -c 'import plistlib, sys; print(plistlib.loads(sys.stdin.buffer.read())["com.apple.security.app-sandbox"])'
    ```
 
@@ -180,16 +180,16 @@ does not require an app switch.
 
 3. Grant Screen Recording permission when prompted.
 4. If a relaunch is required for permission changes, resume the same installed Dev build through the session helper.
-5. Open `dewShot -> 设置...` / `dewShot -> Settings...`. Switch among General, Capture, History, and Privacy & Permissions and confirm the controls match the selected pane. Reopen Settings from another display and confirm it centers on that display.
-6. Change the language between Follow System, 中文, and English. Confirm the menu, settings window labels, permission alerts opened after the change, Quick Access tooltips, and capture placeholder use the selected language. In General, turn Launch at Login on and confirm dewShot appears under System Settings > General > Login Items & Extensions; turn it off and confirm the login item is removed. If macOS reports that approval is required, confirm Settings explains where to approve it. In Privacy & Permissions, verify that granted rows show a checkmark and missing rows link to the matching macOS settings pane. Return to dewShot from System Settings and confirm the states refresh. With a dedicated test app that lacks optional access, verify that automatic scrolling offers Settings and allows manual scrolling, and that recording can start with keystroke hints disabled.
-7. In General, switch between the Light, Dark, and Follow System appearance previews. Confirm the Settings window updates immediately and both screenshot HUD capsules, icons, dimensions, and tooltips remain readable over light and dark content. Quit and reopen dewShot to confirm the choice persists. Also verify that a custom screenshot save folder persists.
+5. Open `DewShot -> 设置...` / `DewShot -> Settings...`. Switch among General, Capture, History, and Privacy & Permissions and confirm the controls match the selected pane. Reopen Settings from another display and confirm it centers on that display.
+6. Change the language between Follow System, 中文, and English. Confirm the menu, settings window labels, permission alerts opened after the change, Quick Access tooltips, and capture placeholder use the selected language. In General, turn Launch at Login on and confirm DewShot appears under System Settings > General > Login Items & Extensions; turn it off and confirm the login item is removed. If macOS reports that approval is required, confirm Settings explains where to approve it. In Privacy & Permissions, verify that granted rows show a checkmark and missing rows link to the matching macOS settings pane. Return to DewShot from System Settings and confirm the states refresh. With a dedicated test app that lacks optional access, verify that automatic scrolling offers Settings and allows manual scrolling, and that recording can start with keystroke hints disabled.
+7. In General, switch between the Light, Dark, and Follow System appearance previews. Confirm the Settings window updates immediately and both screenshot HUD capsules, icons, dimensions, and tooltips remain readable over light and dark content. Quit and reopen DewShot to confirm the choice persists. Also verify that a custom screenshot save folder persists.
 8. In Settings, change Window screenshot style between Soft Backdrop, Canvas Glow, Transparent Shadow, and Original. Confirm the labels localize and the selected value persists after reopening Settings.
 9. Reset the screenshot save folder and confirm it returns to Desktop.
 10. Confirm the menu has separate Capture Screenshot and Record Screen items, displays configured shortcuts, and keeps Record Screen available when its shortcut is unset. Start each flow from its menu item or configured keyboard shortcut.
-    In the shortcut recorder, try a single modifier, a duplicate dewShot shortcut,
+    In the shortcut recorder, try a single modifier, a duplicate DewShot shortcut,
     an enabled macOS shortcut, and a common app shortcut such as Command+A.
     Confirm that dismissing a conflict or warning preserves the saved shortcut.
-11. With no previous selection, confirm the active display shows a centered placeholder instead of a `0 x 0` HUD. After confirming a window capture, quit and reopen dewShot, then start capture again within ten minutes. Confirm the same live window restores as the initial selection without hover preselection, even after moving the window. After confirming a region capture, reopen the overlay and confirm the same rectangle restores without hover preselection. A full-screen capture, closing a remembered window, or waiting for expiry returns to the empty state.
+11. With no previous selection, confirm the active display shows a centered placeholder instead of a `0 x 0` HUD. After confirming a window capture, quit and reopen DewShot, then start capture again within ten minutes. Confirm the same live window restores as the initial selection without hover preselection, even after moving the window. After confirming a region capture, reopen the overlay and confirm the same rectangle restores without hover preselection. A full-screen capture, closing a remembered window, or waiting for expiry returns to the empty state.
 12. Drag to create, move, or resize the region.
 13. Press Enter to capture.
 14. Confirm the `180x120` preview appears at the active screen's bottom-left corner with equal left and bottom padding.
@@ -199,7 +199,7 @@ does not require an app switch.
 18. Drag the preview image into a rich-text TextEdit document or Notes note and confirm the target receives image content.
 19. Hover the preview and confirm icon-only save, copy, open in default app, pin, and close actions appear in a stable deep-glass action overlay while the captured pixels stay unchanged. Try OCR on a region with no text and confirm the result is centered in the screenshot card, clear of the toolbar, and dismisses automatically.
 20. Confirm copy places an image on the pasteboard.
-21. Confirm save writes `dewShot yyyy-MM-dd HH.mm.ss.png` to the configured screenshot folder, or Desktop after reset.
+21. Confirm save writes `DewShot yyyy-MM-dd HH.mm.ss.png` to the configured screenshot folder, or Desktop after reset.
 22. Double-click an eligible app window, capture it, and confirm the output uses the selected window screenshot style. Confirm Original keeps the cropped raw window output without an added background canvas while region screenshots remain undecorated.
 23. Double-click the screenshot in Quick Access and confirm macOS opens a PNG copy. Repeat with Open in Default App and with a double-click in Recent Captures.
 24. Confirm pin closes the originating Quick Access card and opens a persistent image-only pinned window.
@@ -211,12 +211,12 @@ does not require an app switch.
 30. Confirm the menu bar icon becomes a red recording dot while recording and its Stop Recording menu item stops the same active session.
 31. Confirm the completed recording appears in a bottom-left Quick Access card with Open in Default App, Save, and Copy in that order, a centered play control, and Close in the corner.
 32. Click the recording card's center play control once and confirm the built-in player opens with native play, pause, and seek controls, plus Copy and Download. Close the player, double-click the same spot, and confirm only the default app opens a copy. Repeat using Open in Default App from the toolbar.
-33. Confirm Copy places the recording file URL on the pasteboard and Download writes `dewShot yyyy-MM-dd HH.mm.ss.mp4` to the configured screenshot folder.
-34. Repeat with GIF selected and confirm `dewShot yyyy-MM-dd HH.mm.ss.gif` output is produced.
+33. Confirm Copy places the recording file URL on the pasteboard and Download writes `DewShot yyyy-MM-dd HH.mm.ss.mp4` to the configured screenshot folder.
+34. Repeat with GIF selected and confirm `DewShot yyyy-MM-dd HH.mm.ss.gif` output is produced.
 35. Select an entire single display as the recording region and confirm the recording HUD remains usable but is absent from the output.
 36. Confirm local capture history lists recordings separately, opens playable recording files, copies file URLs, saves files, and deletes cached recording records.
 
-Keep using the same `FRAME_CODESIGN_IDENTITY`, the `development` variant, and the same `~/Applications/dewShot Dev.app` path while iterating. Changing any of them can make macOS ask for Screen Recording permission again.
+Keep using the same `FRAME_CODESIGN_IDENTITY`, the `development` variant, and the same `~/Applications/DewShot Dev.app` path while iterating. Changing any of them can make macOS ask for Screen Recording permission again.
 
 ## CI
 

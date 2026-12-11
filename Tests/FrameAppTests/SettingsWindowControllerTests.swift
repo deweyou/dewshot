@@ -267,7 +267,7 @@ final class SettingsWindowControllerTests: XCTestCase {
 
         XCTAssertEqual(
             strings.settingsShortcutRecorderError(.duplicateShortcut),
-            "Already used by another dewShot shortcut"
+            "Already used by another DewShot shortcut"
         )
     }
 
