@@ -48,13 +48,18 @@ def read_version(text):
 
 def candidate_branch(version):
     require(re.fullmatch(SEMVER, version), "Expected numeric X.Y.Z")
-    major, minor, patch = version.split(".")
-    return f"release/{major}.{minor}" if patch == "0" else f"patch/{version}"
+    return f"release/{version}" if version.endswith(".0") else f"patch/{version}"
 
 
 def clean_branch(version):
     branch = candidate_branch(version)
-    require(git("branch", "--show-current") == branch, f"Expected branch {branch}")
+    current = git("branch", "--show-current")
+    if current != branch:
+        legacy = branch.removesuffix(".0")
+        require(branch.startswith("release/") and current == legacy
+                and git("ls-remote", "--heads", "origin", f"refs/heads/{legacy}"),
+                f"Expected branch {branch}")
+        branch = current
     require(not git("status", "--porcelain"), "Commit candidate changes first")
     git("fetch", "--tags", "origin")
     for lang in ("en", "zh-Hans"):

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Name new release branches with the full version, such as `release/1.0.0`. Delete website release branches after verifying the merge and published tag.
+
 - Mirror published website release DMGs and ZIPs to GitHub Packages by version after production verification.
 
 - Open Draft PRs early for Store releases and patches, then merge after Apple confirms the version is live.

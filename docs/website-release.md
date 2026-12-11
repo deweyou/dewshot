@@ -5,7 +5,7 @@ DewShot 只通过官网分发。从发布 Mac 运行 `release` skill，在本机
 ## 确认候选与 Draft PR
 
 1. 用 `gh release list` 和官网版本清单定位上一正式官网版本。核对 tag、提交、完整 diff 和关联 PR。首发说明采用的比较起点。在发布分支更新 `Sources/FrameCore/FrameVersion.swift` 的版本和 build，并起草仓库 `CHANGELOG.md` 与官网中英文更新日志。
-2. 在已确认的发布分支提交并推送首批内容，使用 `gh pr list` 查重，再用 `gh pr create --draft` 建立指向 `main` 的 Draft PR。正文记录候选 SHA、版本、build、CI、产物和验收结果。发布期间继续更新这条 PR。
+2. 按完整产品版本号命名新发布分支 `release/X.Y.Z`，例如 `release/1.0.0`。提交并推送首批内容后，使用 `gh pr list` 查重，再用 `gh pr create --draft` 建立指向 `main` 的 Draft PR。正文记录候选 SHA、版本、build、CI、产物和验收结果。发布期间继续更新这条 PR。
 3. 用 `gh pr checks` 核对候选 SHA 对应的 CI。数字 build 在官网候选间递增，Sparkle 按 `CFBundleVersion` 比较版本。重试前先核对已有 SHA 和产物。复用同一候选时沿用原 build，修改出包内容后分配下一号。沿用 production bundle ID `dev.deweyou.dewshot`，并核对包的遥测配置与官网隐私说明。
 
 ## 确认更新日志
@@ -46,6 +46,10 @@ gh workflow run mirror-release-packages.yml -R deweyou/dewshot --ref main -f ver
 用 `gh run list` 找到名称为 `Mirror DewShot <版本号> to GitHub Packages` 的本次运行，再用 `gh run watch <run-id> -R deweyou/dewshot --exit-status` 跟进。工作流用仓库的 `GITHUB_TOKEN` 将公开 GitHub Release 的 DMG、ZIP 和 `SHA256SUMS` 同步到 `ghcr.io/deweyou/dewshot:<版本号>`，并匿名拉取校验。每版新增自己的标签，保留旧版本。重跑时校验已有标签，发现同版本内容不一致时停止并报告。
 
 记录成功的运行链接和[仓库关联的 Packages 页面](https://github.com/deweyou/dewshot/pkgs/container/dewshot)。如同步失败，排查日志后单独重试，并在交接中说明镜像状态。官网与 Sparkle 继续使用 GitHub Releases，网站发布可独立验收。
+
+## 清理发布分支
+
+发布 PR 合入后，刷新远端引用，核对发布分支的最新提交已包含在远端 `main` 中，以及远端版本 tag `vX.Y.Z` 指向实际出包提交。两项都满足后即可删除本地和远端的 `release/X.Y.Z`，保留版本 tag 和 GitHub Release。
 
 ## 持续推进与交接
 

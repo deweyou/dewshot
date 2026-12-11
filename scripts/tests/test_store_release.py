@@ -44,7 +44,7 @@ class ReleaseTests(unittest.TestCase):
         g = release.git
         with self.assertRaisesRegex(ValueError, "Expected branch"):
             release.reserve("1.0.0")
-        g("switch", "-c", "release/1.0")
+        g("switch", "-c", "release/1.0.0")
         release.reserve("1.0.0")
         sha = g("rev-parse", "HEAD")
         release.reserve("1.0.0")
@@ -75,7 +75,7 @@ class ReleaseTests(unittest.TestCase):
         g("switch", "-c", "patch/1.0.1", "v1.0.0")
         release.reserve("1.0.1")
         self.assertEqual(release.read_version(release.VERSION_FILE.read_text()), ("1.0.1", 5))
-        g("switch", "-c", "release/2.0", "main")
+        g("switch", "-c", "release/2.0.0", "main")
         for lang in ("en", "zh-Hans"):
             note = Path("release-notes/2.0.0", lang + ".md")
             note.parent.mkdir(exist_ok=True)
@@ -84,6 +84,15 @@ class ReleaseTests(unittest.TestCase):
         g("commit", "-m", "Next notes")
         release.reserve("2.0.0")
         self.assertEqual(release.read_version(release.VERSION_FILE.read_text()), ("2.0.0", 6))
+
+    def test_legacy_release_branch_can_resume_only_if_it_already_exists_on_origin(self):
+        g = release.git
+        g("switch", "-c", "release/1.0")
+        with self.assertRaisesRegex(ValueError, r"Expected branch release/1\.0\.0"):
+            release.reserve("1.0.0")
+        g("push", "origin", "release/1.0")
+        release.reserve("1.0.0")
+        self.assertEqual(g("rev-parse", "origin/release/1.0"), g("rev-parse", "HEAD"))
 
     def test_review_uses_historical_baseline_without_starting_release(self):
         release.git("tag", "v0.1.2")
@@ -108,7 +117,7 @@ class ReleaseTests(unittest.TestCase):
                                         "--version", "1.0.0", "--include-build", "--output", "json")
 
     def test_upload_checks_receipt_and_looks_up_existing_upload(self):
-        release.git("switch", "-c", "release/1.0")
+        release.git("switch", "-c", "release/1.0.0")
         release.reserve("1.0.0")
         release.git("fetch", "--tags", "origin")
         pkg = Path("../dewShot-1.0.0-build.4-AppStore.pkg")
