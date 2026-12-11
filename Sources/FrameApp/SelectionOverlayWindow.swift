@@ -20,6 +20,7 @@ final class SelectionOverlayWindow {
         delayCountdownNanoseconds: UInt64 = 5_000_000_000,
         hasKeyboardHintsPermission: @escaping @MainActor () -> Bool = { InputMonitoringPermission.hasAccess },
         showKeyboardHintsPermissionHelp: @escaping @MainActor (AppStrings, NSWindow?) -> Bool = InputMonitoringPermission.confirmOpeningSettings,
+        hasSelectionOnAnotherDisplay: @escaping () -> Bool = { false },
         onInteraction: @escaping () -> Void,
         onWindowSelectionRequested: @escaping (CGPoint, Int?) -> WindowCandidate?,
         onStartRecording: @escaping (SelectionCapture, RecordingOptions) -> Void = { _, _ in },
@@ -38,6 +39,7 @@ final class SelectionOverlayWindow {
             delayCountdownNanoseconds: delayCountdownNanoseconds,
             hasKeyboardHintsPermission: hasKeyboardHintsPermission,
             showKeyboardHintsPermissionHelp: showKeyboardHintsPermissionHelp,
+            hasSelectionOnAnotherDisplay: hasSelectionOnAnotherDisplay,
             onInteraction: onInteraction,
             onWindowSelectionRequested: onWindowSelectionRequested,
             onStartRecording: onStartRecording,
@@ -80,6 +82,10 @@ final class SelectionOverlayWindow {
 
     var hasSelection: Bool {
         overlayView.hasSelection
+    }
+
+    var hasCommittedSelection: Bool {
+        overlayView.hasCommittedSelection
     }
 
     func confirmSelection() {
@@ -312,6 +318,7 @@ private final class SelectionOverlayView: NSView {
     private let sizeViewWidth: CGFloat = 127
     private let activeRecordingElapsedWidth: CGFloat = 56
     private let screenFrame: CGRect
+    private let hasSelectionOnAnotherDisplay: () -> Bool
     private let onInteraction: () -> Void
     private let onWindowSelectionRequested: (CGPoint, Int?) -> WindowCandidate?
     private let onStartRecording: (SelectionCapture, RecordingOptions) -> Void
@@ -351,7 +358,12 @@ private final class SelectionOverlayView: NSView {
     private var onRecordingResume: () -> Void = {}
     private var onRecordingStop: () -> Void = {}
 
-    private var selectionRect: CGRect?
+    private var selectionRect: CGRect? {
+        didSet { isScreenSelected = false }
+    }
+    private var isScreenSelected = false
+    private var pendingScreenClick = false
+    private var pointerDidDrag = false
     private var windowCandidate: WindowCandidate?
     private var pendingAutoWindowClickCandidate: WindowCandidate?
     private var isWindowHoverPreselectionEnabled = false
@@ -384,6 +396,7 @@ private final class SelectionOverlayView: NSView {
         delayCountdownNanoseconds: UInt64,
         hasKeyboardHintsPermission: @escaping @MainActor () -> Bool,
         showKeyboardHintsPermissionHelp: @escaping @MainActor (AppStrings, NSWindow?) -> Bool,
+        hasSelectionOnAnotherDisplay: @escaping () -> Bool,
         onInteraction: @escaping () -> Void,
         onWindowSelectionRequested: @escaping (CGPoint, Int?) -> WindowCandidate?,
         onStartRecording: @escaping (SelectionCapture, RecordingOptions) -> Void,
@@ -393,6 +406,7 @@ private final class SelectionOverlayView: NSView {
         self.initialMode = initialMode
         self.strings = strings
         self.showsCenteredHUDWhenEmpty = showsCenteredHUDWhenEmpty
+        self.hasSelectionOnAnotherDisplay = hasSelectionOnAnotherDisplay
         self.onInteraction = onInteraction
         self.onWindowSelectionRequested = onWindowSelectionRequested
         self.onStartRecording = onStartRecording
@@ -439,6 +453,10 @@ private final class SelectionOverlayView: NSView {
         selectionRect != nil
     }
 
+    var hasCommittedSelection: Bool {
+        hasSelection && !isWindowHoverPreselectionEnabled
+    }
+
     var isEditingSize: Bool {
         sizeControl.isEditingSize
     }
@@ -467,6 +485,7 @@ private final class SelectionOverlayView: NSView {
         selectionRect = nil
         windowCandidate = nil
         pendingAutoWindowClickCandidate = nil
+        pendingScreenClick = false
         dragOperation = nil
         updateMetrics()
         needsDisplay = true
@@ -562,6 +581,8 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
+        pendingScreenClick = false
+        pointerDidDrag = false
         if clickCount == 2 {
             isWindowHoverPreselectionEnabled = false
             pendingAutoWindowClickCandidate = nil
@@ -583,10 +604,12 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
-        onInteraction()
         pendingAutoWindowClickCandidate = nil
         clearAutoWindowPreselectionBeforeManualInteraction()
         isWindowHoverPreselectionEnabled = false
+        pendingScreenClick = initialMode == .screenshot && recordingHUDMode == .screenshot
+            && !hasSelection && !hasSelectionOnAnotherDisplay()
+            && onWindowSelectionRequested(globalPoint(fromLocalPoint: point), overlayWindowNumber()) == nil
         isShiftTemporarilyLocking = modifiers.contains(.shift)
         dragOperation = dragOperation(startingAt: point, modifiers: modifiers)
         updateMetrics()
@@ -602,7 +625,7 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
-        guard isWindowHoverPreselectionEnabled else {
+        guard isWindowHoverPreselectionEnabled, !hasSelectionOnAnotherDisplay() else {
             return
         }
 
@@ -622,6 +645,11 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
+        if !pointerDidDrag {
+            onInteraction()
+            pointerDidDrag = true
+        }
+        pendingScreenClick = false
         pendingAutoWindowClickCandidate = nil
         isWindowHoverPreselectionEnabled = false
         windowCandidate = nil
@@ -642,6 +670,13 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
+        if pendingScreenClick {
+            pendingScreenClick = false
+            onInteraction()
+            selectionRect = bounds
+            isScreenSelected = true
+            needsDisplay = true
+        }
         dragOperation = nil
         isShiftTemporarilyLocking = false
         updateMetrics()
@@ -1543,7 +1578,7 @@ private final class SelectionOverlayView: NSView {
         case .recognizeText:
             completeSelection(with: .recognizeText(activeSelection))
         case .screenshot, .recordingSetup, .fullScreen:
-            completeSelection(with: .capture(activeSelection))
+            completeSelection(with: isScreenSelected ? .singleScreen(screenFrame) : .capture(activeSelection))
         }
     }
 

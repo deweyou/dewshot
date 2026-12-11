@@ -103,6 +103,9 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 - Do not show a persistent confirmation button. Enter confirms; Esc cancels.
 - Prefer direct manipulation. Window capture should primarily use hover
   highlight plus click/Enter, not a heavy button workflow.
+- With no active screenshot selection, click the desktop to select the clicked
+  display and press Enter to capture it. A desktop click preserves any active
+  selection. Drag to draw a new region.
 - After confirming a screenshot selection, remember it for the next ten minutes,
   including after DewShot restarts. A window selection revalidates its window ID
   against the current global window list before restoring it, while a region

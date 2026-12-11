@@ -5,6 +5,60 @@ import XCTest
 
 final class SelectionOverlayCompletionTests: XCTestCase {
     @MainActor
+    func testClickingEmptyDesktopSelectsOnlyThatScreenUntilConfirmed() throws {
+        let completionBox = CompletionBox()
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let point = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
+        let window = try makeOverlayWindowForTesting(onComplete: { completionBox.completion = $0 })
+        window.mouseDownForTesting(atGlobalPoint: point)
+        window.mouseUpForTesting(atGlobalPoint: point)
+
+        XCTAssertEqual(window.selectedGlobalRect, screen.frame)
+        XCTAssertNil(completionBox.completion)
+        window.confirmSelection()
+        guard case .singleScreen(let frame) = completionBox.completion else {
+            return XCTFail("Return should capture the clicked display")
+        }
+        XCTAssertEqual(frame, screen.frame)
+        XCTAssertNil(completionBox.completion?.selection)
+    }
+
+    @MainActor
+    func testClickingEmptyDesktopKeepsAnExistingRegionSelection() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let region = CGRect(x: screen.frame.minX + 40, y: screen.frame.minY + 40, width: 180, height: 100)
+        let point = CGPoint(x: screen.frame.midX, y: screen.frame.midY)
+        let window = try makeOverlayWindowForTesting(initialGlobalRect: region)
+
+        window.mouseDownForTesting(atGlobalPoint: point)
+        window.mouseUpForTesting(atGlobalPoint: point)
+        XCTAssertEqual(window.selectedGlobalRect, region)
+    }
+
+    @MainActor
+    func testClickingEmptyDesktopDoesNotReplaceAnExistingSelectionOnAnotherDisplay() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let start = CGPoint(x: screen.frame.minX + 50, y: screen.frame.minY + 50)
+        let end = CGPoint(x: start.x + 180, y: start.y + 100)
+        var activations = 0
+        let window = try makeOverlayWindowForTesting(
+            hasSelectionOnAnotherDisplay: { true },
+            onInteraction: { activations += 1 }
+        )
+
+        window.mouseDownForTesting(atGlobalPoint: start)
+        window.mouseUpForTesting(atGlobalPoint: start)
+        XCTAssertNil(window.selectedGlobalRect)
+        XCTAssertEqual(activations, 0)
+
+        window.mouseDownForTesting(atGlobalPoint: start)
+        window.mouseDraggedForTesting(toGlobalPoint: end)
+        window.mouseUpForTesting(atGlobalPoint: end)
+        XCTAssertEqual(window.selectedGlobalRect, CGRect(x: start.x, y: start.y, width: 180, height: 100))
+        XCTAssertEqual(activations, 1)
+    }
+
+    @MainActor
     func testDirectFullScreenCompletesWithoutPresentingASelection() {
         let controller = SelectionOverlayController(
             persistRememberedSelection: { XCTAssertNil($0) },
@@ -884,7 +938,9 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         onStartRecording: @escaping (SelectionCapture, RecordingOptions) -> Void = { _, _ in },
         onWindowSelectionRequested: @escaping (CGPoint, Int?) -> WindowCandidate? = { _, _ in nil },
         hasKeyboardHintsPermission: @escaping @MainActor () -> Bool = { true },
-        showKeyboardHintsPermissionHelp: @escaping @MainActor (AppStrings, NSWindow?) -> Bool = { _, _ in false }
+        showKeyboardHintsPermissionHelp: @escaping @MainActor (AppStrings, NSWindow?) -> Bool = { _, _ in false },
+        hasSelectionOnAnotherDisplay: @escaping () -> Bool = { false },
+        onInteraction: @escaping () -> Void = {}
     ) throws -> SelectionOverlayWindow {
         _ = NSApplication.shared
         let screen = try XCTUnwrap(NSScreen.screens.first)
@@ -899,7 +955,8 @@ final class SelectionOverlayCompletionTests: XCTestCase {
             delayCountdownNanoseconds: delayCountdownNanoseconds,
             hasKeyboardHintsPermission: hasKeyboardHintsPermission,
             showKeyboardHintsPermissionHelp: showKeyboardHintsPermissionHelp,
-            onInteraction: {},
+            hasSelectionOnAnotherDisplay: hasSelectionOnAnotherDisplay,
+            onInteraction: onInteraction,
             onWindowSelectionRequested: onWindowSelectionRequested,
             onStartRecording: onStartRecording,
             onComplete: onComplete

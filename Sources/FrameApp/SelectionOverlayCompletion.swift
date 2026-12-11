@@ -6,6 +6,7 @@ enum SelectionOverlayCompletion {
     case recognizeText(SelectionCapture)
     case scrollingScreenshot(SelectionCapture)
     case fullScreen
+    case singleScreen(CGRect)
     case startRecording(SelectionCapture, RecordingOptions)
 
     var selection: SelectionCapture? {
@@ -15,8 +16,15 @@ enum SelectionOverlayCompletion {
              let .scrollingScreenshot(selection),
              let .startRecording(selection, _):
             selection
-        case .fullScreen:
+        case .fullScreen, .singleScreen:
             nil
+        }
+    }
+
+    var isFullScreenCapture: Bool {
+        switch self {
+        case .fullScreen, .singleScreen: true
+        default: false
         }
     }
 
@@ -24,7 +32,7 @@ enum SelectionOverlayCompletion {
         switch self {
         case let .startRecording(_, options):
             options
-        case .capture, .recognizeText, .scrollingScreenshot, .fullScreen:
+        case .capture, .recognizeText, .scrollingScreenshot, .fullScreen, .singleScreen:
             nil
         }
     }

@@ -307,7 +307,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
 
-            if case .fullScreen = completion { self.isCapturingFullScreen = true }
+            if completion.isFullScreenCapture { self.isCapturingFullScreen = true }
             let confirmed = ContinuousClock.now
             DispatchQueue.main.asyncAfter(deadline: .now() + overlayDismissalCaptureDelay) { [weak self] in
                 Task { @MainActor [weak self] in
@@ -323,10 +323,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                             overlayWindow: nil,
                             anchor: quickAccessAnchor
                         )
-                    case .fullScreen:
+                    case .fullScreen, .singleScreen:
                         defer { self.isCapturingFullScreen = false }
                         do {
-                            let screenshots = try self.captureService.captureFullScreens()
+                            let screenshots: [CapturedScreenshot]
+                            if case .singleScreen(let frame) = completion {
+                                screenshots = [try self.captureService.capture(rect: frame)]
+                            } else {
+                                screenshots = try self.captureService.captureFullScreens()
+                            }
                             let anchorPoint = quickAccessAnchor?.center ?? NSEvent.mouseLocation
                             let activeScreenshot = screenshots.first { $0.rect.contains(anchorPoint) } ?? screenshots.first
                             let copied = activeScreenshot.map(self.automaticallyCopyScreenshot) ?? false

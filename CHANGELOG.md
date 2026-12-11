@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Click an unoccupied part of the desktop to select that display when there is no active screenshot selection.
+
 - Add direct menu bar actions for full-screen, delayed, and scrolling screenshots and text recognition. Shorten the Chinese capture and recording menu labels.
 
 - Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.
