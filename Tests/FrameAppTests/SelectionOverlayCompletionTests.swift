@@ -430,6 +430,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
             let buttons = toolbar.arrangedSubviews.compactMap { $0 as? NSButton }
             XCTAssertEqual(buttons.count, CaptureToolbarAction.allCases.count)
             for button in buttons {
+                XCTAssertEqual(button.frame.size, CGSize(width: 44, height: 44))
                 let caption = try XCTUnwrap(button.subviews.compactMap { $0 as? NSTextField }.first)
                 let icon = try XCTUnwrap(button.subviews.compactMap { $0 as? NSImageView }.first)
                 XCTAssertTrue(button.bounds.contains(caption.frame), caption.stringValue)
@@ -439,6 +440,19 @@ final class SelectionOverlayCompletionTests: XCTestCase {
                 XCTAssertGreaterThan(icon.frame.height, caption.frame.height)
             }
         }
+    }
+
+    @MainActor
+    func testSingleLabeledButtonFitsCapsuleAndRecordingSetupKeepsCompactHeight() throws {
+        let window = try makeOverlayWindowForTesting(
+            initialGlobalRect: CGRect(x: 40, y: 40, width: 200, height: 100),
+            toolbar: .init(hidden: [.region, .fullScreen, .delayed, .scrolling, .text], showsLabels: true)
+        )
+        XCTAssertEqual(window.hudButtonLayoutMetricsForTesting().screenshotModeWidth, 44)
+        XCTAssertEqual(window.recordingHUDFrameForTesting().height, 44)
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "录屏"))
+        XCTAssertEqual(window.recordingHUDModeForTesting(), "setup")
+        XCTAssertEqual(window.recordingHUDFrameForTesting().height, 42)
     }
 
     @MainActor
@@ -456,7 +470,8 @@ final class SelectionOverlayCompletionTests: XCTestCase {
             onComplete: { completion.completion = $0 }
         )
         XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["录屏", "识别", "区域"])
-        XCTAssertEqual(window.recordingHUDFrameForTesting().height, 42)
+        XCTAssertEqual(window.recordingHUDFrameForTesting().height, 44)
+        XCTAssertEqual(window.hudButtonLayoutMetricsForTesting().screenshotModeWidth, 3 * 44)
         XCTAssertFalse(window.performHUDActionForTesting(accessibilityLabel: "全屏截图"))
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "识别文字"))
         guard case let .recognizeText(selection) = completion.completion else {

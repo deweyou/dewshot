@@ -1,5 +1,13 @@
 import Foundation
 
+enum CaptureToolbarLayout {
+    case icons, labeled
+
+    // Square labeled buttons align the end highlights with the capsule's arc centers.
+    var height: CGFloat { self == .labeled ? 44 : 42 }
+    var horizontalPadding: CGFloat { self == .labeled ? 0 : 3 }
+}
+
 enum CaptureToolbarAction: String, CaseIterable, Identifiable {
     case region, fullScreen, delayed, scrolling, text, recording
 
@@ -59,6 +67,8 @@ struct CaptureToolbarConfiguration: Hashable {
         self.hidden = hidden.count == CaptureToolbarAction.allCases.count ? [] : hidden
         self.showsLabels = showsLabels
     }
+
+    var layout: CaptureToolbarLayout { showsLabels ? .labeled : .icons }
 
     var visible: [CaptureToolbarAction] {
         order.filter { !hidden.contains($0) }

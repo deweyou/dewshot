@@ -13,7 +13,7 @@ struct CaptureToolbarSettings: View {
             CaptureToolbarPreview(configuration: configuration, strings: strings)
                 .id(configuration)
                 .fixedSize()
-                .padding(.horizontal, 3)
+                .padding(.horizontal, configuration.layout.horizontalPadding)
                 .background(.primary.opacity(0.04), in: Capsule())
                 .clipShape(Capsule())
                 .overlay(Capsule().strokeBorder(.primary.opacity(0.1), lineWidth: 1))

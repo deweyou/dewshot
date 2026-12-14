@@ -306,12 +306,13 @@ private final class SelectionOverlayNativeWindow: NSWindow {
 
 @MainActor
 private final class SelectionOverlayView: NSView {
-    private let hudHeight: CGFloat = 42
+    private var hudLayout: CaptureToolbarLayout { recordingHUDMode == .screenshot ? toolbar.layout : .icons }
+    private var hudHeight: CGFloat { hudLayout.height }
     private let strings: AppStrings
     private let buttonWidth: CGFloat = 36
     private let defaultHUDSpacing: CGFloat = 7
     private let activeRecordingHUDSpacing: CGFloat = 4
-    private let modeViewHorizontalPadding: CGFloat = 3
+    private var modeViewHorizontalPadding: CGFloat { hudLayout.horizontalPadding }
     private let setupPrimaryButtonWidth: CGFloat = 92
     private let activeRecordingElapsedWidth: CGFloat = 56
     private let screenFrame: CGRect
@@ -780,9 +781,7 @@ private final class SelectionOverlayView: NSView {
         sizeControl.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             modeViewWidthConstraint,
-            modeView.heightAnchor.constraint(equalToConstant: hudHeight),
             sizeViewWidthConstraint,
-            sizeView.heightAnchor.constraint(equalToConstant: hudHeight),
             sizeControl.leadingAnchor.constraint(equalTo: sizeView.controls.leadingAnchor),
             sizeControl.trailingAnchor.constraint(equalTo: sizeView.controls.trailingAnchor),
             sizeControl.topAnchor.constraint(equalTo: sizeView.controls.topAnchor),
@@ -832,7 +831,12 @@ private final class SelectionOverlayView: NSView {
 
     private func installModeButtons(_ buttons: [HUDIconButton]) {
         NSLayoutConstraint.deactivate(modeButtonConstraints)
-        modeButtonConstraints.removeAll()
+        modeButtonConstraints = [
+            modeView.heightAnchor.constraint(equalToConstant: hudHeight),
+            sizeView.heightAnchor.constraint(equalToConstant: hudHeight),
+        ]
+        modeView.setCornerRadius(hudHeight / 2)
+        sizeView.setCornerRadius(hudHeight / 2)
         modeView.controls.subviews
             .compactMap { $0 as? HUDIconButton }
             .forEach { $0.removeFromSuperview() }
@@ -1850,7 +1854,7 @@ private final class SelectionOverlayView: NSView {
         (
             buttonWidth: buttonWidth,
             hoverDiameter: HUDIconButton.hoverDiameter,
-            screenshotModeWidth: makeScreenshotModeButtons().reduce(modeViewHorizontalPadding * 2) { $0 + $1.leadingGap + $1.preferredHUDWidth }
+            screenshotModeWidth: makeScreenshotModeButtons().reduce(toolbar.layout.horizontalPadding * 2) { $0 + $1.leadingGap + $1.preferredHUDWidth }
         )
     }
 
@@ -2756,7 +2760,7 @@ private final class HUDIconButton: NSButton {
         let caption = NSTextField(labelWithString: action.caption(strings))
         caption.font = .systemFont(ofSize: 8, weight: .regular, width: strings.language == .en ? .condensed : .standard)
         caption.alignment = .center
-        preferredHUDWidth = max(42, ceil(caption.intrinsicContentSize.width) + 10)
+        preferredHUDWidth = toolbar.layout.height
         for view in [icon, caption] as [NSView] {
             view.setAccessibilityElement(false)
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -3137,6 +3141,12 @@ private final class HUDGlassCapsule: NSView {
         nil
     }
 
+    func setCornerRadius(_ radius: CGFloat) {
+        if #available(macOS 26.0, *), let glass = material as? NSGlassEffectView {
+            glass.cornerRadius = radius
+        }
+    }
+
     var usesUntintedRegularGlass: Bool {
         if #available(macOS 26.0, *), let glass = material as? NSGlassEffectView {
             return glass.style == .regular && glass.contentView === controls && glass.tintColor == nil
@@ -3326,7 +3336,7 @@ enum CaptureToolbarSample {
             button.contentTintColor = .labelColor
             stack.addArrangedSubview(button)
             button.widthAnchor.constraint(equalToConstant: button.preferredHUDWidth).isActive = true
-            button.heightAnchor.constraint(equalToConstant: 42).isActive = true
+            button.heightAnchor.constraint(equalToConstant: configuration.layout.height).isActive = true
         }
         return stack
     }

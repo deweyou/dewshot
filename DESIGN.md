@@ -88,8 +88,11 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   presets. Avoid adding extra persistent buttons when an inline icon can carry
   the interaction.
 - Place compact action icons on the left and the size readout on the right.
-  Keep both screenshot HUD capsules 42 pt high and describe icon actions with
-  tooltips and accessibility labels. Prefer placing the screenshot HUD outside
+  Keep both screenshot HUD capsules 42 pt high for icons only and 44 pt high
+  with captions. Center 40 pt hover circles in 44 pt square labeled buttons
+  with no extra end padding, leaving a 2 pt inset along each end arc.
+  Describe actions with tooltips and accessibility labels.
+  Prefer placing the screenshot HUD outside
   the selection, below when space allows and above for bottom-edge selections.
 - Use a dashed selection rectangle for area capture and a framed vertical
   arrow for scrolling capture. Show a thin divider before recording setup when
