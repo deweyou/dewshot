@@ -153,7 +153,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 
 - The recording setup inherits the screenshot HUD appearance, with compact
   controls and delayed tooltips. Both setup capsules are 44 pt high. Inset
-  the 40 pt red Start Recording capsule by 2 pt and size it to its localized
+  the 36 pt red Start Recording capsule by 4 pt and size it to its localized
   white title. Use adjacent 40 pt mouse and keyboard controls and follow the
   capture toolbar label preference. Keep MP4/GIF visible in either mode.
 - The screenshot HUD may switch into recording setup without closing the

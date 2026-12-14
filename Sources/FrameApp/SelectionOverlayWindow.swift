@@ -2850,8 +2850,9 @@ private final class HUDIconButton: NSButton {
         let diameter = highlightDiameter
         let circle = CGRect(x: bounds.midX - diameter / 2, y: bounds.midY - diameter / 2, width: diameter, height: diameter)
         if isPrimaryAction && !title.isEmpty {
-            primaryLayer.cornerRadius = diameter / 2
-            primaryLayer.frame = bounds.insetBy(dx: 0, dy: (bounds.height - diameter) / 2)
+            // The toolbar already contributes 2 pt on the leading edge.
+            primaryLayer.frame = bounds.insetBy(dx: 2, dy: 4)
+            primaryLayer.cornerRadius = primaryLayer.bounds.height / 2
         } else {
             primaryLayer.cornerRadius = captionView == nil ? 16 : diameter / 2
             primaryLayer.cornerCurve = captionView == nil ? .continuous : .circular
