@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Sources/FrameApp/Resources/dewShot.iconset/icon_256x256.png" alt="dewShot app icon" width="96" height="96">
+  <img src="Sources/FrameApp/Resources/DewShot.iconset/icon_256x256.png" alt="DewShot app icon" width="96" height="96">
 </p>
 
 <h1 align="center">DewShot</h1>
@@ -28,24 +28,25 @@ Use Settings → General → Software Updates to check for and install a newer w
 ## Menu bar and previews
 
 On multiple displays, previews follow the active window's display. Moving the pointer alone leaves them in place.
-By default, dewShot also copies the finished screenshot or recording to the clipboard.
+By default, DewShot also copies the finished screenshot or recording to the clipboard.
 You can turn this off in Settings → Capture.
 Corner previews close after 30 seconds by default once the capture has been
 copied or saved in history. Change the delay in the same settings pane.
-The menu keeps Capture Screenshot and Record Screen as separate direct actions
-and shows each configured shortcut beside its action.
+The menu keeps Capture Screenshot and Record Screen as separate actions with
+their configured shortcuts. It also has direct entries for full-screen capture,
+delayed screenshots, scrolling screenshots, and text recognition.
 Record Screen defaults to `Command+Shift+R`.
 Customize these shortcuts in General settings with Command, Option, or Control
-and a letter or number. dewShot checks for known conflicts before saving.
+and a letter or number. DewShot checks for known conflicts before saving.
 
 ## What You Can Do
 
 ### Screenshot
 
 - Select an area with `Command+Shift+A`.
-- Capture a window or the full screen.
+- Capture a window, or, with nothing selected, click the desktop and press Return to capture that display.
 - Capture long content with scrolling screenshots and a live side preview.
-- Use dewShot on multiple displays.
+- Use DewShot on multiple displays.
 - Save screenshots as PNG files.
 
 ### Record
@@ -59,8 +60,8 @@ and a letter or number. dewShot checks for known conflicts before saving.
 - Copy a screenshot or recording, or save it to your chosen folder.
 - Hover to see a larger preview, pin a screenshot, or drag it into another app.
 - Double-click a corner preview or choose **Open in Default App** to open a copy in the app macOS selects for that file type.
-- Open a recent screenshot or replay a recent recording from Capture History.
-- Clear cached captures from the More Actions menu in Capture History.
+- Open a recent screenshot or replay a recent recording from History.
+- Clear cached captures from the More Actions menu in History.
 
 ### Appearance
 
@@ -70,17 +71,17 @@ and a letter or number. dewShot checks for known conflicts before saving.
 
 ### Start Automatically
 
-- Turn on Launch at Login in Settings to keep dewShot available from the menu bar
+- Turn on Launch at Login in Settings to keep DewShot available from the menu bar
   after signing in to your Mac.
 
 ## Permissions
 
-dewShot needs the macOS Screen Recording permission so it can see what is on your
+DewShot needs the macOS Screen Recording permission so it can see what is on your
 screen when you take a screenshot or recording. The name sounds broader than
 screenshots, but macOS uses this permission for screenshot apps too.
 On first launch, the welcome window guides you through this
 permission and checks that both shortcuts are available before your first capture.
-If System Settings opens, the dewShot guide shows how to enable it or drag
+If System Settings opens, the DewShot guide shows how to enable it or drag
 the app into the list when it is missing.
 
 The welcome window and Settings list Accessibility and Input Monitoring as

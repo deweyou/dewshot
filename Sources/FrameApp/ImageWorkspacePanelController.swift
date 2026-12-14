@@ -780,7 +780,7 @@ final class ImageWorkspacePanelController: NSObject {
                 }
 
                 textSelectionOverlay.isHidden = true
-                NSLog("dewShot 预览编辑自动 OCR 失败: \(error.localizedDescription)")
+                NSLog("DewShot 预览编辑自动 OCR 失败: \(error.localizedDescription)")
             }
         }
     }
@@ -1348,7 +1348,7 @@ final class ImageWorkspacePanelController: NSObject {
                 preservingID: preservingID
             )
         } catch {
-            NSLog("dewShot 编辑截图渲染失败: \(error.localizedDescription)")
+            NSLog("DewShot 编辑截图渲染失败: \(error.localizedDescription)")
             return nil
         }
     }

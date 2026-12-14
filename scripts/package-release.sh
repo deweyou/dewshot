@@ -35,11 +35,11 @@ FRAME_BUILD="$(
 )"
 
 if [[ -z "$FRAME_SHORT_VERSION" || -z "$FRAME_BUILD" ]]; then
-    echo "Unable to read dewShot version constants from $VERSION_SOURCE" >&2
+    echo "Unable to read DewShot version constants from $VERSION_SOURCE" >&2
     exit 1
 fi
 
-ARTIFACT_NAME="dewShot-$FRAME_SHORT_VERSION-build.$FRAME_BUILD"
+ARTIFACT_NAME="DewShot-$FRAME_SHORT_VERSION-build.$FRAME_BUILD"
 RELEASE_DIR="$OUTPUT_ROOT/$ARTIFACT_NAME"
 if [[ -e "$RELEASE_DIR" ]]; then
     echo "Release already exists: $RELEASE_DIR. Use another output directory to rebuild it." >&2
@@ -63,7 +63,7 @@ if [[ "$("$SPARKLE_BIN/generate_keys" --account "$SPARKLE_ACCOUNT" -p)" != "$SPA
     echo "The Sparkle Keychain public key does not match the key embedded in the app." >&2
     exit 1
 fi
-if [[ " $(lipo -archs "$APP_DIR/Contents/MacOS/dewShot") " != *' arm64 '* ]]; then
+if [[ " $(lipo -archs "$APP_DIR/Contents/MacOS/DewShot") " != *' arm64 '* ]]; then
     echo "The website download must support Apple silicon (arm64)." >&2
     exit 1
 fi
@@ -90,7 +90,7 @@ ditto -c -k --keepParent "$APP_DIR" "$ZIP_PATH"
 
 ln -s /Applications "$DMG_STAGE_DIR/Applications"
 hdiutil create \
-    -volname "dewShot $FRAME_SHORT_VERSION" \
+    -volname "DewShot $FRAME_SHORT_VERSION" \
     -srcfolder "$DMG_STAGE_DIR" \
     -ov \
     -format UDZO \

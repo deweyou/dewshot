@@ -20,6 +20,7 @@ final class SelectionOverlayWindow {
         delayCountdownNanoseconds: UInt64 = 5_000_000_000,
         hasKeyboardHintsPermission: @escaping @MainActor () -> Bool = { InputMonitoringPermission.hasAccess },
         showKeyboardHintsPermissionHelp: @escaping @MainActor (AppStrings, NSWindow?) -> Bool = InputMonitoringPermission.confirmOpeningSettings,
+        selectionKindOnAnotherDisplay: @escaping () -> SelectionCaptureKind? = { nil },
         onInteraction: @escaping () -> Void,
         onWindowSelectionRequested: @escaping (CGPoint, Int?) -> WindowCandidate?,
         onStartRecording: @escaping (SelectionCapture, RecordingOptions) -> Void = { _, _ in },
@@ -38,6 +39,7 @@ final class SelectionOverlayWindow {
             delayCountdownNanoseconds: delayCountdownNanoseconds,
             hasKeyboardHintsPermission: hasKeyboardHintsPermission,
             showKeyboardHintsPermissionHelp: showKeyboardHintsPermissionHelp,
+            selectionKindOnAnotherDisplay: selectionKindOnAnotherDisplay,
             onInteraction: onInteraction,
             onWindowSelectionRequested: onWindowSelectionRequested,
             onStartRecording: onStartRecording,
@@ -80,6 +82,14 @@ final class SelectionOverlayWindow {
 
     var hasSelection: Bool {
         overlayView.hasSelection
+    }
+
+    var hasCommittedSelection: Bool {
+        overlayView.hasCommittedSelection
+    }
+
+    func confirmSelection() {
+        overlayView.confirmSelection()
     }
 
     var isEditingSize: Bool {
@@ -170,8 +180,8 @@ final class SelectionOverlayWindow {
         overlayView.moveMouseForTesting(toLocalPoint: localPoint(fromGlobalPoint: globalPoint))
     }
 
-    func mouseDownForTesting(atGlobalPoint globalPoint: CGPoint) {
-        overlayView.mouseDownForTesting(atLocalPoint: localPoint(fromGlobalPoint: globalPoint))
+    func mouseDownForTesting(atGlobalPoint globalPoint: CGPoint, clickCount: Int = 1) {
+        overlayView.mouseDownForTesting(atLocalPoint: localPoint(fromGlobalPoint: globalPoint), clickCount: clickCount)
     }
 
     func mouseDraggedForTesting(toGlobalPoint globalPoint: CGPoint) {
@@ -308,6 +318,7 @@ private final class SelectionOverlayView: NSView {
     private let sizeViewWidth: CGFloat = 127
     private let activeRecordingElapsedWidth: CGFloat = 56
     private let screenFrame: CGRect
+    private let selectionKindOnAnotherDisplay: () -> SelectionCaptureKind?
     private let onInteraction: () -> Void
     private let onWindowSelectionRequested: (CGPoint, Int?) -> WindowCandidate?
     private let onStartRecording: (SelectionCapture, RecordingOptions) -> Void
@@ -347,12 +358,18 @@ private final class SelectionOverlayView: NSView {
     private var onRecordingResume: () -> Void = {}
     private var onRecordingStop: () -> Void = {}
 
-    private var selectionRect: CGRect?
+    private var selectionRect: CGRect? {
+        didSet { isScreenSelected = false }
+    }
+    private var isScreenSelected = false
+    private var pendingScreenClick = false
+    private var pointerDidDrag = false
     private var windowCandidate: WindowCandidate?
     private var pendingAutoWindowClickCandidate: WindowCandidate?
     private var isWindowHoverPreselectionEnabled = false
     private var delaySnapshotSelection: SelectionCapture?
     private var dragOperation: SelectionDragOperation?
+    private let initialMode: SelectionOverlayInitialMode
     private var hasCompleted = false
     private var isDelayCountdownActive = false
     private var showsCenteredHUDWhenEmpty: Bool
@@ -379,14 +396,17 @@ private final class SelectionOverlayView: NSView {
         delayCountdownNanoseconds: UInt64,
         hasKeyboardHintsPermission: @escaping @MainActor () -> Bool,
         showKeyboardHintsPermissionHelp: @escaping @MainActor (AppStrings, NSWindow?) -> Bool,
+        selectionKindOnAnotherDisplay: @escaping () -> SelectionCaptureKind?,
         onInteraction: @escaping () -> Void,
         onWindowSelectionRequested: @escaping (CGPoint, Int?) -> WindowCandidate?,
         onStartRecording: @escaping (SelectionCapture, RecordingOptions) -> Void,
         onComplete: @escaping (SelectionOverlayCompletion?) -> Void
     ) {
         self.screenFrame = screen.frame
+        self.initialMode = initialMode
         self.strings = strings
         self.showsCenteredHUDWhenEmpty = showsCenteredHUDWhenEmpty
+        self.selectionKindOnAnotherDisplay = selectionKindOnAnotherDisplay
         self.onInteraction = onInteraction
         self.onWindowSelectionRequested = onWindowSelectionRequested
         self.onStartRecording = onStartRecording
@@ -430,7 +450,11 @@ private final class SelectionOverlayView: NSView {
     }
 
     var hasSelection: Bool {
-        selectionRect != nil
+        displayedLocalRect != nil
+    }
+
+    var hasCommittedSelection: Bool {
+        hasSelection && !isWindowHoverPreselectionEnabled
     }
 
     var isEditingSize: Bool {
@@ -438,11 +462,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     var selectedGlobalRect: CGRect? {
-        guard let selectionRect else {
-            return nil
-        }
-
-        return globalRect(fromLocalRect: selectionRect)
+        displayedLocalRect.map(globalRect(fromLocalRect:))
     }
 
     var activeSelection: SelectionCapture? {
@@ -461,6 +481,7 @@ private final class SelectionOverlayView: NSView {
         selectionRect = nil
         windowCandidate = nil
         pendingAutoWindowClickCandidate = nil
+        pendingScreenClick = false
         dragOperation = nil
         updateMetrics()
         needsDisplay = true
@@ -556,10 +577,10 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
+        pendingScreenClick = false
+        pointerDidDrag = false
         if clickCount == 2 {
-            isWindowHoverPreselectionEnabled = false
-            pendingAutoWindowClickCandidate = nil
-            selectWindowCandidate(at: point)
+            handleDoubleClick(at: point)
             return
         }
 
@@ -577,10 +598,12 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
-        onInteraction()
         pendingAutoWindowClickCandidate = nil
         clearAutoWindowPreselectionBeforeManualInteraction()
         isWindowHoverPreselectionEnabled = false
+        pendingScreenClick = canSelectScreenFromDesktop
+            && !hasSelection && selectionKindOnAnotherDisplay() == nil
+            && onWindowSelectionRequested(globalPoint(fromLocalPoint: point), overlayWindowNumber()) == nil
         isShiftTemporarilyLocking = modifiers.contains(.shift)
         dragOperation = dragOperation(startingAt: point, modifiers: modifiers)
         updateMetrics()
@@ -596,7 +619,7 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
-        guard isWindowHoverPreselectionEnabled else {
+        guard isWindowHoverPreselectionEnabled, selectionKindOnAnotherDisplay() == nil else {
             return
         }
 
@@ -616,6 +639,17 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
+        if !pointerDidDrag {
+            if case .create(let startPoint, _) = dragOperation {
+                let movement = SelectionGeometry.normalizedRect(from: startPoint, to: point)
+                guard max(movement.width, movement.height) >= SelectionGeometry.minimumSelectionSize else {
+                    return
+                }
+            }
+            onInteraction()
+            pointerDidDrag = true
+        }
+        pendingScreenClick = false
         pendingAutoWindowClickCandidate = nil
         isWindowHoverPreselectionEnabled = false
         windowCandidate = nil
@@ -636,8 +670,16 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
+        if pendingScreenClick {
+            selectScreen()
+            return
+        }
         dragOperation = nil
         isShiftTemporarilyLocking = false
+        if pointerDidDrag, displayedLocalRect == nil {
+            clearSelection()
+            return
+        }
         updateMetrics()
     }
 
@@ -931,6 +973,7 @@ private final class SelectionOverlayView: NSView {
         )
         button.target = self
         button.action = #selector(delayButtonClicked)
+        button.isPrimaryAction = initialMode == .delayedScreenshot
         button.onHoverChange = { [weak self, weak button] isHovering in
             self?.setHUDTooltip(isHovering ? "延迟截图" : nil, anchorView: button)
         }
@@ -945,6 +988,7 @@ private final class SelectionOverlayView: NSView {
         )
         button.target = self
         button.action = #selector(scrollingScreenshotButtonClicked)
+        button.isPrimaryAction = initialMode == .scrollingScreenshot
         button.onHoverChange = { [weak self, weak button] isHovering in
             guard let self else {
                 return
@@ -963,6 +1007,7 @@ private final class SelectionOverlayView: NSView {
         )
         button.target = self
         button.action = #selector(ocrButtonClicked)
+        button.isPrimaryAction = initialMode == .recognizeText
         button.onHoverChange = { [weak self, weak button] isHovering in
             guard let self else {
                 return
@@ -1176,10 +1221,7 @@ private final class SelectionOverlayView: NSView {
         updateRecordingElapsedColor()
         tooltipView.applyTheme(theme)
         if let displayedLocalRect {
-            updateSizeControl(
-                width: Int(displayedLocalRect.width.rounded()),
-                height: Int(displayedLocalRect.height.rounded())
-            )
+            updateSizeControl(for: displayedLocalRect)
         }
     }
 
@@ -1342,11 +1384,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     @objc private func regionModeButtonClicked() {
-        guard !isDelayCountdownActive else {
-            return
-        }
-
-        confirmSelection()
+        confirmSelection(as: .screenshot)
     }
 
     @objc private func fullScreenButtonClicked() {
@@ -1358,45 +1396,15 @@ private final class SelectionOverlayView: NSView {
     }
 
     @objc private func delayButtonClicked() {
-        guard !isDelayCountdownActive else {
-            return
-        }
-
-        guard let activeSelection,
-              SelectionGeometry.isValidSelection(activeSelection.rect) else {
-            NSSound.beep()
-            return
-        }
-
-        beginDelayCountdown(for: activeSelection)
+        confirmSelection(as: .delayedScreenshot)
     }
 
     @objc private func ocrButtonClicked() {
-        guard !isDelayCountdownActive else {
-            return
-        }
-
-        guard let activeSelection,
-              SelectionGeometry.isValidSelection(activeSelection.rect) else {
-            NSSound.beep()
-            return
-        }
-
-        completeSelection(with: .recognizeText(activeSelection))
+        confirmSelection(as: .recognizeText)
     }
 
     @objc private func scrollingScreenshotButtonClicked() {
-        guard !isDelayCountdownActive else {
-            return
-        }
-
-        guard let activeSelection,
-              SelectionGeometry.isValidSelection(activeSelection.rect) else {
-            NSSound.beep()
-            return
-        }
-
-        completeSelection(with: .scrollingScreenshot(activeSelection))
+        confirmSelection(as: .scrollingScreenshot)
     }
 
     @objc private func recordingButtonClicked() {
@@ -1545,7 +1553,11 @@ private final class SelectionOverlayView: NSView {
         return String(format: "%02d:%02d", wholeSeconds / 60, wholeSeconds % 60)
     }
 
-    private func confirmSelection() {
+    func confirmSelection() {
+        confirmSelection(as: recordingHUDMode == .screenshot ? initialMode : .screenshot)
+    }
+
+    private func confirmSelection(as mode: SelectionOverlayInitialMode) {
         guard !isDelayCountdownActive else {
             return
         }
@@ -1556,7 +1568,16 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
-        completeSelection(with: .capture(activeSelection))
+        switch mode {
+        case .delayedScreenshot:
+            beginDelayCountdown(for: activeSelection)
+        case .scrollingScreenshot:
+            completeSelection(with: .scrollingScreenshot(activeSelection))
+        case .recognizeText:
+            completeSelection(with: .recognizeText(activeSelection))
+        case .screenshot, .recordingSetup, .fullScreen:
+            completeSelection(with: isScreenSelected ? .singleScreen(screenFrame) : .capture(activeSelection))
+        }
     }
 
     private func beginDelayCountdown(for selection: SelectionCapture) {
@@ -1627,23 +1648,44 @@ private final class SelectionOverlayView: NSView {
         needsDisplay = true
     }
 
-    private func selectWindowCandidate(at localPoint: CGPoint) {
-        guard !hudPresentationView.frame.contains(localPoint) else {
+    private var canSelectScreenFromDesktop: Bool {
+        initialMode == .screenshot && recordingHUDMode == .screenshot
+    }
+
+    private func selectScreen() {
+        onInteraction()
+        isWindowHoverPreselectionEnabled = false
+        pendingAutoWindowClickCandidate = nil
+        pendingScreenClick = false
+        dragOperation = nil
+        isShiftTemporarilyLocking = false
+        windowCandidate = nil
+        selectionRect = bounds
+        isScreenSelected = true
+        updateMetrics()
+        needsDisplay = true
+    }
+
+    private func handleDoubleClick(at localPoint: CGPoint) {
+        guard hudPresentationView.isHidden || !hudPresentationView.frame.contains(localPoint) else {
             return
         }
-
-        onInteraction()
-        pendingAutoWindowClickCandidate = nil
-        dragOperation = nil
 
         guard let candidate = onWindowSelectionRequested(
             globalPoint(fromLocalPoint: localPoint),
             overlayWindowNumber()
         ) else {
-            clearSelection()
+            let selectionKind = hasCommittedSelection ? activeSelection?.kind : selectionKindOnAnotherDisplay()
+            if canSelectScreenFromDesktop, case .window = selectionKind {
+                selectScreen()
+            }
             return
         }
 
+        onInteraction()
+        isWindowHoverPreselectionEnabled = false
+        pendingAutoWindowClickCandidate = nil
+        dragOperation = nil
         windowCandidate = candidate
         selectionRect = localRect(fromGlobalRect: candidate.bounds)
         updateMetrics()
@@ -1703,7 +1745,7 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
-        guard let displayedLocalRect else {
+        guard let displayedLocalRect, updateSizeControl(for: displayedLocalRect) else {
             hudPresentationView.isHidden = true
             modeView.isHidden = true
             sizeView.isHidden = true
@@ -1717,18 +1759,15 @@ private final class SelectionOverlayView: NSView {
         hudPresentationView.isHidden = false
         modeView.isHidden = false
         sizeView.isHidden = false
-        updateSizeControl(
-            width: Int(displayedLocalRect.width.rounded()),
-            height: Int(displayedLocalRect.height.rounded())
-        )
         positionHUD()
         positionPlaceholder()
     }
 
-    private func updateSizeControl(width: Int, height: Int) {
+    @discardableResult
+    private func updateSizeControl(for rect: CGRect) -> Bool {
         sizeControl.update(
-            width: width,
-            height: height,
+            width: Int(rect.width.rounded()),
+            height: Int(rect.height.rounded()),
             maximumWidth: Int(bounds.width.rounded(.down)),
             maximumHeight: Int(bounds.height.rounded(.down)),
             isLocked: effectiveSizingMode != .unlocked,
@@ -1962,8 +2001,8 @@ private final class SelectionOverlayView: NSView {
         handleMouseMoved(at: clampedPoint(localPoint))
     }
 
-    func mouseDownForTesting(atLocalPoint localPoint: CGPoint) {
-        handleMouseDown(at: clampedPoint(localPoint), clickCount: 1, modifiers: [])
+    func mouseDownForTesting(atLocalPoint localPoint: CGPoint, clickCount: Int) {
+        handleMouseDown(at: clampedPoint(localPoint), clickCount: clickCount, modifiers: [])
     }
 
     func mouseDraggedForTesting(toLocalPoint localPoint: CGPoint) {
@@ -2090,6 +2129,9 @@ private final class SelectionOverlayView: NSView {
             return localRect(fromGlobalRect: windowCandidate.bounds)
         }
 
+        guard let selectionRect, SelectionGeometry.isValidSelection(selectionRect) else {
+            return nil
+        }
         return selectionRect
     }
 

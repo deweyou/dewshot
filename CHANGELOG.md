@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Hide the screenshot size HUD for invalid selections and reject size updates when either dimension is zero.
+
+- Click an unoccupied part of the desktop to select that display when there is no active screenshot selection. Double-click a window to select it, or double-click the desktop to switch from a window to that display.
+
+- Add direct menu bar actions for full-screen, delayed, and scrolling screenshots and text recognition. Shorten the Chinese capture and recording menu labels.
+
+- Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.
+
+- Standardize the product name as DewShot across app text, filenames, and new release packages.
+
+- Simplify empty screenshot and recording filters in History to a single message.
+
+- Rename the Capture History menu item and window to History (历史记录).
+
+- Speed up opening, filtering, and scrolling History by loading only nearby cards and generating thumbnails in the background.
+
 - Name new release branches with the full version, such as `release/1.0.0`. Delete website release branches after verifying the merge and published tag.
 
 - Mirror published website release DMGs and ZIPs to GitHub Packages by version after production verification.
@@ -77,8 +93,8 @@
   action card for Screen Recording access and a first screenshot.
   Accessibility and Input Monitoring are available as optional setup steps.
 
-- Show a small permission guide beside System Settings when dewShot needs
-  Screen Recording access. Drag the dewShot icon into the list if it is missing.
+- Show a small permission guide beside System Settings when DewShot needs
+  Screen Recording access. Drag the DewShot icon into the list if it is missing.
   The guide waits for the Settings window while the system permission prompt is open.
 
 - Double-click a screenshot or recording in Quick Access to open it in the macOS default app.
@@ -151,7 +167,7 @@
 - Open a copy of a history screenshot in the default app or play a recording
   with a double-click or Return.
 
-- Switch OCR results between selectable full text and individual blocks. dewShot
+- Switch OCR results between selectable full text and individual blocks. DewShot
   remembers the last view.
 
 - Explain when scrolling capture stops and how to continue or finish with the
@@ -164,8 +180,8 @@
 - Add a Launch at Login setting backed by macOS Service Management, with
   approval and failure feedback that reflects the system's real login-item state.
 
-- Separate development and production packaging as `dewShot Dev`
-  (`dev.deweyou.dewshot.dev`) and `dewShot` (`dev.deweyou.dewshot`), and document
+- Separate development packaging (`dev.deweyou.dewshot.dev`)
+  from production packaging (`dev.deweyou.dewshot`), and document
   signing setup and recovery for a new development Mac. Builds with these
   identifiers require fresh macOS permissions when upgrading from Frame.
 

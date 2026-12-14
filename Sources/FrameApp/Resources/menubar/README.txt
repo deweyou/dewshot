@@ -1,4 +1,4 @@
-Menu bar icon for dewShot
+Menu bar icon for DewShot
 
 FrameStatusIconTemplate.png (+ @2x, @3x)
 - Pure black, transparent background.

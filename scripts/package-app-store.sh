@@ -42,7 +42,7 @@ mkdir -p "$OUTPUT_ROOT"
 STAGING_DIR="$(mktemp -d "$OUTPUT_ROOT/.staging.XXXXXXXX")"
 trap 'rm -rf "$STAGING_DIR"' EXIT
 PROFILE_PLIST="$STAGING_DIR/profile.plist"
-ENTITLEMENTS="$STAGING_DIR/dewShot.entitlements"
+ENTITLEMENTS="$STAGING_DIR/DewShot.entitlements"
 
 security cms -D -i "$FRAME_APP_STORE_PROFILE" > "$PROFILE_PLIST"
 TEAM_ID="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PROFILE_PLIST")"
@@ -96,7 +96,7 @@ if [[ "$(plutil -extract CFBundleIdentifier raw "$APP_DIR/Contents/Info.plist")"
     echo "Unexpected packaged bundle identifier" >&2
     exit 1
 fi
-PACKAGE_NAME="dewShot-$VERSION-build.$BUILD-AppStore.pkg"
+PACKAGE_NAME="DewShot-$VERSION-build.$BUILD-AppStore.pkg"
 if [[ -e "$OUTPUT_ROOT/$PACKAGE_NAME" ]]; then
     echo "Package already exists. Verify and record the existing artifact before uploading." >&2
     exit 1
@@ -104,8 +104,8 @@ fi
 productbuild --sign "$FRAME_APP_STORE_INSTALLER_IDENTITY" --component "$APP_DIR" /Applications \
     "$STAGING_DIR/$PACKAGE_NAME"
 pkgutil --check-signature "$STAGING_DIR/$PACKAGE_NAME"
-DSYM="$ROOT_DIR/.build/release/dewShot.dSYM"
-app_uuids="$(dwarfdump --uuid "$APP_DIR/Contents/MacOS/dewShot" | awk '{print $2,$3}')"
+DSYM="$ROOT_DIR/.build/release/DewShot.dSYM"
+app_uuids="$(dwarfdump --uuid "$APP_DIR/Contents/MacOS/DewShot" | awk '{print $2,$3}')"
 symbol_uuids="$(dwarfdump --uuid "$DSYM" | awk '{print $2,$3}')"
 if [[ -z "$app_uuids" || "$app_uuids" != "$symbol_uuids" ]]; then
     echo "The release dSYM does not match the packaged executable." >&2

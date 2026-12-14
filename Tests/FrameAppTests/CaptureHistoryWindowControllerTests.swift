@@ -38,7 +38,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
 
         controller.show(strings: AppStrings(language: .en))
         defer { controller.close() }
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Capture History" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "History" && $0.isVisible })
         let root = try XCTUnwrap(window.contentView)
         let scrollView = try XCTUnwrap(findView(in: root, ofType: NSScrollView.self))
         let grid = try XCTUnwrap(scrollView.documentView)
@@ -88,7 +88,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
         XCTAssertEqual(controller.selectedFilter, .all)
         XCTAssertEqual(controller.visibleColumnIdentifiers(), [])
         XCTAssertEqual(controller.visibleTileCount(), 1)
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Capture History" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "History" && $0.isVisible })
         XCTAssertFalse(window.titlebarAppearsTransparent)
         XCTAssertEqual(window.toolbarStyle, .unified)
         XCTAssertNotNil(window.standardWindowButton(.closeButton))
@@ -99,6 +99,42 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
         contentView.layoutSubtreeIfNeeded()
         let scrollView = try XCTUnwrap(findView(in: contentView, ofType: NSScrollView.self))
         XCTAssertEqual(scrollView.convert(scrollView.bounds, to: nil).maxY, window.contentLayoutRect.maxY, accuracy: 0.5)
+    }
+
+    @MainActor
+    func testLongHistoryMountsOnlyNearbyTilesAndUpdatesWhenScrolled() throws {
+        for index in 0..<80 {
+            _ = try addRecord(kind: .screenshot, date: Date(timeIntervalSince1970: Double(index)))
+        }
+        let recording = try addRecord(kind: .recording, date: Date(timeIntervalSince1970: 80))
+        let controller = CaptureHistoryWindowController(store: store)
+        controller.show(strings: AppStrings(language: .en))
+        defer { controller.close() }
+
+        let content = try XCTUnwrap(controller.visibleWindow?.contentView)
+        let scrollView = try XCTUnwrap(findView(in: content, ofType: NSScrollView.self))
+        let grid = try XCTUnwrap(scrollView.documentView)
+        content.layoutSubtreeIfNeeded()
+        let records = controller.visibleRecords()
+        let newest = try XCTUnwrap(records.first)
+        let oldest = try XCTUnwrap(records.last)
+        XCTAssertEqual(records.count, 81)
+        XCTAssertLessThan(controller.visibleTileCount(), 30)
+        XCTAssertNotNil(controller.previewFrame(for: newest))
+        XCTAssertNil(controller.previewFrame(for: oldest))
+
+        grid.scroll(NSPoint(x: 0, y: grid.bounds.height - scrollView.contentSize.height))
+        content.layoutSubtreeIfNeeded()
+        XCTAssertLessThan(controller.visibleTileCount(), 30)
+        XCTAssertNil(controller.previewFrame(for: newest))
+        XCTAssertNotNil(controller.previewFrame(for: oldest))
+
+        controller.setFilter(.recordings)
+        XCTAssertEqual(controller.visibleTileCount(), 1)
+        XCTAssertNotNil(controller.previewFrame(for: recording))
+        XCTAssertTrue(grid.visibleRect.intersects(try XCTUnwrap(
+            grid.subviews.first { $0.identifier?.rawValue == recording.id.uuidString }
+        ).frame))
     }
 
     @MainActor
@@ -120,7 +156,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testEmptyStateOffersCaptureSettingsOrResettingTheFilter() throws {
+    func testEmptyStateOffersActionsOnlyWhenHistoryIsEmptyOrDisabled() throws {
         var historyEnabled = true
         var beginFilters: [CaptureHistoryFilter] = []
         var settingsOpened = false
@@ -130,7 +166,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
             startCapture: { beginFilters.append($0) },
             openHistorySettings: { settingsOpened = true }
         )
-        let strings = AppStrings(language: .en)
+        let strings = AppStrings(language: .zhHans)
         controller.show(strings: strings)
         defer { controller.close() }
 
@@ -140,6 +176,8 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
         let action = try XCTUnwrap(findButtons(in: contentView).first {
             $0.identifier?.rawValue == "CaptureHistoryEmptyAction"
         })
+        let emptyStack = try XCTUnwrap(action.superview as? NSStackView)
+        let labels = emptyStack.arrangedSubviews.compactMap { $0 as? NSTextField }
         XCTAssertEqual(action.title, strings.menuCapture)
         action.performClick(nil)
         XCTAssertEqual(beginFilters, [.all])
@@ -151,12 +189,24 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
         XCTAssertTrue(settingsOpened)
 
         historyEnabled = true
-        _ = try addRecord(kind: .screenshot, date: Date(timeIntervalSince1970: 100))
+        let screenshot = try addRecord(kind: .screenshot, date: Date(timeIntervalSince1970: 100))
         controller.setFilter(.recordings)
-        XCTAssertEqual(action.title, strings.captureHistoryFilterAll)
-        action.performClick(nil)
-        XCTAssertEqual(controller.selectedFilter, .all)
+        XCTAssertTrue(action.isHidden)
+        XCTAssertEqual(labels.filter { !$0.isHidden }.map(\.stringValue), ["暂无录屏"])
+
+        controller.setFilter(.all)
         XCTAssertEqual(controller.visibleTileCount(), 1)
+
+        try store.delete(recordID: screenshot.id)
+        let recording = try addRecord(kind: .recording, date: Date(timeIntervalSince1970: 101))
+        controller.setFilter(.screenshots)
+        XCTAssertTrue(action.isHidden)
+        XCTAssertEqual(labels.filter { !$0.isHidden }.map(\.stringValue), ["暂无截图"])
+
+        try store.delete(recordID: recording.id)
+        controller.refreshRecords()
+        XCTAssertFalse(action.isHidden)
+        XCTAssertEqual(action.title, strings.menuCapture)
     }
 
     @MainActor
@@ -170,13 +220,13 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
             controller.close()
         }
 
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Capture History" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "History" && $0.isVisible })
         let toolbar = try XCTUnwrap(window.toolbar)
         XCTAssertEqual(toolbar.displayMode, .iconOnly)
         XCTAssertEqual(toolbar.items.map(\.itemIdentifier), [.flexibleSpace, .init("CaptureHistoryFilter"), .space, .init("CaptureHistoryMore")])
         let filterControl = try XCTUnwrap(toolbar.items.first { $0.itemIdentifier.rawValue == "CaptureHistoryFilter" }?.view)
         filterControl.layoutSubtreeIfNeeded()
-        XCTAssertEqual(filterControl.accessibilityLabel(), "Capture History Filter")
+        XCTAssertEqual(filterControl.accessibilityLabel(), "Filter History")
         XCTAssertTrue(filterControl.window === window)
         XCTAssertGreaterThan(filterControl.frame.height, 0)
         XCTAssertEqual(filterControl.layer?.cornerRadius ?? 0, filterControl.frame.height / 2, accuracy: 1)
@@ -216,10 +266,10 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
             controller.close()
         }
 
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "捕获历史" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "历史记录" && $0.isVisible })
         let filterControl = try XCTUnwrap(window.toolbar?.items.first { $0.itemIdentifier.rawValue == "CaptureHistoryFilter" }?.view)
         filterControl.layoutSubtreeIfNeeded()
-        XCTAssertEqual(filterControl.accessibilityLabel(), "捕获历史筛选")
+        XCTAssertEqual(filterControl.accessibilityLabel(), "筛选历史记录")
         let buttons = findButtons(in: filterControl)
         XCTAssertEqual(buttons.map(\.title), ["全部", "截图", "录屏"])
         XCTAssertLessThanOrEqual(filterControl.frame.width, 152)
@@ -243,7 +293,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
         controller.show(strings: AppStrings(language: .en))
         defer { controller.close() }
         controller.setFilter(.screenshots)
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Capture History" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "History" && $0.isVisible })
         let moreButton = try XCTUnwrap(window.toolbar?.items.last?.view as? NSPopUpButton)
         let clearItem = try XCTUnwrap(moreButton.menu?.item(withTitle: "Clear History…"))
         let action = try XCTUnwrap(clearItem.action)
@@ -415,7 +465,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
         let controller = CaptureHistoryWindowController(store: store)
         controller.show(strings: AppStrings(language: .en))
         defer { controller.close() }
-        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "Capture History" && $0.isVisible })
+        let window = try XCTUnwrap(NSApp.windows.first { $0.title == "History" && $0.isVisible })
         let contentView = try XCTUnwrap(window.contentView)
         let grid = try XCTUnwrap(findView(in: contentView, ofType: NSScrollView.self)?.documentView)
         contentView.layoutSubtreeIfNeeded()
@@ -510,7 +560,7 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
     }
 
     @MainActor
-    func testRecordingTileUsesFirstFrameThumbnailWhenAvailable() throws {
+    func testRecordingTileUsesFirstFrameThumbnailWhenAvailable() async throws {
         let gifData = try makeOneFrameGIFData()
         let record = try addRecord(
             kind: .recording,
@@ -527,7 +577,12 @@ final class CaptureHistoryWindowControllerTests: XCTestCase {
             controller.close()
         }
 
-        XCTAssertEqual(controller.previewImageSize(for: record), CGSize(width: 2, height: 2))
+        let expectedSize = CGSize(width: 2, height: 2)
+        let deadline = ContinuousClock.now + .seconds(2)
+        while controller.previewImageSize(for: record) != expectedSize, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(controller.previewImageSize(for: record), expectedSize)
     }
 
     private func addRecord(

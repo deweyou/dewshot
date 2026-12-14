@@ -5,6 +5,32 @@ import XCTest
 @testable import FrameApp
 
 final class FirstRunSetupTests: XCTestCase {
+    func testGlobalShortcutTestingRequiresExplicitOptInForDev() {
+        XCTAssertFalse(AppLaunchMode(bundleID: "dev.deweyou.dewshot.dev", arguments: []).usesGlobalShortcuts)
+        XCTAssertTrue(AppLaunchMode(bundleID: "dev.deweyou.dewshot.dev", arguments: ["--hotkeys"]).usesGlobalShortcuts)
+        XCTAssertTrue(AppLaunchMode(bundleID: "dev.deweyou.dewshot", arguments: []).usesGlobalShortcuts)
+    }
+
+    @MainActor
+    func testParallelDevWelcomeOnlyRequiresScreenRecordingPermission() {
+        var hasAccess = false
+        let state = FirstRunSetupState(
+            hasAccess: { hasAccess }, requestAccess: {}, openSettings: {}
+        )
+        let status = ShortcutRegistrationStatus()
+        status.messages[.screenshot] = "Shortcut already in use"
+        let view = FirstRunSetupView(
+            strings: AppStrings(language: .en), screenshotShortcut: .default, recordingShortcut: nil,
+            state: state, requiresShortcuts: false, shortcutControls: FirstRunShortcutControls(status: status),
+            onStartCapture: {}
+        )
+
+        XCTAssertFalse(view.canStartCapture)
+        hasAccess = true
+        state.refresh()
+        XCTAssertTrue(view.canStartCapture)
+    }
+
     func testOnlyFinishedProgressUnlocksTheApp() {
         XCTAssertTrue(FirstRunSetupProgress.new.requiresSetup)
         XCTAssertTrue(FirstRunSetupProgress.inProgress.requiresSetup)

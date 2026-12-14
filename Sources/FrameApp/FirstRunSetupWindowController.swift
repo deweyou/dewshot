@@ -79,6 +79,7 @@ final class FirstRunSetupWindowController: NSObject, NSWindowDelegate {
         strings: AppStrings,
         screenshotShortcut: ScreenshotShortcut?,
         recordingShortcut: ScreenshotShortcut?,
+        requiresShortcuts: Bool,
         shortcutControls: FirstRunShortcutControls,
         hasAccess: @escaping () -> Bool,
         canFinish: @escaping () -> Bool,
@@ -103,6 +104,7 @@ final class FirstRunSetupWindowController: NSObject, NSWindowDelegate {
             screenshotShortcut: screenshotShortcut,
             recordingShortcut: recordingShortcut,
             state: state,
+            requiresShortcuts: requiresShortcuts,
             shortcutControls: shortcutControls,
             onStartCapture: { [weak self] in
                 guard canFinish() else {
@@ -176,6 +178,7 @@ struct FirstRunSetupView: View {
     @State var recordingShortcut: ScreenshotShortcut?
     @Environment(\.colorScheme) private var colorScheme
     let state: FirstRunSetupState
+    var requiresShortcuts = true
     var shortcutControls = FirstRunShortcutControls()
     let onStartCapture: () -> Void
     @State private var shortcutErrors: [HotKeyController.HotKeyKind: String] = [:]
@@ -186,7 +189,9 @@ struct FirstRunSetupView: View {
     var body: some View {
         VStack(spacing: 0) {
             hero
-            shortcutHints.padding(.top, 22)
+            if requiresShortcuts {
+                shortcutHints.padding(.top, 22)
+            }
             permissions.padding(.top, 24)
             TelemetryConsentToggle(
                 strings: strings, expandsLabel: true,
@@ -382,7 +387,9 @@ struct FirstRunSetupView: View {
     }
 
     var canStartCapture: Bool {
-        state.phase == .ready && screenshotShortcut != nil && recordingShortcut != nil
+        guard state.phase == .ready else { return false }
+        guard requiresShortcuts else { return true }
+        return screenshotShortcut != nil && recordingShortcut != nil
             && screenshotShortcut != recordingShortcut && !editingShortcut
             && shortcutErrors.isEmpty && shortcutControls.status.messages.isEmpty
     }

@@ -1,11 +1,11 @@
 ---
 name: frame-gui-verification
-description: Verify dewShot GUI behavior in a signed local Dev app or a designated TestFlight build. Use for focused AppKit checks and live macOS tests of capture, permissions, and sandbox file access.
+description: Verify DewShot GUI behavior in a signed local Dev app or a designated TestFlight build. Use for focused AppKit checks and live macOS tests of capture, permissions, and sandbox file access.
 ---
 
-# dewShot GUI Verification
+# DewShot GUI Verification
 
-Produce trustworthy local evidence for a user-facing dewShot change. Do not treat a successful build, package, or launch as proof that the changed interaction works.
+Produce trustworthy local evidence for a user-facing DewShot change. Do not treat a successful build, package, or launch as proof that the changed interaction works.
 
 ## Establish The Verification Scope
 

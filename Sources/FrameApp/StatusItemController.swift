@@ -11,6 +11,7 @@ enum StatusItemRecordingState {
 final class StatusItemController: NSObject {
     private let statusItem: NSStatusItem
     private let onCaptureAction: () -> Void
+    private let onCaptureModeAction: ((SelectionOverlayInitialMode) -> Void)?
     private let onRecordAction: () -> Void
     private let onOpenImageAction: (() -> Void)?
     private let onOpenClipboardImageAction: (() -> Void)?
@@ -18,16 +19,19 @@ final class StatusItemController: NSObject {
     private let onSettingsAction: () -> Void
     private let onStopRecordingAction: () -> Void
     private var strings: AppStrings
-    private var screenshotShortcut: ScreenshotShortcut
+    private var screenshotShortcut: ScreenshotShortcut?
+    private let isDevelopment: Bool
     private var recordingShortcut: ScreenshotShortcut?
     private var recordingState: StatusItemRecordingState = .idle
 
     init(
         statusItem: NSStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength),
         strings: AppStrings = AppStrings.current(),
-        screenshotShortcut: ScreenshotShortcut = SettingsStore.screenshotShortcut(),
+        screenshotShortcut: ScreenshotShortcut? = SettingsStore.screenshotShortcut(),
         recordingShortcut: ScreenshotShortcut? = SettingsStore.recordingShortcut(),
+        isDevelopment: Bool = false,
         onCapture: @escaping () -> Void,
+        onCaptureMode: ((SelectionOverlayInitialMode) -> Void)? = nil,
         onRecord: @escaping () -> Void = {},
         onHistory: @escaping () -> Void,
         onSettings: @escaping () -> Void,
@@ -39,7 +43,9 @@ final class StatusItemController: NSObject {
         self.strings = strings
         self.screenshotShortcut = screenshotShortcut
         self.recordingShortcut = recordingShortcut
+        self.isDevelopment = isDevelopment
         self.onCaptureAction = onCapture
+        self.onCaptureModeAction = onCaptureMode
         self.onRecordAction = onRecord
         self.onHistoryAction = onHistory
         self.onSettingsAction = onSettings
@@ -77,21 +83,13 @@ final class StatusItemController: NSObject {
 
     private func configureStatusItem() {
         if let statusButton = statusItem.button {
-            if recordingState != .idle {
-                let image = makeRecordingIcon()
-                image.size = NSSize(width: 18, height: 18)
-                statusButton.image = image
-                statusButton.imagePosition = .imageOnly
-                statusButton.toolTip = "dewShot"
-            } else if let image = loadStatusIcon() {
-                image.isTemplate = true
-                image.size = NSSize(width: 18, height: 18)
-                statusButton.image = image
-                statusButton.imagePosition = .imageOnly
-                statusButton.toolTip = "dewShot"
-            } else {
-                statusButton.title = "dewShot"
-            }
+            let image = recordingState == .idle ? loadStatusIcon() : makeRecordingIcon()
+            image?.isTemplate = recordingState == .idle
+            image?.size = NSSize(width: 18, height: 18)
+            statusButton.image = image
+            statusButton.toolTip = isDevelopment ? "DewShot Dev" : "DewShot"
+            statusButton.title = isDevelopment ? "Dev" : (image == nil ? "DewShot" : "")
+            statusButton.imagePosition = image == nil ? .noImage : (isDevelopment ? .imageLeft : .imageOnly)
         }
 
         let menu = NSMenu()
@@ -110,6 +108,20 @@ final class StatusItemController: NSObject {
             shortcut: recordingShortcut
         ))
         menu.addItem(.separator())
+        if onCaptureModeAction != nil {
+            let commands: [(String, SelectionOverlayInitialMode)] = [
+                (strings.menuFullScreenCapture, .fullScreen),
+                (strings.menuDelayedCapture, .delayedScreenshot),
+                (strings.scrollingScreenshotAction, .scrollingScreenshot),
+                (strings.quickAccessOCR, .recognizeText),
+            ]
+            for (title, mode) in commands {
+                let item = menuItem(title: title, action: #selector(onCaptureMode(_:)))
+                item.representedObject = mode
+                menu.addItem(item)
+            }
+            menu.addItem(.separator())
+        }
         if onOpenImageAction != nil {
             menu.addItem(menuItem(title: strings.editorLabel("打开图片…", "Open Image…"), action: #selector(onOpenImage(_:))))
         }
@@ -122,6 +134,12 @@ final class StatusItemController: NSObject {
         menu.addItem(menuItem(title: strings.menuQuit, action: #selector(onQuit(_:))))
 
         statusItem.menu = menu
+    }
+
+    @objc private func onCaptureMode(_ sender: NSMenuItem) {
+        if let mode = sender.representedObject as? SelectionOverlayInitialMode {
+            onCaptureModeAction?(mode)
+        }
     }
 
     private func menuItem(

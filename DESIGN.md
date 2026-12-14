@@ -1,6 +1,6 @@
-# dewShot Design
+# DewShot Design
 
-dewShot is a quiet native macOS utility. Its interface should feel like a small
+DewShot is a quiet native macOS utility. Its interface should feel like a small
 system tool, not a branded dashboard.
 
 For the first release, active surfaces focus on capture, preview, copy, and
@@ -42,13 +42,13 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   reset only for custom locations.
 - Use inline shortcut recorders. Accept a letter or number with Command,
   Option, or Control, with Shift available as an additional modifier. Reject
-  duplicates within dewShot and enabled macOS shortcuts before saving. Use
+  duplicates within DewShot and enabled macOS shortcuts before saving. Use
   exclusive registration to detect other exclusive reservations. Ask for
   confirmation on common application commands such as Command+A.
 - Keep separate Screen Recording, Accessibility, and Input Monitoring rows.
   Explain each permission's purpose and show granted status or a single link to
   the corresponding System Settings pane. Recheck when the pane appears or
-  dewShot becomes active. Explain optional permissions when the user selects
+  DewShot becomes active. Explain optional permissions when the user selects
   automatic scrolling or keystroke hints.
 - In Capture, show the selected OCR language count and open the language
   chooser as a sheet from the entire row.
@@ -73,6 +73,10 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   direct actions. Show configured shortcuts using native menu key equivalents;
   use Command+Shift+R as the default for Record Screen, and keep the menu
   action available when the shortcut is unset.
+- Group full-screen capture, delayed screenshots, scrolling screenshots, and
+  text recognition below the main capture actions. Full-screen capture
+  runs immediately. For the other actions, use the existing selection overlay
+  and run the chosen action on Return.
 
 - Use untinted AppKit Regular Liquid Glass for both capture HUD capsules.
   The glass and tooltip follow the app appearance. Pair the native material
@@ -99,8 +103,13 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 - Do not show a persistent confirmation button. Enter confirms; Esc cancels.
 - Prefer direct manipulation. Window capture should primarily use hover
   highlight plus click/Enter, not a heavy button workflow.
+- With no active screenshot selection, click the desktop to select the clicked
+  display and press Enter to capture it. A single click on the desktop
+  preserves an active selection. Double-click the desktop to switch an
+  active window selection to that display, or double-click a window to
+  select it. Drag to draw a new region.
 - After confirming a screenshot selection, remember it for the next ten minutes,
-  including after dewShot restarts. A window selection revalidates its window ID
+  including after DewShot restarts. A window selection revalidates its window ID
   against the current global window list before restoring it, while a region
   selection restores its saved rectangle. Either valid selection suppresses
   hover-based window preselection. A full-screen capture, a missing remembered
@@ -139,7 +148,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   must not show a static placeholder hint. Reintroduce a keyboard hint overlay
   only when it reflects real key activity.
 - Starting a recording enters a short preparation/loading state before frames
-  are written, giving dewShot time to settle transient HUD state without making
+  are written, giving DewShot time to settle transient HUD state without making
   the user wait through a visible countdown.
 - Active recording freezes the selected rectangle and replaces size editing
   with elapsed recording time. The action group contains stop, restart, and
@@ -150,7 +159,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   language instead of switching the selection chrome to red.
 - The recording HUD should sit outside the selected region when space allows.
   For full-screen selections it may sit inside the screen so controls remain
-  reachable, but dewShot-owned HUDs, recording boundaries, and keyboard hint
+  reachable, but DewShot-owned HUDs, recording boundaries, and keyboard hint
   overlays must not be recorded into the output.
 - Stop actions acknowledge immediately: disable the stop affordance, show a
   stopping state, and keep the app responsive while finalization runs.
@@ -183,7 +192,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   top toolbar keeps a fixed height. This avoids empty preview fill during normal
   window resizing.
 - During a live corner resize, keep the initial resize axis stable until the drag
-  ends so AppKit and dewShot do not alternate competing aspect-ratio corrections.
+  ends so AppKit and DewShot do not alternate competing aspect-ratio corrections.
 - Resizable workspace windows must set a minimum width that keeps the full
   toolbar visible at the smallest allowed size.
 - Image Workspace panels use the native macOS window shadow because the surface
@@ -295,7 +304,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   mode, MP4 windows hide the native AVPlayer
   playback controls and titlebar filename prominence, keep Save Current, Copy,
   and Download in the same right-aligned header row pattern as screenshot
-  editing, and show dewShot's compact grouped bottom media control strip by
+  editing, and show DewShot's compact grouped bottom media control strip by
   default. The strip uses a mini timeline for progress/seek, start/end trim
   handles, and read-only start/end time labels, with time labels placed inside
   wide selections, outside narrow selections when room allows, and clamped at
@@ -316,9 +325,9 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   or video is visible; recording previews play muted and close with the hover
   state.
 
-## Capture History
+## History
 
-- Capture History is a recovery browser, not a file manager. Prefer preview
+- Use History to recover recent captures. Prefer preview
   tiles over table rows so screenshot content remains the primary surface.
 - Use a native macOS window with system traffic-light controls, a material
   background, a unified AppKit toolbar, and `fullSizeContentView`. Keep the
@@ -330,7 +339,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 - History tiles follow the Quick Access visual language: rounded image preview,
   fine translucent border, compact metadata, and icon-only hover HUD actions.
 - Single-click selects a history tile. Double-click or Return opens the selected
-  screenshot as a copy in the default app or recording in dewShot's video preview.
+  screenshot as a copy in the default app or recording in DewShot's video preview.
   Restore brings the capture back to the bottom-left Quick Access stack.
   Restored recordings must keep enough media metadata, including duration, for
   the same preview and export actions available after a fresh recording.

@@ -9,9 +9,9 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
     var onRatioPreset: ((SelectionAspectRatio) -> Void)?
     var onTooltipChange: ((String?, NSView?) -> Void)?
 
-    private let widthField = HUDSizeTextField(string: "0")
+    private let widthField = HUDSizeTextField(string: "")
     private let linkButton = HUDSizeButton()
-    private let heightField = HUDSizeTextField(string: "0")
+    private let heightField = HUDSizeTextField(string: "")
     private let menuButton = HUDSizeButton()
     private let ratioMenu = NSMenu()
     private var editingDimension: SelectionSizeDimension?
@@ -22,8 +22,8 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
     private var isFinishingEditing = false
     private var ignoresNextEndEditing = false
     private var suppressesCommitAfterCancel = false
-    private var lastWidthValue = "0"
-    private var lastHeightValue = "0"
+    private var lastWidthValue = ""
+    private var lastHeightValue = ""
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -43,6 +43,7 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
         "\(widthField.stringValue) x \(heightField.stringValue)"
     }
 
+    @discardableResult
     func update(
         width: Int,
         height: Int,
@@ -50,7 +51,9 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
         maximumHeight: Int,
         isLocked: Bool,
         foregroundColor: NSColor
-    ) {
+    ) -> Bool {
+        guard width > 0, height > 0 else { return false }
+
         self.foregroundColor = foregroundColor
         self.maximumWidth = min(maximumWidth, 9999)
         self.maximumHeight = min(maximumHeight, 9999)
@@ -72,6 +75,7 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
             button.contentTintColor = foregroundColor
         }
         linkButton.alphaValue = isLocked ? 1 : 0.32
+        return true
     }
 
     private func configure() {

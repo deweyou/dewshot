@@ -43,14 +43,11 @@ fi
 
 case "$APP_VARIANT" in
     production)
-        APP_NAME="dewShot"
-        if [[ "$WEBSITE_UPDATES" == true ]]; then
-            APP_NAME="DewShot"
-        fi
+        APP_NAME="DewShot"
         BUNDLE_IDENTIFIER="dev.deweyou.dewshot"
         ;;
     development)
-        APP_NAME="dewShot Dev"
+        APP_NAME="DewShot Dev"
         BUNDLE_IDENTIFIER="dev.deweyou.dewshot.dev"
         ;;
     *)
@@ -88,13 +85,13 @@ FRAME_BUILD="$(
 )"
 
 if [[ -z "$FRAME_SHORT_VERSION" || -z "$FRAME_BUILD" ]]; then
-    echo "Unable to read dewShot version constants from $VERSION_SOURCE" >&2
+    echo "Unable to read DewShot version constants from $VERSION_SOURCE" >&2
     exit 1
 fi
 
 swift build --scratch-path "$SWIFT_BUILD_PATH" -c release
 BUILD_DIR="$(swift build --scratch-path "$SWIFT_BUILD_PATH" -c release --show-bin-path)"
-EXECUTABLE_PATH="$BUILD_DIR/dewShot"
+EXECUTABLE_PATH="$BUILD_DIR/DewShot"
 
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
@@ -111,11 +108,11 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
     <key>CFBundleIdentifier</key>
     <string>$BUNDLE_IDENTIFIER</string>
     <key>CFBundleExecutable</key>
-    <string>dewShot</string>
+    <string>DewShot</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleIconFile</key>
-    <string>dewShot</string>
+    <string>DewShot</string>
     <key>CFBundleShortVersionString</key>
     <string>$FRAME_SHORT_VERSION</string>
     <key>CFBundleVersion</key>
@@ -128,7 +125,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
             <key>UTTypeIdentifier</key>
             <string>dev.deweyou.frame.image-project</string>
             <key>UTTypeDescription</key>
-            <string>dewShot Image Project</string>
+            <string>DewShot Image Project</string>
             <key>UTTypeConformsTo</key>
             <array><string>public.data</string><string>public.content</string></array>
             <key>UTTypeTagSpecification</key>
@@ -157,7 +154,7 @@ cat > "$CONTENTS_DIR/Info.plist" <<PLIST
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSScreenCaptureUsageDescription</key>
-    <string>dewShot needs screen access to take screenshots and record videos you request.</string>
+    <string>DewShot needs screen access to take screenshots and record videos you request.</string>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>
@@ -180,10 +177,10 @@ if [[ "$WEBSITE_UPDATES" == true && -n "$SPARKLE_PUBLIC_KEY" ]]; then
     plutil -insert SUSendProfileInfo -bool false "$app_info"
 fi
 
-cp "$EXECUTABLE_PATH" "$MACOS_DIR/dewShot"
-chmod +x "$MACOS_DIR/dewShot"
+cp "$EXECUTABLE_PATH" "$MACOS_DIR/DewShot"
+chmod +x "$MACOS_DIR/DewShot"
 
-cp "$APP_RESOURCES_DIR/dewShot.icns" "$RESOURCES_DIR/dewShot.icns"
+cp "$APP_RESOURCES_DIR/DewShot.icns" "$RESOURCES_DIR/DewShot.icns"
 cp "$APP_RESOURCES_DIR/PrivacyInfo.xcprivacy" "$RESOURCES_DIR/PrivacyInfo.xcprivacy"
 for bundle in "$BUILD_DIR"/*.bundle; do
     [[ -d "$bundle" ]] && cp -R "$bundle" "$RESOURCES_DIR/"

@@ -46,10 +46,10 @@ final class ReleaseToolingTests: XCTestCase {
 
         XCTAssertEqual(result.exitCode, 0, result.diagnosticOutput)
         XCTAssertTrue(result.stdout.contains("FRAME_APP_VARIANT=development"), result.diagnosticOutput)
-        XCTAssertTrue(result.stdout.contains("FRAME_APP_NAME=dewShot Dev"), result.diagnosticOutput)
+        XCTAssertTrue(result.stdout.contains("FRAME_APP_NAME=DewShot Dev"), result.diagnosticOutput)
         XCTAssertTrue(result.stdout.contains("FRAME_BUNDLE_ID=dev.deweyou.dewshot.dev"), result.diagnosticOutput)
         XCTAssertTrue(
-            result.stdout.contains("FRAME_APP_PATH=\(repositoryRoot.path)/.build/app/dewShot Dev.app"),
+            result.stdout.contains("FRAME_APP_PATH=\(repositoryRoot.path)/.build/app/DewShot Dev.app"),
             result.diagnosticOutput
         )
     }
@@ -67,7 +67,21 @@ final class ReleaseToolingTests: XCTestCase {
         XCTAssertEqual(result.exitCode, 0, result.diagnosticOutput)
         XCTAssertTrue(result.stdout.contains("FRAME_WEBSITE_UPDATES=false"), result.diagnosticOutput)
         XCTAssertTrue(
-            result.stdout.contains("FRAME_APP_PATH=\(repositoryRoot.path)/.build/app-sandbox/dewShot Dev.app"),
+            result.stdout.contains("FRAME_APP_PATH=\(repositoryRoot.path)/.build/app-sandbox/DewShot Dev.app"),
+            result.diagnosticOutput
+        )
+    }
+
+    func testSandboxedProductionPackageUsesDewShotName() throws {
+        let result = try run(
+            ["bash", repositoryRoot.appendingPathComponent("scripts/package-app.sh").path, "--print-configuration"],
+            environment: ["FRAME_APP_VARIANT": "production", "FRAME_APP_SANDBOX": "1"]
+        )
+
+        XCTAssertEqual(result.exitCode, 0, result.diagnosticOutput)
+        XCTAssertTrue(result.stdout.contains("FRAME_APP_NAME=DewShot\n"), result.diagnosticOutput)
+        XCTAssertTrue(
+            result.stdout.contains("FRAME_APP_PATH=\(repositoryRoot.path)/.build/app-sandbox/DewShot.app"),
             result.diagnosticOutput
         )
     }

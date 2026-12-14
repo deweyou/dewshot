@@ -10,12 +10,12 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
       <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <enclosure url="https://github.com/deweyou/dewshot/releases/download/v1.0.1/dewShot-1.0.1-build.7.zip" length="4571970" type="application/octet-stream" sparkle:edSignature="6eF8iN3xW9Xxo7FP9PjujrK/Un1+MGYWGS98Bg/S4W3ov6ROsSAZaMKnLM/v1g/Rf4Mrm6W4lcWuOk0brRkbBA=="></enclosure>
+      <enclosure url="https://github.com/deweyou/dewshot/releases/download/v1.0.1/DewShot-1.0.1-build.7.zip" length="4571970" type="application/octet-stream" sparkle:edSignature="6eF8iN3xW9Xxo7FP9PjujrK/Un1+MGYWGS98Bg/S4W3ov6ROsSAZaMKnLM/v1g/Rf4Mrm6W4lcWuOk0brRkbBA=="></enclosure>
       <description xml:lang="en">&lt;p&gt;Fix excessive memory usage.&lt;/p&gt;</description>
       <description xml:lang="zh-Hans">&lt;p&gt;修复内存占用过大问题。&lt;/p&gt;</description>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: PmVtu4e8Uc23tT89vv9PYq4ajFybWSyz2zYzyEuVDsPuoRB6crs/kgLAOv5N1mnblwGtSGQl+Ki4YbbwZhzJAw==
+edSignature: JEMNq+81o1DyB6UaMsCTbkDU0nYEI+/FJV8Bhq+UrPAnfmVM1S8p78AA80OsDVFSZAv9JNLOBU8B6TBZXWjvDg==
 length: 1282
 -->

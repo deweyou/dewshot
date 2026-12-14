@@ -7,7 +7,7 @@ final class AppStringsTests: XCTestCase {
 
         XCTAssertEqual(strings.menuCapture, "Capture Screenshot")
         XCTAssertEqual(strings.menuRecordScreen, "Record Screen")
-        XCTAssertEqual(strings.menuCaptureHistory, "Capture History")
+        XCTAssertEqual(strings.menuCaptureHistory, "History")
         XCTAssertEqual(strings.settingsTitle, "Settings")
         XCTAssertEqual(strings.settingsScreenshot, "Screenshots")
         XCTAssertEqual(strings.settingsRecording, "Recording")
@@ -19,7 +19,7 @@ final class AppStringsTests: XCTestCase {
         XCTAssertEqual(strings.settingsLaunchAtLogin, "Launch at login")
         XCTAssertEqual(
             strings.settingsLaunchAtLoginRequiresApproval,
-            "Allow dewShot in Login Items & Extensions in System Settings."
+            "Allow DewShot in Login Items & Extensions in System Settings."
         )
         XCTAssertEqual(
             strings.settingsLaunchAtLoginUpdateFailed(errorDescription: "Denied"),
@@ -30,13 +30,13 @@ final class AppStringsTests: XCTestCase {
         XCTAssertEqual(strings.settingsCaptureHistoryEnabled, "Keep recent captures")
         XCTAssertEqual(strings.settingsRecordingShortcut, "Recording shortcut")
         XCTAssertEqual(strings.settingsShortcutRecorderUnset, "Not set")
-        XCTAssertEqual(strings.settingsShortcutRecorderDuplicateShortcut, "Already used by another dewShot shortcut")
+        XCTAssertEqual(strings.settingsShortcutRecorderDuplicateShortcut, "Already used by another DewShot shortcut")
         XCTAssertEqual(strings.settingsWindowScreenshotDecorationStyle, "Window screenshot style")
         XCTAssertEqual(strings.settingsImageWorkspaceSaveCurrentBehavior, "Edited screenshot save")
         XCTAssertEqual(strings.settingsCaptureHistoryClearConfirmationTitle, "Clear local history?")
         XCTAssertEqual(
             strings.settingsCaptureHistoryClearConfirmationMessage,
-            "This deletes all screenshots and recordings cached by dewShot. Files saved elsewhere will be kept."
+            "This deletes all screenshots and recordings cached by DewShot. Files saved elsewhere will be kept."
         )
         XCTAssertEqual(strings.settingsCaptureHistoryCleared, "Local history cleared")
         XCTAssertEqual(strings.windowScreenshotDecorationStyleName(.softBackdrop), "Soft Backdrop")
@@ -49,7 +49,7 @@ final class AppStringsTests: XCTestCase {
         XCTAssertEqual(strings.capturePlaceholder, "Drag to select an area")
         XCTAssertEqual(strings.quickAccessSave, "Save")
         XCTAssertEqual(strings.videoEditingMP4Only, "MP4 editing only in this version")
-        XCTAssertEqual(strings.captureHistoryTitle, "Capture History")
+        XCTAssertEqual(strings.captureHistoryTitle, "History")
         XCTAssertEqual(strings.captureHistoryEmpty, "No local history yet")
         XCTAssertEqual(strings.captureHistoryRestore, "Restore")
         XCTAssertEqual(strings.captureHistoryDeleteConfirmationTitle, "Delete this capture?")
@@ -59,9 +59,9 @@ final class AppStringsTests: XCTestCase {
     func testExplicitChineseStrings() {
         let strings = AppStrings(language: .zhHans)
 
-        XCTAssertEqual(strings.menuCapture, "截取屏幕")
-        XCTAssertEqual(strings.menuRecordScreen, "录制屏幕")
-        XCTAssertEqual(strings.menuCaptureHistory, "捕获历史")
+        XCTAssertEqual(strings.menuCapture, "截屏")
+        XCTAssertEqual(strings.menuRecordScreen, "录屏")
+        XCTAssertEqual(strings.menuCaptureHistory, "历史记录")
         XCTAssertEqual(strings.settingsTitle, "设置")
         XCTAssertEqual(strings.settingsScreenshot, "截图")
         XCTAssertEqual(strings.settingsRecording, "录屏")
@@ -73,7 +73,7 @@ final class AppStringsTests: XCTestCase {
         XCTAssertEqual(strings.settingsLaunchAtLogin, "登录时启动")
         XCTAssertEqual(
             strings.settingsLaunchAtLoginRequiresApproval,
-            "请在系统设置的“登录项与扩展”中允许 dewShot。"
+            "请在系统设置的“登录项与扩展”中允许 DewShot。"
         )
         XCTAssertEqual(
             strings.settingsLaunchAtLoginUpdateFailed(errorDescription: "已拒绝"),
@@ -84,13 +84,13 @@ final class AppStringsTests: XCTestCase {
         XCTAssertEqual(strings.settingsCaptureHistoryEnabled, "保存最近捕获")
         XCTAssertEqual(strings.settingsRecordingShortcut, "录屏快捷键")
         XCTAssertEqual(strings.settingsShortcutRecorderUnset, "未设置")
-        XCTAssertEqual(strings.settingsShortcutRecorderDuplicateShortcut, "这个快捷键已被 dewShot 的另一个操作使用")
+        XCTAssertEqual(strings.settingsShortcutRecorderDuplicateShortcut, "这个快捷键已被 DewShot 的另一个操作使用")
         XCTAssertEqual(strings.settingsWindowScreenshotDecorationStyle, "窗口截图样式")
         XCTAssertEqual(strings.settingsImageWorkspaceSaveCurrentBehavior, "编辑保存方式")
         XCTAssertEqual(strings.settingsCaptureHistoryClearConfirmationTitle, "清空本地历史？")
         XCTAssertEqual(
             strings.settingsCaptureHistoryClearConfirmationMessage,
-            "这会删除 dewShot 缓存中的全部截图和录屏。已另存的文件会保留。"
+            "这会删除 DewShot 缓存中的全部截图和录屏。已另存的文件会保留。"
         )
         XCTAssertEqual(strings.settingsCaptureHistoryCleared, "本地历史已清空")
         XCTAssertEqual(strings.windowScreenshotDecorationStyleName(.softBackdrop), "柔和背景")
@@ -103,10 +103,10 @@ final class AppStringsTests: XCTestCase {
         XCTAssertEqual(strings.capturePlaceholder, "拖拽以选择截图区域")
         XCTAssertEqual(strings.quickAccessSave, "保存")
         XCTAssertEqual(strings.videoEditingMP4Only, "此版本仅支持编辑 MP4")
-        XCTAssertEqual(strings.captureHistoryTitle, "捕获历史")
+        XCTAssertEqual(strings.captureHistoryTitle, "历史记录")
         XCTAssertEqual(strings.captureHistoryEmpty, "暂无本地历史")
         XCTAssertEqual(strings.captureHistoryRestore, "恢复")
-        XCTAssertEqual(strings.captureHistoryDeleteConfirmationTitle, "删除这条捕获记录？")
+        XCTAssertEqual(strings.captureHistoryDeleteConfirmationTitle, "删除这条记录？")
         XCTAssertEqual(strings.firstRunStartCapture, "开始使用")
     }
 
@@ -151,11 +151,11 @@ final class AppStringsTests: XCTestCase {
         XCTAssertEqual(english.scrollingScreenshotFailedTitle, "Scrolling screenshot failed")
         XCTAssertEqual(
             english.scrollingScreenshotInsufficientProgress,
-            "dewShot did not detect scrollable content. Make sure the selection covers a scrollable area."
+            "DewShot did not detect scrollable content. Make sure the selection covers a scrollable area."
         )
         XCTAssertEqual(
             english.scrollingScreenshotNoReliableOverlap,
-            "dewShot could not match the captured frames. Scroll more slowly and keep the same region visible."
+            "DewShot could not match the captured frames. Scroll more slowly and keep the same region visible."
         )
 
         let chinese = AppStrings(language: .zhHans)
@@ -175,13 +175,13 @@ final class AppStringsTests: XCTestCase {
         XCTAssertEqual(english.settingsShortcutRecorderPrompt, "Press shortcut")
         XCTAssertEqual(english.settingsShortcutRecorderInsufficientModifiers, "Use at least one of Command, Option, or Control")
         XCTAssertEqual(english.settingsShortcutRecorderUnsupportedKey, "Use a letter or number key")
-        XCTAssertEqual(english.settingsShortcutRecorderReservedShortcut, "This shortcut is reserved by dewShot")
+        XCTAssertEqual(english.settingsShortcutRecorderReservedShortcut, "This shortcut is reserved by DewShot")
 
         let chinese = AppStrings(language: .zhHans)
         XCTAssertEqual(chinese.settingsShortcutRecorderPrompt, "按下快捷键")
         XCTAssertEqual(chinese.settingsShortcutRecorderInsufficientModifiers, "请使用 ⌘、⌥ 或 ⌃ 中的至少一个")
         XCTAssertEqual(chinese.settingsShortcutRecorderUnsupportedKey, "只支持字母或数字")
-        XCTAssertEqual(chinese.settingsShortcutRecorderReservedShortcut, "这个快捷键已由 dewShot 保留")
+        XCTAssertEqual(chinese.settingsShortcutRecorderReservedShortcut, "这个快捷键已由 DewShot 保留")
     }
 
     func testOCRScrubSelectionStringsAreLocalized() {

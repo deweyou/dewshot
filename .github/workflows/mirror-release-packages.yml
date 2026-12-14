@@ -39,8 +39,8 @@ jobs:
           jq -e '.isDraft == false and .isPrerelease == false' <<< "$release" > /dev/null
           dmg=$(jq -er --arg version "$RELEASE_VERSION" '
             [.assets[].name
-              | select(startswith("dewShot-\($version)-build."))
-              | select(ltrimstr("dewShot-\($version)-build.") | test("^[1-9][0-9]*\\.dmg$"))]
+              | select(ascii_downcase | startswith("dewshot-\($version)-build."))
+              | select(ascii_downcase | ltrimstr("dewshot-\($version)-build.") | test("^[1-9][0-9]*\\.dmg$"))]
             | if length == 1 then .[0] else error("Expected one DMG for the release") end
           ' <<< "$release")
           zip="${dmg%.dmg}.zip"
