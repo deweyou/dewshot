@@ -87,10 +87,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 - Keep HUD width stable while users edit size, toggle ratio lock, or open ratio
   presets. Avoid adding extra persistent buttons when an inline icon can carry
   the interaction.
-- Show Capture with a menu arrow and Record on the left, with size on the right.
-  The arrow opens a checked mode menu. Full screen runs immediately. Other
-  choices update the capture icon and title while preserving the selection.
-  Click the title or press Return to run the selected action.
+- Place compact action icons on the left and the size readout on the right.
   Keep both screenshot HUD capsules 42 pt high and describe icon actions with
   tooltips and accessibility labels. Prefer placing the screenshot HUD outside
   the selection, below when space allows and above for bottom-edge selections.
@@ -103,7 +100,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   separator. Ratio presets live behind a compact chevron after the size fields.
 - Shift-drag temporarily behaves like ratio lock, then restores the prior lock
   state when Shift is released.
-- Enter confirms and Esc cancels when the menu is closed.
+- Do not show a persistent confirmation button. Enter confirms; Esc cancels.
 - Prefer direct manipulation. Window capture should primarily use hover
   highlight plus click/Enter, not a heavy button workflow.
 - With no active screenshot selection, click the desktop to select the clicked
@@ -117,7 +114,8 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   selection restores its saved rectangle. Either valid selection suppresses
   hover-based window preselection. A full-screen capture, a missing remembered
   window, or expiration clears the memory.
-- Use rounded hover backgrounds for labeled actions and a circle for each icon, without highlighting the entire toolbar.
+- Hover state is a circular background behind the icon, not a full cell or
+  whole-toolbar highlight.
 - Tooltips should be delayed and owned above the overlay/HUD layer. Default
   placement is below the hovered control, flipping above only when there is not
   enough space.

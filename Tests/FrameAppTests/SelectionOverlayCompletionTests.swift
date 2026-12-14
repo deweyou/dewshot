@@ -302,31 +302,12 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
-    func testCaptureMenuTracksSelectionAndPreservesRegion() throws {
-        let rect = CGRect(x: 40, y: 40, width: 200, height: 100)
-        let box = CompletionBox()
-        let window = try makeOverlayWindowForTesting(initialGlobalRect: rect) { box.completion = $0 }
-        let menu = window.captureMenuForTesting()
-        XCTAssertEqual(menu.items.map(\.title), ["区域截图", "全屏截图", "延时截图", "滚动长截图", "识别文字"])
-        XCTAssertEqual(menu.items.first?.state, .on)
-        menu.performActionForItem(at: 4)
-        XCTAssertNil(box.completion)
-        XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["识别文字", "录屏"])
-        XCTAssertEqual(window.captureMenuForTesting().items.map(\.state), [.off, .off, .off, .off, .on])
-        window.confirmSelection()
-        guard case .recognizeText(let selection) = box.completion else { return XCTFail("Expected OCR") }
-        XCTAssertEqual(selection.rect, rect)
-    }
+    func testSelectionHUDExposesFullScreenAndDelayButtons() throws {
+        let window = try makeOverlayWindowForTesting()
 
-    @MainActor
-    func testChangingCaptureModeUpdatesOtherDisplayAndCanReturnToRegion() throws {
-        let source = try makeOverlayWindowForTesting()
-        let other = try makeOverlayWindowForTesting()
-        source.onCaptureModeChange = { other.setCaptureMode($0) }
-        source.captureMenuForTesting().performActionForItem(at: 3)
-        XCTAssertEqual(other.hudButtonVisibleTitlesForTesting(), ["滚动长截图", "录屏"])
-        source.captureMenuForTesting().performActionForItem(at: 0)
-        XCTAssertEqual(other.hudButtonVisibleTitlesForTesting(), ["截图", "录屏"])
+        XCTAssertTrue(window.hudButtonAccessibilityLabelsForTesting().contains("全屏截图"))
+        XCTAssertTrue(window.hudButtonAccessibilityLabelsForTesting().contains("延迟截图"))
+        XCTAssertTrue(window.hudButtonAccessibilityLabelsForTesting().contains("滚动长截图"))
     }
 
     @MainActor
@@ -335,7 +316,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
 
         XCTAssertEqual(
             window.hudButtonImageDescriptionsForTesting(),
-            ["crop", "chevron.down", "record.circle"]
+            ["crop", "display", "timer", "arrow.up.and.down.text.horizontal", "character.textbox", "record.circle"]
         )
     }
 
@@ -351,12 +332,12 @@ final class SelectionOverlayCompletionTests: XCTestCase {
 
         window.setAppearanceForTesting(darkAppearance)
         let darkIcons = window.hudButtonTintColorsForTesting()
-        XCTAssertEqual(darkIcons.count, 3)
+        XCTAssertEqual(darkIcons.count, 6)
         XCTAssertTrue(darkIcons.values.allSatisfy { (0.84...0.96).contains($0.relativeLuminanceForTesting) })
 
         window.setAppearanceForTesting(lightAppearance)
         let lightIcons = window.hudButtonTintColorsForTesting()
-        XCTAssertEqual(lightIcons.count, 3)
+        XCTAssertEqual(lightIcons.count, 6)
         XCTAssertTrue(lightIcons.values.allSatisfy { (0.16...0.28).contains($0.relativeLuminanceForTesting) })
 
         window.setAppearanceForTesting(darkAppearance)
@@ -370,8 +351,8 @@ final class SelectionOverlayCompletionTests: XCTestCase {
 
         XCTAssertEqual(metrics.buttonWidth, 36)
         XCTAssertEqual(metrics.hoverDiameter, metrics.buttonWidth)
-        XCTAssertLessThan(metrics.screenshotModeWidth, 222)
-        XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["截图", "录屏"])
+        XCTAssertEqual(metrics.screenshotModeWidth, 222)
+        XCTAssertTrue(window.hudButtonVisibleTitlesForTesting().isEmpty)
     }
 
     @MainActor
@@ -673,7 +654,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
             completionBox.completion = completion
         }
 
-        window.captureMenuForTesting().performActionForItem(at: 1)
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "全屏截图"))
 
         guard case .fullScreen = completionBox.completion else {
             return XCTFail("Expected full-screen completion")
@@ -694,8 +675,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
             completionBox.completion = completion
         }
 
-        window.captureMenuForTesting().performActionForItem(at: 3)
-        window.confirmSelection()
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "滚动长截图"))
 
         guard case let .scrollingScreenshot(selection) = completionBox.completion else {
             return XCTFail("Expected scrolling screenshot completion")
@@ -722,8 +702,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         }
 
         XCTAssertEqual(window.activeSelectionForTesting()?.rect, selectionRect)
-        window.captureMenuForTesting().performActionForItem(at: 2)
-        window.confirmSelection()
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "延迟截图"))
         XCTAssertFalse(window.isDelayCountdownActiveForTesting())
 
         guard case let .capture(selection) = completionBox.completion else {
@@ -747,8 +726,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
             delayCountdownNanoseconds: 1_000_000_000
         )
 
-        window.captureMenuForTesting().performActionForItem(at: 2)
-        window.confirmSelection()
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "延迟截图"))
 
         let countdownFrame = try XCTUnwrap(window.countdownFrameForTesting())
         XCTAssertTrue(window.isHUDHiddenForTesting())
@@ -1117,8 +1095,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
             initialMode: initialMode,
             showsCenteredHUDWhenEmpty: true,
             placeholderText: "Drag to select an area",
-            ocrActionText: "识别文字",
-            strings: AppStrings(language: .zhHans),
+            ocrActionText: "Recognize Text",
             delayCountdownNanoseconds: delayCountdownNanoseconds,
             hasKeyboardHintsPermission: hasKeyboardHintsPermission,
             showKeyboardHintsPermissionHelp: showKeyboardHintsPermissionHelp,

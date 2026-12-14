@@ -197,12 +197,6 @@ final class SelectionOverlayController: SelectionOverlayControlling {
                     self?.finishSelection(with: completion)
                 }
             )
-            window.onCaptureModeChange = { [weak self, weak window] mode in
-                guard let self else { return }
-                for other in self.overlayWindows where other !== window {
-                    other.setCaptureMode(mode)
-                }
-            }
             createdWindow = window
             createdWindows.append(window)
         }

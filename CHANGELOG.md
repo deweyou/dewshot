@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-- Simplify the selection toolbar to Capture and Record. Choose full-screen, delayed or scrolling screenshots and text recognition from the Capture menu.
-
 - Hide the screenshot size HUD for invalid selections and reject size updates when either dimension is zero.
 
 - Click an unoccupied part of the desktop to select that display when there is no active screenshot selection. Double-click a window to select it, or double-click the desktop to switch from a window to that display.
