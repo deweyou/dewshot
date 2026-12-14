@@ -8,7 +8,7 @@
 - Change your theme, shortcuts, and save location directly in the redesigned Settings window.
 
 - Restore optional usage and diagnostics reporting for website builds and measure selection responsiveness.
-- Start a new selection on another display without a separate click.
+- Drag an existing selection to another display or start a new one there without a separate click.
 - Make selection previews respond sooner and reduce redraws when dragging across multiple displays.
 
 - Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.

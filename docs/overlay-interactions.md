@@ -2,9 +2,18 @@
 
 A first drag on another display starts a new region without an activation
 click. A single click or movement below the drag threshold keeps the previous
-selection. Moving an existing region stays within its original display.
-Use the same `selection_drag` timing for new regions on any display. No display
-identifier or separate display-switch event is needed.
+selection.
+
+Drag inside a fixed selection to move it between displays. The overlay under
+the pointer takes over the region, toolbar and aspect lock. The region keeps
+its size in points and the pointer offset, clamping to the display edges.
+If the destination cannot fit it, the region stays on the last display that
+can. Moving a fixed window selection turns it into a region. Creation and
+resizing stay on the starting display. A capture always fits one display.
+
+A continuous move uses one `selection_drag` sample with `drag_kind=move`,
+including when the pointer crosses several displays. No display identifier
+or separate display-switch event is needed.
 
 ```mermaid
 flowchart TD
@@ -69,4 +78,4 @@ clicks. Cursor shape and drag behavior must stay aligned.
 - [Sources/FrameApp/HUDSizeControl.swift](../Sources/FrameApp/HUDSizeControl.swift) owns size HUD buttons, ratio menu state, and tooltip hover callbacks.
 
 ---
-*Last updated: 2026-07-10 | Reason: document persistent region and window selection restoration*
+*Last updated 2026-12-14 for cross-display selection and movement.*

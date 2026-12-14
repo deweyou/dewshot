@@ -173,6 +173,9 @@ final class SelectionOverlayController: SelectionOverlayControlling {
                         $0 !== createdWindow && $0.hasCommittedSelection
                     }?.activeSelection?.kind
                 },
+                moveDestination: { [weak self] point in
+                    self?.overlayWindows.first { $0.contains(globalPoint: point) }
+                },
                 onInteraction: { [weak self] in
                     guard let createdWindow else {
                         return

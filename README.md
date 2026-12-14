@@ -48,7 +48,7 @@ and a letter or number. DewShot checks for known conflicts before saving.
 - Select an area with `Command+Shift+A`.
 - Capture a window, or, with nothing selected, click the desktop and press Return to capture that display.
 - Capture long content with scrolling screenshots and a live side preview.
-- Use DewShot on multiple displays.
+- Drag a selection to another display or draw a new one there.
 - Save screenshots as PNG files.
 
 ### Record

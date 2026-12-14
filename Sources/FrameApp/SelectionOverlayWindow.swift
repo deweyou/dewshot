@@ -20,6 +20,7 @@ final class SelectionOverlayWindow {
         hasKeyboardHintsPermission: @escaping @MainActor () -> Bool = { InputMonitoringPermission.hasAccess },
         showKeyboardHintsPermissionHelp: @escaping @MainActor (AppStrings, NSWindow?) -> Bool = InputMonitoringPermission.confirmOpeningSettings,
         selectionKindOnAnotherDisplay: @escaping () -> SelectionCaptureKind? = { nil },
+        moveDestination: @escaping (CGPoint) -> SelectionOverlayWindow? = { _ in nil },
         onInteraction: @escaping () -> Void,
         onWindowSelectionRequested: @escaping (CGPoint, Int?) -> WindowCandidate?,
         onStartRecording: @escaping (SelectionCapture, RecordingOptions) -> Void = { _, _ in },
@@ -44,6 +45,7 @@ final class SelectionOverlayWindow {
             onComplete: onComplete
         )
 
+        overlayView.moveDestination = { moveDestination($0)?.overlayView }
         window = SelectionOverlayNativeWindow(
             contentRect: screen.frame,
             styleMask: [.borderless],
@@ -379,6 +381,9 @@ private final class SelectionOverlayView: NSView {
     private var pendingScreenClick = false
     private var pointerDidDrag = false
     private var dragLatency = SelectionDragLatency()
+    var moveDestination: (CGPoint) -> SelectionOverlayView? = { _ in nil }
+    // AppKit keeps sending the gesture to the view where the mouse went down.
+    private weak var moveRecipient: SelectionOverlayView?
     private var cornerLuminances: [CGFloat?] = []
     private var contrastRect: CGRect?
     private(set) var contrastTask: Task<Void, Never>?
@@ -593,6 +598,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        moveRecipient = nil
         dragLatency = SelectionDragLatency()
         handleMouseDown(
             at: clampedPoint(event.locationInWindow),
@@ -606,13 +612,64 @@ private final class SelectionOverlayView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        if AppTelemetry.canMeasureDrag, dragOperation != nil {
-            dragLatency.enqueue(event.timestamp)
+        let recipient = moveRecipient ?? self
+        if AppTelemetry.canMeasureDrag, recipient.dragOperation != nil {
+            recipient.dragLatency.enqueue(event.timestamp)
         }
-        handleMouseDragged(at: clampedPoint(event.locationInWindow))
+        routeDrag(at: event.locationInWindow)
+    }
+
+    private func routeDrag(at location: CGPoint) {
+        var recipient = moveRecipient ?? self
+        if recipient === self, bounds.contains(location) {
+            handleMouseDragged(at: location)
+            return
+        }
+        let point = globalPoint(fromLocalPoint: location)
+        if case let .move(rect, grab) = recipient.dragOperation,
+           !recipient.screenFrame.contains(point),
+           let next = moveDestination(point), next !== recipient,
+           next.bounds.width >= rect.width, next.bounds.height >= rect.height,
+           !next.isDelayCountdownActive, !next.isActiveRecordingHUD {
+            next.receiveMove(from: recipient, rect: rect, grab: grab)
+            recipient = next
+            moveRecipient = next === self ? nil : next
+        }
+        let local = CGPoint(x: point.x - recipient.screenFrame.minX, y: point.y - recipient.screenFrame.minY)
+        recipient.handleMouseDragged(at: recipient.clampedPoint(local))
+    }
+
+    private func receiveMove(from previous: SelectionOverlayView, rect: CGRect, grab: CGPoint) {
+        // Copy the gesture before onInteraction clears the previous overlay.
+        cancelContrast()
+        dragLatency = previous.dragLatency
+        dragOperation = .move(startRect: rect, startPoint: grab)
+        pointerDidDrag = false
+        sizingMode = previous.sizingMode
+        isShiftTemporarilyLocking = previous.isShiftTemporarilyLocking
+        if previous.recordingHUDMode == .setup {
+            currentRecordingOptions = previous.currentRecordingOptions
+            enterRecordingSetupMode()
+        } else if recordingHUDMode == .setup {
+            recordingHUDMode = .screenshot
+            installModeButtons(makeScreenshotModeButtons())
+            applyHUDTheme(hudTheme)
+        }
     }
 
     override func mouseUp(with event: NSEvent) {
+        let current = moveRecipient ?? self
+        // A quick release may cross the display boundary after the last drag event.
+        if current.pointerDidDrag, case .move = current.dragOperation,
+           !current.screenFrame.contains(globalPoint(fromLocalPoint: event.locationInWindow)) {
+            routeDrag(at: event.locationInWindow)
+        }
+        let recipient = moveRecipient ?? self
+        moveRecipient = nil
+        recipient.finishDrag()
+    }
+
+    private func finishDrag() {
         let operation = dragOperation
         handleMouseUp()
         guard pointerDidDrag, displayedLocalRect != nil, let operation else {
