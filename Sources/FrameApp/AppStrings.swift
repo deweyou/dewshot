@@ -76,12 +76,11 @@ struct AppStrings {
         language == .zhHans ? "联系支持" : "Contact Support"
     }
 
-    var confirmScreenshotHint: String {
-        switch language {
-        case .zhHans: "截图 ↵"
-        case .en: "Capture ↵"
-        }
-    }
+    var hudCapture: String { language == .zhHans ? "截图" : "Capture" }
+    var hudFullScreen: String { language == .zhHans ? "全屏截图" : menuFullScreenCapture }
+    var hudDelayed: String { language == .zhHans ? "延时截图" : menuDelayedCapture }
+    var hudRecord: String { language == .zhHans ? "录屏" : "Record" }
+    var hudCaptureModes: String { language == .zhHans ? "截图模式" : "Capture Modes" }
 
     var menuCapture: String {
         switch language {

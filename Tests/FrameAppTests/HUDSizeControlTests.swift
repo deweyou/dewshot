@@ -338,7 +338,7 @@ final class AHUDSizeControlTests: XCTestCase {
         editor.replaceCharacters(in: editor.selectedRange, with: "1")
 
         harness.control.update(
-            width: 0,
+            width: 960,
             height: 600,
             maximumWidth: 4096,
             maximumHeight: 2304,
@@ -402,6 +402,7 @@ private final class HUDSizeControlHarness {
             defer: false
         )
 
+        window.isReleasedWhenClosed = false
         window.animationBehavior = .none
         window.contentView = TestContentView(frame: window.contentRect(forFrameRect: window.frame))
         window.contentView?.addSubview(control)
