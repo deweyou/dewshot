@@ -432,6 +432,12 @@ struct AppStrings {
         }
     }
 
+    var startRecording: String { language == .zhHans ? "开始录制" : "Start Recording" }
+    var showMouseHints: String { language == .zhHans ? "显示鼠标提示" : "Show Mouse Hints" }
+    var showKeyboardHints: String { language == .zhHans ? "显示键盘提示" : "Show Keyboard Hints" }
+    var mouseHintsCaption: String { language == .zhHans ? "鼠标" : "Mouse" }
+    var keyboardHintsCaption: String { language == .zhHans ? "按键" : "Keys" }
+
     var keyboardHintsPermissionTitle: String {
         switch language {
         case .zhHans: "按键提示需要输入监控权限"

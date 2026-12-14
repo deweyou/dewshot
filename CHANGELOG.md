@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Match recording setup to the capture toolbar. Mouse and keyboard controls follow the label setting, and the Start Recording button fits its localized title.
+
 - Customize the capture toolbar in Settings → Capture. Hide or reorder buttons and show labels below the icons. With labels on, buttons fit side by side at 40 pt intervals within the 44 pt toolbar.
 
 - Stack and center the width and height fields in the screenshot and recording setup toolbars. Use monospaced W and H labels and a text cursor over the transparent fields. A padlock shows whether the aspect ratio is locked.

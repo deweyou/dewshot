@@ -306,14 +306,20 @@ private final class SelectionOverlayNativeWindow: NSWindow {
 
 @MainActor
 private final class SelectionOverlayView: NSView {
-    private var hudLayout: CaptureToolbarLayout { recordingHUDMode == .screenshot ? toolbar.layout : .icons }
+    private var hudLayout: CaptureToolbarLayout {
+        switch recordingHUDMode {
+        case .screenshot: toolbar.layout
+        case .setup: .regular
+        case .active: .compact
+        }
+    }
     private var hudHeight: CGFloat { hudLayout.height }
     private let strings: AppStrings
     private let buttonWidth: CGFloat = 36
     private let defaultHUDSpacing: CGFloat = 7
     private let activeRecordingHUDSpacing: CGFloat = 4
     private var modeViewHorizontalPadding: CGFloat { hudLayout.horizontalPadding }
-    private let setupPrimaryButtonWidth: CGFloat = 92
+    private let minimumStartButtonWidth: CGFloat = 92
     private let activeRecordingElapsedWidth: CGFloat = 56
     private let screenFrame: CGRect
     private let selectionKindOnAnotherDisplay: () -> SelectionCaptureKind?
@@ -845,6 +851,7 @@ private final class SelectionOverlayView: NSView {
         var previousButton: HUDIconButton?
         for button in buttons {
             button.translatesAutoresizingMaskIntoConstraints = false
+            button.highlightDiameter = hudLayout.buttonWidth
             modeView.controls.addSubview(button)
             modeButtonConstraints.append(contentsOf: [
                 button.centerYAnchor.constraint(equalTo: modeView.controls.centerYAnchor),
@@ -971,26 +978,27 @@ private final class SelectionOverlayView: NSView {
     }
 
     private func makeStartRecordingButton() -> HUDIconButton {
+        let title = strings.startRecording
         let button = HUDIconButton(
             symbolName: "record.circle.fill",
-            accessibilityDescription: "开始录制"
+            accessibilityDescription: title
         )
-        button.preferredHUDWidth = setupPrimaryButtonWidth
         button.isPrimaryAction = true
         button.image = nil
         button.imagePosition = .noImage
-        button.title = "开始录制"
+        button.title = title
         button.attributedTitle = NSAttributedString(
-            string: "开始录制",
+            string: title,
             attributes: [
                 .foregroundColor: NSColor.white,
                 .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
             ]
         )
+        button.preferredHUDWidth = max(minimumStartButtonWidth, ceil(button.attributedTitle.size().width) + 28)
         button.target = self
         button.action = #selector(startRecordingButtonClicked)
         button.onHoverChange = { [weak self, weak button] isHovering in
-            self?.setHUDTooltip(isHovering ? "开始录制" : nil, anchorView: button)
+            self?.setHUDTooltip(isHovering ? title : nil, anchorView: button)
         }
         button.contentTintColor = hudTheme.foregroundColor
         return button
@@ -1018,16 +1026,19 @@ private final class SelectionOverlayView: NSView {
     }
 
     private func makeShowMouseClickHighlightsButton() -> HUDIconButton {
+        let title = strings.showMouseHints
         let showsMouseHints = currentRecordingOptions.showsCursor || currentRecordingOptions.showsMouseClickHighlights
         let button = HUDIconButton(
             symbolName: "cursorarrow.rays",
-            accessibilityDescription: "显示鼠标提示",
+            accessibilityDescription: title,
+            iconPointSize: toolbar.showsLabels ? 16 : 17,
             showsSlashOverlay: !showsMouseHints
         )
+        button.configureIcon(caption: toolbar.showsLabels ? strings.mouseHintsCaption : nil, language: strings.language)
         button.target = self
         button.action = #selector(showMouseClickHighlightsButtonClicked)
         button.onHoverChange = { [weak self, weak button] isHovering in
-            self?.setHUDTooltip(isHovering ? "显示鼠标提示" : nil, anchorView: button)
+            self?.setHUDTooltip(isHovering ? title : nil, anchorView: button)
         }
         button.contentTintColor = hudTheme.foregroundColor
         return button
@@ -1037,15 +1048,16 @@ private final class SelectionOverlayView: NSView {
         let hasPermission = hasKeyboardHintsPermission()
         let button = HUDIconButton(
             symbolName: "keyboard.badge.eye",
-            accessibilityDescription: "显示键盘提示",
+            accessibilityDescription: strings.showKeyboardHints,
             iconPointSize: 14.5,
             showsSlashOverlay: !hasPermission || !currentRecordingOptions.showsKeyboardHints
         )
+        button.configureIcon(caption: toolbar.showsLabels ? strings.keyboardHintsCaption : nil, language: strings.language)
         button.target = self
         button.action = #selector(showKeyboardHintsButtonClicked)
         button.onHoverChange = { [weak self, weak button] isHovering in
             guard let self else { return }
-            let help = hasPermission ? "显示键盘提示" : self.strings.keyboardHintsPermissionTitle
+            let help = hasPermission ? self.strings.showKeyboardHints : self.strings.keyboardHintsPermissionTitle
             self.setHUDTooltip(isHovering ? help : nil, anchorView: button)
         }
         if !hasPermission {
@@ -1150,7 +1162,7 @@ private final class SelectionOverlayView: NSView {
             let tintColor = hudTintColor(for: button, theme: theme)
             button.contentTintColor = tintColor
             button.captionView?.textColor = tintColor
-            button.captionIcon?.contentTintColor = tintColor
+            button.iconView?.contentTintColor = tintColor
             button.slashColor = tintColor
             button.hoverColor = theme.hoverColor
             if button.isFormatToggle {
@@ -1944,7 +1956,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     func startRecordingButtonIsPrimaryForTesting() -> Bool {
-        primaryHUDButton?.accessibilityLabel() == "开始录制"
+        primaryHUDButton?.action == #selector(startRecordingButtonClicked)
     }
 
     func isDelayCountdownActiveForTesting() -> Bool {
@@ -2709,15 +2721,16 @@ private extension NSCursor {
 }
 
 private final class HUDIconButton: NSButton {
-    private(set) var captionIcon: NSImageView?
+    private(set) var iconView: NSImageView?
     private(set) var captionView: NSTextField?
-    static let hoverDiameter = CaptureToolbarLayout.icons.buttonWidth
+    static let hoverDiameter = CaptureToolbarLayout.compact.buttonWidth
 
     let symbolName: String
     let showsSlashOverlay: Bool
     let iconPointSize: CGFloat
     var leadingGap: CGFloat = 0
-    var preferredHUDWidth: CGFloat = 36
+    var highlightDiameter = HUDIconButton.hoverDiameter
+    var preferredHUDWidth = CaptureToolbarLayout.compact.buttonWidth
     var isPrimaryAction = false {
         didSet {
             updatePrimaryAppearance()
@@ -2752,32 +2765,40 @@ private final class HUDIconButton: NSButton {
             iconPointSize: action.iconSize(labeled: toolbar.showsLabels)
         )
         if action == .recording && toolbar.separatesRecording { leadingGap = 8 }
-        guard toolbar.showsLabels, let image else { return }
+        if toolbar.showsLabels {
+            configureIcon(caption: action.caption(strings), language: strings.language)
+        }
+    }
 
+    func configureIcon(caption text: String?, language: ResolvedAppLanguage) {
+        guard let image else { return }
+        preferredHUDWidth = CaptureToolbarLayout.regular.buttonWidth
         let icon = NSImageView(image: image)
         icon.symbolConfiguration = symbolConfiguration
         self.image = nil
-        let caption = NSTextField(labelWithString: action.caption(strings))
-        caption.font = .systemFont(ofSize: 8, weight: .regular, width: strings.language == .en ? .condensed : .standard)
+        iconView = icon
+        addContent(icon, offset: text == nil ? 0 : -5.5)
+        slashLayer.zPosition = 1
+
+        guard let text else { return }
+        let caption = NSTextField(labelWithString: text)
+        caption.font = .systemFont(ofSize: 8, weight: .regular, width: language == .en ? .condensed : .standard)
         caption.alignment = .center
-        preferredHUDWidth = toolbar.layout.buttonWidth
-        for view in [icon, caption] as [NSView] {
-            view.setAccessibilityElement(false)
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-            view.centerXAnchor.constraint(equalTo: centerXAnchor).isActive = true
-        }
-        icon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -5.5)
-            .isActive = true
-        caption.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 10)
-            .isActive = true
-        captionIcon = icon
+        addContent(caption, offset: 10)
         captionView = caption
+    }
+
+    private func addContent(_ view: NSView, offset: CGFloat) {
+        view.setAccessibilityElement(false)
+        view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(view)
+        view.centerXAnchor.constraint(equalTo: centerXAnchor).isActive = true
+        view.centerYAnchor.constraint(equalTo: centerYAnchor, constant: offset).isActive = true
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let hit = super.hitTest(point) else { return nil }
-        return captionView == nil ? hit : self
+        return iconView == nil ? hit : self
     }
 
     init(
@@ -2826,16 +2847,21 @@ private final class HUDIconButton: NSButton {
     override func layout() {
         super.layout()
 
-        let diameter: CGFloat = captionView == nil ? Self.hoverDiameter : CaptureToolbarLayout.labeled.buttonWidth
+        let diameter = highlightDiameter
         let circle = CGRect(x: bounds.midX - diameter / 2, y: bounds.midY - diameter / 2, width: diameter, height: diameter)
-        primaryLayer.cornerRadius = captionView == nil ? 16 : diameter / 2
-        primaryLayer.cornerCurve = captionView == nil ? .continuous : .circular
-        primaryLayer.frame = captionView == nil ? bounds.insetBy(dx: 4, dy: 5) : circle
+        if isPrimaryAction && !title.isEmpty {
+            primaryLayer.cornerRadius = diameter / 2
+            primaryLayer.frame = bounds.insetBy(dx: 0, dy: (bounds.height - diameter) / 2)
+        } else {
+            primaryLayer.cornerRadius = captionView == nil ? 16 : diameter / 2
+            primaryLayer.cornerCurve = captionView == nil ? .continuous : .circular
+            primaryLayer.frame = captionView == nil ? bounds.insetBy(dx: 4, dy: 5) : circle
+        }
         hoverLayer.cornerRadius = diameter / 2
         hoverLayer.frame = circle
         slashLayer.frame = CGRect(
             x: bounds.midX - 11,
-            y: bounds.midY - 11,
+            y: (iconView?.frame.midY ?? bounds.midY) - 11,
             width: 22,
             height: 22
         )
@@ -3332,7 +3358,7 @@ enum CaptureToolbarSample {
                 }
                 stack.setCustomSpacing(3.5, after: divider)
             }
-            button.captionIcon?.contentTintColor = .labelColor
+            button.iconView?.contentTintColor = .labelColor
             button.contentTintColor = .labelColor
             stack.addArrangedSubview(button)
             button.widthAnchor.constraint(equalToConstant: button.preferredHUDWidth).isActive = true

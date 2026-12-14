@@ -1,10 +1,10 @@
 import Foundation
 
 enum CaptureToolbarLayout {
-    case icons, labeled
+    case compact, regular
 
-    var height: CGFloat { self == .labeled ? 44 : 42 }
-    var buttonWidth: CGFloat { self == .labeled ? 40 : 36 }
+    var height: CGFloat { self == .regular ? 44 : 42 }
+    var buttonWidth: CGFloat { self == .regular ? 40 : 36 }
 
     // Only the end buttons need padding to align with the capsule arcs.
     var horizontalPadding: CGFloat { (height - buttonWidth) / 2 }
@@ -70,7 +70,7 @@ struct CaptureToolbarConfiguration: Hashable {
         self.showsLabels = showsLabels
     }
 
-    var layout: CaptureToolbarLayout { showsLabels ? .labeled : .icons }
+    var layout: CaptureToolbarLayout { showsLabels ? .regular : .compact }
 
     var visible: [CaptureToolbarAction] {
         order.filter { !hidden.contains($0) }

@@ -444,7 +444,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
-    func testSingleLabeledButtonFitsCapsuleAndRecordingSetupKeepsCompactHeight() throws {
+    func testSingleLabeledButtonFitsCapsuleAndRecordingSetupKeepsHeight() throws {
         let window = try makeOverlayWindowForTesting(
             initialGlobalRect: CGRect(x: 40, y: 40, width: 200, height: 100),
             toolbar: .init(hidden: [.region, .fullScreen, .delayed, .scrolling, .text], showsLabels: true)
@@ -453,7 +453,8 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         XCTAssertEqual(window.recordingHUDFrameForTesting().height, 44)
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "录屏"))
         XCTAssertEqual(window.recordingHUDModeForTesting(), "setup")
-        XCTAssertEqual(window.recordingHUDFrameForTesting().height, 42)
+        XCTAssertEqual(window.recordingHUDFrameForTesting().height, 44)
+        XCTAssertEqual(window.hudButtonVisibleTitlesForTesting().suffix(2), ["鼠标", "按键"])
     }
 
     @MainActor
@@ -525,12 +526,35 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "录屏"))
 
         XCTAssertEqual(window.recordingHUDModeForTesting(), "setup")
+        XCTAssertEqual(window.recordingHUDFrameForTesting().height, 44)
+        XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["开始录制", "MP4"])
         XCTAssertTrue(window.hudButtonAccessibilityLabelsForTesting().contains("开始录制"))
         XCTAssertTrue(window.hudButtonAccessibilityLabelsForTesting().contains("MP4"))
         XCTAssertTrue(window.hudButtonAccessibilityLabelsForTesting().contains("显示鼠标提示"))
         XCTAssertFalse(window.hudButtonAccessibilityLabelsForTesting().contains("显示鼠标指针"))
         XCTAssertFalse(window.hudButtonAccessibilityLabelsForTesting().contains("显示点击提示"))
         XCTAssertTrue(window.hudButtonAccessibilityLabelsForTesting().contains("显示键盘提示"))
+    }
+
+    @MainActor
+    func testEnglishRecordingSetupUsesLocalizedTitlesAndPreservesLabelsAfterFormatChange() throws {
+        let previous = SettingsStore.recordingOptions()
+        defer { SettingsStore.setRecordingOptions(previous) }
+        SettingsStore.setRecordingOptions(.defaults)
+        let window = try makeOverlayWindowForTesting(
+            initialGlobalRect: CGRect(x: 40, y: 40, width: 500, height: 300),
+            initialMode: .recordingSetup,
+            toolbar: .init(showsLabels: true),
+            strings: AppStrings(language: .en),
+            hasKeyboardHintsPermission: { false }
+        )
+        XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["Start Recording", "MP4", "Mouse", "Keys"])
+        XCTAssertTrue(window.startRecordingButtonIsPrimaryForTesting())
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "MP4"))
+        XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["Start Recording", "GIF", "Mouse", "Keys"])
+        XCTAssertEqual(window.hudButtonSlashStatesForTesting()["Show Keyboard Hints"], true)
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "Show Mouse Hints"))
+        XCTAssertEqual(window.hudButtonSlashStatesForTesting()["Show Mouse Hints"], true)
     }
 
     @MainActor
