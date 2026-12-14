@@ -39,7 +39,9 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 - In Appearance, show small previews for Follow System, Light, and Dark and mark the
   active appearance on its preview. Place the capture toolbar preview below the
   theme picker. Give the label switch its own row beneath the preview.
-  Edit button visibility and order inline with circular checkboxes on the left and drag handles on the right.
+  Edit button visibility and order in 42 pt rows with circular checkboxes
+  on the left and drag handles on the right. Align the reset icon with the
+  handles. Allow the pane to scroll on smaller displays.
 - Keep language, launch at login, the save folder, and
   capture shortcuts in General. Display the abbreviated save path and offer
   reset only for custom locations.

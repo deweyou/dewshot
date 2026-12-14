@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Give toolbar buttons more room in Appearance settings. A taller Settings window keeps all six rows visible when screen space allows.
+
 - Use the same Liquid Glass background and circular hover highlights during recording as in recording setup. Stop, restart, and delete stay icon-only.
 
 - Match recording setup to the capture toolbar. Mouse and keyboard controls follow the label setting, and the smaller Start Recording button leaves equal space above, below, and to its left.

@@ -316,7 +316,7 @@ final class SettingsWindowControllerTests: XCTestCase {
         XCTAssertEqual(window.minSize.width, 688, accuracy: 0.5)
         XCTAssertGreaterThanOrEqual(window.minSize.height, SettingsWindowLayout.minimumSize.height)
         XCTAssertEqual(window.frame.size.width, 752, accuracy: 0.5)
-        XCTAssertEqual(window.frame.size.height, 556, accuracy: 0.5)
+        XCTAssertEqual(window.frame.size.height, min(680, try XCTUnwrap(window.screen).visibleFrame.height), accuracy: 0.5)
         XCTAssertEqual(window.title, "Settings")
         XCTAssertEqual(window.titleVisibility, .hidden)
         XCTAssertEqual(window.toolbarStyle, .unifiedCompact)
@@ -383,6 +383,16 @@ final class SettingsWindowControllerTests: XCTestCase {
         XCTAssertFalse(SettingsMouseHintColorMetrics.showsCustomColorPicker)
         XCTAssertFalse(SettingsMouseHintColorMetrics.showsResetAction)
         XCTAssertEqual(SettingsMouseHintColorMetrics.swatchSize, 24, accuracy: 0.5)
+    }
+
+    func testSettingsWindowFitsShortDisplays() {
+        let visibleFrame = CGRect(x: 0, y: 56, width: 1024, height: 620)
+        let frame = SettingsWindowLayout.centeredFrame(
+            windowSize: SettingsWindowLayout.defaultSize,
+            visibleFrame: visibleFrame
+        )
+        XCTAssertTrue(visibleFrame.contains(frame))
+        XCTAssertEqual(frame.height, visibleFrame.height)
     }
 
     func testSettingsWindowPlacementCentersInsideActiveVisibleFrame() {

@@ -3,10 +3,10 @@ import SwiftUI
 struct CaptureToolbarSettings: View {
     let strings: AppStrings
     @Binding var configuration: CaptureToolbarConfiguration
-    private let rowHeight: CGFloat = 28
+    private let rowHeight = SettingsGroupMetrics.rowMinHeight
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 8) {
                 heading(strings.captureToolbarTitle)
                 SettingsControlGroup {
@@ -17,7 +17,7 @@ struct CaptureToolbarSettings: View {
                         .background(.background, in: Capsule())
                         .clipShape(Capsule())
                         .overlay(Capsule().strokeBorder(.primary.opacity(0.1), lineWidth: 1))
-                        .frame(maxWidth: .infinity, minHeight: 60)
+                        .frame(maxWidth: .infinity, minHeight: 68)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
 
@@ -32,7 +32,7 @@ struct CaptureToolbarSettings: View {
                 }
             }
 
-            VStack(spacing: 3) {
+            VStack(spacing: 6) {
                 HStack {
                     heading(strings.toolbarButtonsTitle)
                     Spacer()
@@ -45,6 +45,7 @@ struct CaptureToolbarSettings: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
+                    .padding(.trailing, SettingsGroupMetrics.horizontalPadding)
                     .help(strings.captureToolbarReset)
                     .accessibilityLabel(strings.captureToolbarReset)
                     .disabled(configuration == CaptureToolbarConfiguration())
@@ -52,7 +53,7 @@ struct CaptureToolbarSettings: View {
                 List {
                     ForEach(configuration.order) { action in
                         actionRow(action)
-                            .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
+                            .listRowInsets(EdgeInsets(top: 3, leading: 0, bottom: 3, trailing: 0))
                     }
                     .onMove { configuration.move(from: $0, to: $1) }
                 }
@@ -76,7 +77,7 @@ struct CaptureToolbarSettings: View {
     private func actionRow(_ action: CaptureToolbarAction) -> some View {
         let visible = !configuration.hidden.contains(action)
         let lastVisible = visible && configuration.visible.count == 1
-        return HStack(spacing: 10) {
+        return HStack(spacing: 8) {
             Toggle(action.title(strings), isOn: Binding(
                 get: { !configuration.hidden.contains(action) },
                 set: { configuration.setVisible($0, for: action) }
@@ -86,13 +87,15 @@ struct CaptureToolbarSettings: View {
             .help(lastVisible ? strings.toolbarMinimumHint : action.title(strings))
             .accessibilityIdentifier("toolbar.visibility.\(action.rawValue)")
             Image(systemName: action.symbol)
-                .frame(width: 20)
+                .font(.system(size: 15, weight: .medium))
+                .frame(width: 22)
                 .accessibilityHidden(true)
             Text(action.title(strings))
+                .font(.system(size: SettingsTypographyMetrics.rowFontSize, weight: .medium))
             Spacer()
             Image(systemName: "line.3.horizontal")
                 .foregroundStyle(.secondary)
-                .frame(width: 24, height: 22)
+                .frame(width: 32, height: 32)
                 .contentShape(Rectangle())
                 .help(strings.toolbarDragHint)
                 .accessibilityHidden(true)
@@ -119,9 +122,9 @@ private struct CircularCheckboxStyle: ToggleStyle {
             configuration.isOn.toggle()
         } label: {
             Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 16, weight: .medium))
+                .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(configuration.isOn ? Color.accentColor : Color.secondary)
-                .frame(width: 22, height: 22)
+                .frame(width: 30, height: 30)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

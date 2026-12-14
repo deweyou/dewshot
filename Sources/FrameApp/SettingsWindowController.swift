@@ -99,15 +99,16 @@ final class SettingsWindowController {
 }
 
 enum SettingsWindowLayout {
-    static let defaultSize = CGSize(width: 752, height: 556)
+    static let defaultSize = CGSize(width: 752, height: 680)
     static let minimumSize = CGSize(width: 688, height: 460)
 
     static func centeredFrame(windowSize: CGSize, visibleFrame: CGRect) -> CGRect {
-        CGRect(
+        let height = min(windowSize.height, visibleFrame.height)
+        return CGRect(
             x: visibleFrame.midX - windowSize.width / 2,
-            y: visibleFrame.midY - windowSize.height / 2,
+            y: visibleFrame.midY - height / 2,
             width: windowSize.width,
-            height: windowSize.height
+            height: height
         )
     }
 }
@@ -234,7 +235,7 @@ private struct SettingsDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: presentation.section == .appearance ? 12 : 18) {
+            VStack(alignment: .leading, spacing: 18) {
                 Text(presentation.section.title(strings: strings))
                     .font(.system(size: 24, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
@@ -366,7 +367,7 @@ private struct AppearanceSettingsView: View {
     @State private var toolbarConfiguration = SettingsStore.captureToolbar()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 18) {
             SettingsSectionGroup(title: strings.settingsTheme) {
                 SettingsThemePicker(strings: strings, selection: $selectedTheme)
                     .onChange(of: selectedTheme) { _, newTheme in
