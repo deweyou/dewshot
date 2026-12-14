@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Make area and scrolling screenshots easier to distinguish in the selection toolbar. A divider separates the red recording button, and tooltips appear sooner.
+
 - Hide the screenshot size HUD for invalid selections and reject size updates when either dimension is zero.
 
 - Click an unoccupied part of the desktop to select that display when there is no active screenshot selection. Double-click a window to select it, or double-click the desktop to switch from a window to that display.

@@ -78,8 +78,8 @@ struct AppStrings {
 
     var confirmScreenshotHint: String {
         switch language {
-        case .zhHans: "截图 ↵"
-        case .en: "Capture ↵"
+        case .zhHans: "区域截图 ↵"
+        case .en: "Capture Region ↵"
         }
     }
 

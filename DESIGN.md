@@ -91,6 +91,10 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   Keep both screenshot HUD capsules 42 pt high and describe icon actions with
   tooltips and accessibility labels. Prefer placing the screenshot HUD outside
   the selection, below when space allows and above for bottom-edge selections.
+- Use a dashed selection rectangle for area capture and a framed vertical
+  arrow for scrolling capture. Separate the red recording dot from the five
+  screenshot actions with a thin divider. Show screenshot tooltips after
+  350 ms of hover.
 - Size is persistent in screenshot modes. If a mode cannot edit size, disable
   editing rather than hiding or moving the size position.
 - Size editing uses fixed-width numeric fields. Commit edited dimensions on

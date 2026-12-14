@@ -333,6 +333,7 @@ private final class SelectionOverlayView: NSView {
         return NSView()
     }()
     private let modeView = HUDGlassCapsule(cornerRadius: 21)
+    private let recordingDivider = NSBox()
     private var modeViewWidthConstraint: NSLayoutConstraint?
     private var sizeViewWidthConstraint: NSLayoutConstraint?
     private var modeButtonConstraints: [NSLayoutConstraint] = []
@@ -809,7 +810,7 @@ private final class SelectionOverlayView: NSView {
     private var modeViewWidth: CGFloat {
         modeView.controls.subviews
             .compactMap { $0 as? HUDIconButton }
-            .reduce(modeViewHorizontalPadding * 2) { $0 + $1.preferredHUDWidth }
+            .reduce(modeViewHorizontalPadding * 2) { $0 + $1.leadingGap + $1.preferredHUDWidth }
     }
 
     private var currentHUDSpacing: CGFloat {
@@ -841,6 +842,7 @@ private final class SelectionOverlayView: NSView {
             .compactMap { $0 as? HUDIconButton }
             .forEach { $0.removeFromSuperview() }
 
+        recordingDivider.removeFromSuperview()
         var previousButton: HUDIconButton?
         for button in buttons {
             button.translatesAutoresizingMaskIntoConstraints = false
@@ -852,7 +854,20 @@ private final class SelectionOverlayView: NSView {
             ])
 
             if let previousButton {
-                modeButtonConstraints.append(button.leadingAnchor.constraint(equalTo: previousButton.trailingAnchor))
+                modeButtonConstraints.append(
+                    button.leadingAnchor.constraint(equalTo: previousButton.trailingAnchor, constant: button.leadingGap)
+                )
+                if button.leadingGap > 0 {
+                    recordingDivider.boxType = .separator
+                    recordingDivider.translatesAutoresizingMaskIntoConstraints = false
+                    modeView.controls.addSubview(recordingDivider)
+                    modeButtonConstraints.append(contentsOf: [
+                        recordingDivider.centerXAnchor.constraint(equalTo: button.leadingAnchor, constant: -button.leadingGap / 2),
+                        recordingDivider.centerYAnchor.constraint(equalTo: button.centerYAnchor),
+                        recordingDivider.widthAnchor.constraint(equalToConstant: 1),
+                        recordingDivider.heightAnchor.constraint(equalToConstant: 18),
+                    ])
+                }
             } else {
                 modeButtonConstraints.append(
                     button.leadingAnchor.constraint(equalTo: modeView.controls.leadingAnchor, constant: modeViewHorizontalPadding)
@@ -940,7 +955,7 @@ private final class SelectionOverlayView: NSView {
 
     private func makeRegionModeButton() -> HUDIconButton {
         let button = HUDIconButton(
-            symbolName: "crop",
+            symbolName: "rectangle.dashed",
             accessibilityDescription: "区域截图"
         )
         button.target = self
@@ -983,8 +998,9 @@ private final class SelectionOverlayView: NSView {
 
     private func makeScrollingScreenshotButton() -> HUDIconButton {
         let button = HUDIconButton(
-            symbolName: "arrow.up.and.down.text.horizontal",
-            accessibilityDescription: scrollingActionText
+            symbolName: "arrow.up.and.down.square",
+            accessibilityDescription: scrollingActionText,
+            iconPointSize: 19
         )
         button.target = self
         button.action = #selector(scrollingScreenshotButtonClicked)
@@ -1021,10 +1037,12 @@ private final class SelectionOverlayView: NSView {
 
     private func makeRecordingButton() -> HUDIconButton {
         let button = HUDIconButton(
-            symbolName: "record.circle",
-            accessibilityDescription: "录屏"
+            symbolName: "circle.fill",
+            accessibilityDescription: "录屏",
+            iconPointSize: 14
         )
         button.target = self
+        button.leadingGap = 8
         button.action = #selector(recordingButtonClicked)
         button.onHoverChange = { [weak self, weak button] isHovering in
             self?.setHUDTooltip(isHovering ? "录屏" : nil, anchorView: button)
@@ -1229,7 +1247,7 @@ private final class SelectionOverlayView: NSView {
         if button.isPrimaryAction {
             return .white
         }
-        if button.accessibilityLabel() == "停止录制" {
+        if button.action == #selector(recordingButtonClicked) || button.action == #selector(stopRecordingButtonClicked) {
             return .systemRed
         }
         return theme.foregroundColor
@@ -1336,8 +1354,9 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
+        let delay: UInt64 = recordingHUDMode == .screenshot ? 350_000_000 : 900_000_000
         pendingTooltipTask = Task { [weak self, weak anchorView] in
-            try? await Task.sleep(nanoseconds: 900_000_000)
+            try? await Task.sleep(nanoseconds: delay)
             guard !Task.isCancelled else {
                 return
             }
@@ -1930,7 +1949,7 @@ private final class SelectionOverlayView: NSView {
         (
             buttonWidth: buttonWidth,
             hoverDiameter: HUDIconButton.hoverDiameter,
-            screenshotModeWidth: makeScreenshotModeButtons().reduce(modeViewHorizontalPadding * 2) { $0 + $1.preferredHUDWidth }
+            screenshotModeWidth: makeScreenshotModeButtons().reduce(modeViewHorizontalPadding * 2) { $0 + $1.leadingGap + $1.preferredHUDWidth }
         )
     }
 
@@ -2827,6 +2846,7 @@ private final class HUDIconButton: NSButton {
     let symbolName: String
     let showsSlashOverlay: Bool
     let iconPointSize: CGFloat
+    var leadingGap: CGFloat = 0
     var preferredHUDWidth: CGFloat = 36
     var isPrimaryAction = false {
         didSet {
