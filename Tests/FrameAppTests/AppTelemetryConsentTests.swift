@@ -3,7 +3,43 @@ import XCTest
 
 final class AppTelemetryConsentTests: XCTestCase {
     @MainActor
-    func testWelcomeSharingDefaultsToOnOnlyForStoreBuildsAndRespectsSavedChoice() throws {
+    func testOnlyWebsiteProductionBypassesStoreVerification() {
+        XCTAssertEqual(AppTelemetry.route(bundleID: "dev.deweyou.dewshot", website: true), .website)
+        XCTAssertEqual(AppTelemetry.route(bundleID: "dev.deweyou.dewshot", website: false), .store)
+        XCTAssertEqual(AppTelemetry.route(bundleID: "dev.deweyou.dewshot.dev", website: true), .development)
+        XCTAssertEqual(AppTelemetry.route(bundleID: "unknown", website: true), .disabled)
+        XCTAssertEqual(AppTelemetry.route(bundleID: nil, website: false), .disabled)
+    }
+
+    func testDragLatencyCountsOldestPendingEventAndReportsPeakOnce() {
+        var latency = SelectionDragLatency()
+        latency.enqueue(1)
+        latency.enqueue(1.04)
+        XCTAssertNil(latency.didDraw(at: 1.0625))
+        latency.enqueue(5)
+        XCTAssertNil(latency.finish(kind: "move"))
+        XCTAssertEqual(latency.didDraw(at: 5.01), .init(kind: "move", peakMilliseconds: 62))
+        XCTAssertNil(latency.didDraw(at: 6))
+        XCTAssertNil(latency.finish(kind: "create"))
+        latency.enqueue(8)
+        XCTAssertNil(latency.didDraw(at: 7))
+        XCTAssertNil(latency.finish(kind: "resize"))
+        latency.enqueue(10)
+        XCTAssertNil(latency.didDraw(at: 10.125))
+        XCTAssertEqual(latency.finish(kind: "create"), .init(kind: "create", peakMilliseconds: 125))
+    }
+
+    @MainActor
+    func testDragBucketsDistinguishShortDelaysWithoutChangingOtherTimers() {
+        XCTAssertEqual(AppTelemetry.durationBucket(7, drag: true), "lt_8")
+        XCTAssertEqual(AppTelemetry.durationBucket(16, drag: true), "lt_33")
+        XCTAssertEqual(AppTelemetry.durationBucket(1000, drag: true), "ge_1000")
+        XCTAssertEqual(AppTelemetry.durationBucket(16, drag: false), "lt_100")
+        XCTAssertEqual(AppTelemetry.durationBucket(10000, drag: false), "ge_10000")
+    }
+
+    @MainActor
+    func testWelcomeSharingDefaultsToOnOnlyForProductionBundleAndRespectsSavedChoice() throws {
         let suite = "WelcomeSharingTests.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }

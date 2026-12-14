@@ -7,6 +7,7 @@
 - History opens, filters, and scrolls faster.
 - Change your theme, shortcuts, and save location directly in the redesigned Settings window.
 
+- Restore optional usage and diagnostics reporting for website builds and measure selection responsiveness.
 - Start a new selection on another display without a separate click.
 - Make selection previews respond sooner and reduce redraws when dragging across multiple displays.
 

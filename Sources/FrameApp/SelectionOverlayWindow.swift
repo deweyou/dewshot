@@ -378,6 +378,7 @@ private final class SelectionOverlayView: NSView {
     private var isScreenSelected = false
     private var pendingScreenClick = false
     private var pointerDidDrag = false
+    private var dragLatency = SelectionDragLatency()
     private var cornerLuminances: [CGFloat?] = []
     private var contrastRect: CGRect?
     private(set) var contrastTask: Task<Void, Never>?
@@ -527,6 +528,7 @@ private final class SelectionOverlayView: NSView {
         windowCandidate = nil
         pendingAutoWindowClickCandidate = nil
         pendingScreenClick = false
+        dragLatency = SelectionDragLatency()
         dragOperation = nil
         updateMetrics()
         needsDisplay = true
@@ -591,6 +593,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        dragLatency = SelectionDragLatency()
         handleMouseDown(
             at: clampedPoint(event.locationInWindow),
             clickCount: event.clickCount,
@@ -603,11 +606,26 @@ private final class SelectionOverlayView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if AppTelemetry.canMeasureDrag, dragOperation != nil {
+            dragLatency.enqueue(event.timestamp)
+        }
         handleMouseDragged(at: clampedPoint(event.locationInWindow))
     }
 
     override func mouseUp(with event: NSEvent) {
+        let operation = dragOperation
         handleMouseUp()
+        guard pointerDidDrag, displayedLocalRect != nil, let operation else {
+            dragLatency = SelectionDragLatency()
+            return
+        }
+        reportDrag(dragLatency.finish(kind: operation.kind))
+    }
+
+    private func reportDrag(_ sample: SelectionDragLatency.Sample?) {
+        if let sample {
+            AppTelemetry.selectionDrag(kind: sample.kind, peakMilliseconds: sample.peakMilliseconds)
+        }
     }
 
     private func handleMouseDown(
@@ -794,6 +812,9 @@ private final class SelectionOverlayView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         drawSelection(sample: ScreenLuminanceSampler.readQuartzLuminance(in:))
+        if dragLatency.awaitingDraw {
+            reportDrag(dragLatency.didDraw(at: ProcessInfo.processInfo.systemUptime))
+        }
     }
 
     func drawSelection(sample: @escaping @Sendable (CGRect) -> CGFloat?) {
@@ -2421,7 +2442,51 @@ private let escapeKeyCode: UInt16 = 53
 private let returnKeyCode: UInt16 = 36
 private let keypadEnterKeyCode: UInt16 = 76
 
+struct SelectionDragLatency {
+    struct Sample: Equatable {
+        let kind: String
+        let peakMilliseconds: Int64
+    }
+
+    private var pending: TimeInterval?
+    private var peak: Int64?
+    private var finishedKind: String?
+    var awaitingDraw: Bool { pending != nil }
+
+    // Several mouse events can share one AppKit draw. Time the oldest outstanding update.
+    mutating func enqueue(_ timestamp: TimeInterval) {
+        if pending == nil, timestamp > 0 { pending = timestamp }
+    }
+
+    mutating func didDraw(at uptime: TimeInterval) -> Sample? {
+        guard let pending else { return nil }
+        self.pending = nil
+        if uptime >= pending {
+            peak = max(peak ?? 0, Int64((uptime - pending) * 1000))
+        }
+        guard let finishedKind else { return nil }
+        return finish(kind: finishedKind)
+    }
+
+    mutating func finish(kind: String) -> Sample? {
+        if awaitingDraw {
+            finishedKind = kind
+            return nil
+        }
+        defer { self = SelectionDragLatency() }
+        return peak.map { Sample(kind: kind, peakMilliseconds: $0) }
+    }
+}
+
 private enum SelectionDragOperation {
+    var kind: String {
+        switch self {
+        case .create: "create"
+        case .move: "move"
+        case .resize: "resize"
+        }
+    }
+
     case create(startPoint: CGPoint, ratio: SelectionAspectRatio?)
     case move(startRect: CGRect, startPoint: CGPoint)
     case resize(handle: SelectionHandle, startRect: CGRect, ratio: SelectionAspectRatio?)

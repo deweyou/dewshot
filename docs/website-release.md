@@ -7,6 +7,7 @@ DewShot 只通过官网分发。从发布 Mac 运行 `release` skill，在本机
 1. 用 `gh release list` 和官网版本清单定位上一正式官网版本。核对 tag、提交、完整 diff 和关联 PR。首发说明采用的比较起点。在发布分支更新 `Sources/FrameCore/FrameVersion.swift` 的版本和 build，并起草仓库 `CHANGELOG.md` 与官网中英文更新日志。
 2. 按完整产品版本号命名新发布分支 `release/X.Y.Z`，例如 `release/1.0.0`。提交并推送首批内容后，使用 `gh pr list` 查重，再用 `gh pr create --draft` 建立指向 `main` 的 Draft PR。正文记录候选 SHA、版本、build、CI、产物和验收结果。发布期间继续更新这条 PR。
 3. 用 `gh pr checks` 核对候选 SHA 对应的 CI。数字 build 在官网候选间递增，Sparkle 按 `CFBundleVersion` 比较版本。重试前先核对已有 SHA 和产物。复用同一候选时沿用原 build，修改出包内容后分配下一号。沿用 production bundle ID `dev.deweyou.dewshot`，并核对包的遥测配置与官网隐私说明。
+   官网打包需要 `.local/telemetry/` 或 `FRAME_TELEMETRY_ROOT` 中的 `GoogleService-production.plist` 和 `sentry-production.txt`。缺失或项目不匹配会阻止打包。验收时检查签名包的 `FrameWebsiteDistribution` 为真，资源仅含生产环境的遥测配置。详见[开发指南](development.md#usage-analytics-and-diagnostics)。
 
 ## 确认更新日志
 
