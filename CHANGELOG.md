@@ -7,6 +7,7 @@
 - History opens, filters, and scrolls faster.
 - Change your theme, shortcuts, and save location directly in the redesigned Settings window.
 
+- Start a new selection on another display without a separate click.
 - Make selection previews respond sooner and reduce redraws when dragging across multiple displays.
 
 - Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.

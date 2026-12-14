@@ -1275,6 +1275,50 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
+    func testFirstDragOnInactiveDisplayReplacesRememberedSelection() throws {
+        let app = NSApplication.shared
+        let screens = NSScreen.screens
+        guard screens.count >= 2 else { throw XCTSkip("Requires two displays") }
+        let original = CGRect(x: screens[0].frame.minX + 40, y: screens[0].frame.minY + 40, width: 240, height: 160)
+        let controller = SelectionOverlayController(
+            rememberedSelectionProvider: { RememberedSelection(selection: SelectionCapture(rect: original, kind: .region), recordedAt: $0) },
+            persistRememberedSelection: { _ in }
+        )
+        let existing = Set(app.windows.map(ObjectIdentifier.init))
+        let result = CompletionBox()
+        controller.startSelection { result.completion = $0 }
+        defer { controller.cancelSelection() }
+        let destination = screens[1].frame
+        let window = try XCTUnwrap(app.windows.first {
+            $0.isVisible && $0.level == .screenSaver && !existing.contains(ObjectIdentifier($0)) && $0.frame == destination
+        })
+        XCTAssertFalse(window.isKeyWindow)
+        func mouse(_ type: NSEvent.EventType, _ location: CGPoint) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
+            ))
+        }
+        let start = CGPoint(x: 90, y: 100)
+        let end = CGPoint(x: 270, y: 200)
+        let target = try XCTUnwrap(window.contentView?.hitTest(start))
+        let down = try mouse(.leftMouseDown, start)
+        XCTAssertTrue(target.acceptsFirstMouse(for: down))
+        window.sendEvent(down)
+        window.sendEvent(try mouse(.leftMouseDragged, end))
+        window.sendEvent(try mouse(.leftMouseUp, end))
+        target.keyDown(with: try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: end, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
+            isARepeat: false, keyCode: 36
+        )))
+        guard case let .capture(selection) = result.completion else { return XCTFail("Expected a region on B") }
+        XCTAssertEqual(selection, SelectionCapture(
+            rect: CGRect(x: destination.minX + 90, y: destination.minY + 100, width: 180, height: 100), kind: .region
+        ))
+    }
+
+    @MainActor
     func testCancelSelectionReleasesOverlayView() throws {
         let application = NSApplication.shared
         let controller = SelectionOverlayController(

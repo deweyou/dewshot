@@ -1,5 +1,11 @@
 # Overlay Interactions
 
+A first drag on another display starts a new region without an activation
+click. A single click or movement below the drag threshold keeps the previous
+selection. Moving an existing region stays within its original display.
+Use the same `selection_drag` timing for new regions on any display. No display
+identifier or separate display-switch event is needed.
+
 ```mermaid
 flowchart TD
     Start["Overlay starts"] --> Restored["Valid remembered selection: restore"]

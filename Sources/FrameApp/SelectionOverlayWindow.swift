@@ -463,6 +463,11 @@ private final class SelectionOverlayView: NSView {
         nil
     }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        // A drag can start on any display while another overlay is key.
+        !isDelayCountdownActive && !isActiveRecordingHUD
+    }
+
     override var acceptsFirstResponder: Bool {
         true
     }
