@@ -41,7 +41,8 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   with the handles.
 - Group screenshot style, recording mouse hints, and OCR languages under Capture.
   Put the save folder, clipboard, and preview delay under After Capture. Display
-  the abbreviated save path and offer reset for custom locations.
+  the abbreviated save path on one line with middle truncation. Open the folder
+  chooser from the whole row. Give custom locations a separate reset icon.
 - Use inline shortcut recorders. Accept a letter or number with Command,
   Option, or Control, with Shift available as an additional modifier. Reject
   duplicates within DewShot and enabled macOS shortcuts before saving. Use

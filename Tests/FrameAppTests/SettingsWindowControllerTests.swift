@@ -55,16 +55,6 @@ final class SettingsWindowControllerTests: XCTestCase {
         ])
     }
 
-    func testSaveLocationSettingsUseCompactSummaryRow() {
-        XCTAssertTrue(SettingsSaveLocationMetrics.usesSummaryRow)
-        XCTAssertFalse(SettingsSaveLocationMetrics.opensChooserFromSummary)
-        XCTAssertFalse(SettingsSaveLocationMetrics.showsFinderAction)
-        XCTAssertFalse(SettingsSaveLocationMetrics.showsFolderName)
-        XCTAssertTrue(SettingsSaveLocationMetrics.showsResetOnlyForCustomLocation)
-        XCTAssertFalse(SettingsSaveLocationMetrics.usesNestedControlBackground)
-        XCTAssertFalse(SettingsSaveLocationMetrics.usesSeparateRevealBox)
-    }
-
     func testSaveLocationSummaryUsesAbbreviatedPathForDefaultDirectory() {
         let homeURL = URL(fileURLWithPath: "/Users/deweyou", isDirectory: true)
         let desktopURL = homeURL.appendingPathComponent("Desktop", isDirectory: true)
@@ -77,6 +67,8 @@ final class SettingsWindowControllerTests: XCTestCase {
 
         XCTAssertEqual(summary.path, "~/Desktop")
         XCTAssertTrue(summary.isDefaultLocation)
+        XCTAssertFalse(summary.canReset(isSandboxed: false))
+        XCTAssertTrue(summary.canReset(isSandboxed: true))
     }
 
     func testSaveLocationSummaryAbbreviatesCustomDirectoryUnderHome() {
@@ -94,6 +86,8 @@ final class SettingsWindowControllerTests: XCTestCase {
 
         XCTAssertEqual(summary.path, "~/Pictures/Frame Captures")
         XCTAssertFalse(summary.isDefaultLocation)
+        XCTAssertTrue(summary.canReset(isSandboxed: false))
+        XCTAssertTrue(summary.canReset(isSandboxed: true))
     }
 
     func testShortcutRecorderSuspendsGlobalHotKeyWhileRecording() {

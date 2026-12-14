@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Click anywhere on the Save location row to choose a folder. Use the reset icon to restore the default location.
+
 - Use one scrollable Settings page for everyday preferences. Open Capture Toolbar, History, Privacy & Permissions, and About DewShot in the same window. Find updates and support in About DewShot.
 
 - Give each button more room in the toolbar customization list.

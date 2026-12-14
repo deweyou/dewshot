@@ -523,17 +523,21 @@ private struct SaveLocationSettingsRow: View {
     @AppStorage(SettingsStore.screenshotDirectoryKey) private var screenshotDirectoryPath: String?
 
     var body: some View {
-        SettingsControlRow(
-            strings.settingsSaveLocation,
-            subtitle: saveLocation?.path ?? strings.settingsSaveFolderOnFirstSave
+        let location = saveLocation
+        let path = location?.path ?? strings.settingsSaveFolderOnFirstSave
+        let canReset = location?.canReset(isSandboxed: CaptureSaveDirectory.isSandboxed) == true
+
+        SettingsButtonRow(
+            title: strings.settingsSaveLocation,
+            value: path,
+            accessibilityLabel: strings.settingsSaveLocation,
+            resetTitle: canReset ? strings.settingsRestoreDefaultFolder : nil,
+            onReset: onResetScreenshotDirectory
         ) {
-            HStack(spacing: 8) {
-                if let saveLocation, CaptureSaveDirectory.isSandboxed || !saveLocation.isDefaultLocation {
-                    Button(strings.settingsRestoreDefaultFolder, action: onResetScreenshotDirectory)
-                }
-                Button(strings.settingsChooseFolder) { _ = onChooseScreenshotDirectory() }
-            }
+            _ = onChooseScreenshotDirectory()
         }
+        .accessibilityHint(strings.settingsChooseFolder)
+        .help(path)
     }
 
     private var saveLocation: SettingsSaveLocationSummary? {
@@ -619,16 +623,6 @@ enum SettingsShortcutRecorderMetrics {
     static let cornerRadius: CGFloat = 7
 }
 
-enum SettingsSaveLocationMetrics {
-    static let usesSummaryRow = true
-    static let opensChooserFromSummary = false
-    static let showsFinderAction = false
-    static let showsFolderName = false
-    static let showsResetOnlyForCustomLocation = true
-    static let usesNestedControlBackground = false
-    static let usesSeparateRevealBox = false
-}
-
 enum SettingsOCRLanguageMetrics {
     static let usesDisclosure = false
     static let usesSheet = true
@@ -663,6 +657,10 @@ struct SettingsSaveLocationSummary: Equatable {
 
         isDefaultLocation = standardizedURL.path == standardizedDesktopURL.path
         path = Self.abbreviatedPath(for: standardizedURL, homeURL: homeURL)
+    }
+
+    func canReset(isSandboxed: Bool) -> Bool {
+        isSandboxed || !isDefaultLocation
     }
 
     private static let defaultDesktopURL = FileManager.default
@@ -796,6 +794,8 @@ private struct SettingsButtonRow: View {
     let title: String
     let value: String
     let accessibilityLabel: String
+    var resetTitle: String? = nil
+    var onReset: (() -> Void)? = nil
     let action: () -> Void
 
     var body: some View {
@@ -804,13 +804,16 @@ private struct SettingsButtonRow: View {
                 Text(title)
                     .font(.system(size: SettingsTypographyMetrics.rowFontSize, weight: .medium))
                     .foregroundStyle(.primary)
+                    .layoutPriority(1)
 
                 Spacer(minLength: 8)
 
                 Text(value)
                     .font(.system(size: SettingsTypographyMetrics.secondaryFontSize, weight: .medium))
                     .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.trailing)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .padding(.trailing, resetTitle == nil ? 0 : 32)
 
                 settingsChevron("chevron.right")
             }
@@ -820,6 +823,20 @@ private struct SettingsButtonRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
+        .accessibilityValue(value)
+        .overlay(alignment: .trailing) {
+            if let resetTitle, let onReset {
+                Button(action: onReset) {
+                    Label(resetTitle, systemImage: "arrow.counterclockwise")
+                        .labelStyle(.iconOnly)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .help(resetTitle)
+                .padding(.trailing, SettingsGroupMetrics.horizontalPadding + 20)
+            }
+        }
     }
 }
 
@@ -1282,7 +1299,7 @@ private struct TextRecognitionSettingsView: View {
         SettingsButtonRow(
             title: strings.settingsOCRLanguages,
             value: summaryText,
-            accessibilityLabel: "\(strings.settingsOCRLanguages), \(summaryText), \(strings.settingsChooseOCRLanguages)",
+            accessibilityLabel: "\(strings.settingsOCRLanguages), \(strings.settingsChooseOCRLanguages)",
             action: {
                 isShowingOCRLanguageSheet = true
             }
