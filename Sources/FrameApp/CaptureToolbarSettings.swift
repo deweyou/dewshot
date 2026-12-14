@@ -32,9 +32,18 @@ struct CaptureToolbarSettings: View {
                 HStack {
                     heading(strings.toolbarButtonsTitle)
                     Spacer()
-                    Button(strings.captureToolbarReset) { configuration = .init() }
-                        .controlSize(.small)
-                        .disabled(configuration == CaptureToolbarConfiguration())
+                    Button {
+                        configuration = .init()
+                    } label: {
+                        Label(strings.captureToolbarReset, systemImage: "arrow.counterclockwise")
+                            .labelStyle(.iconOnly)
+                            .frame(width: 24, height: 24)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .help(strings.captureToolbarReset)
+                    .accessibilityLabel(strings.captureToolbarReset)
+                    .disabled(configuration == CaptureToolbarConfiguration())
                 }
                 List {
                     ForEach(configuration.order) { action in
