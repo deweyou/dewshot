@@ -174,7 +174,10 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   the user wait through a visible countdown.
 - Active recording freezes the selected rectangle and replaces size editing
   with elapsed recording time. The action group contains stop, restart, and
-  delete; pause/resume is not shown in the first refined recording HUD.
+  delete. Keep these actions icon-only. Use the same untinted Regular Liquid
+  Glass capsule as recording setup, with a 44 pt height, 40 pt circular
+  highlights, and 2 pt leading inset. Keep the stop icon and elapsed time
+  red. Adapt restart and delete icons to the current appearance.
 - During active recording, keep a visible non-interactive mask and selected
   region around the recorded rectangle while allowing desktop apps below it to
   receive mouse and keyboard interaction. Follow the screenshot selection visual

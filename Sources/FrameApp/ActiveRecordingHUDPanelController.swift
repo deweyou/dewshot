@@ -3,9 +3,15 @@ import AppKit
 @MainActor
 final class ActiveRecordingHUDPanelController {
     static let recordingAccentColor = NSColor.systemRed
-    private static let horizontalPadding: CGFloat = 3
-    private static let panelSize = CGSize(width: 175, height: 42)
-    private static let buttonGroupWidth: CGFloat = 108
+    private static let layout = CaptureToolbarLayout.regular
+    private static let buttonGroupWidth = 3 * layout.buttonWidth
+    private static let timerSpacing: CGFloat = 4
+    private static let timerWidth: CGFloat = 54
+    private static let trailingPadding: CGFloat = 10
+    private static let panelSize = CGSize(
+        width: layout.horizontalPadding + buttonGroupWidth + timerSpacing + timerWidth + trailingPadding,
+        height: layout.height
+    )
 
     private let panel = NSPanel(
         contentRect: CGRect(origin: .zero, size: panelSize),
@@ -14,7 +20,7 @@ final class ActiveRecordingHUDPanelController {
         defer: false
     )
     private let rootView = RecordingHUDRootView()
-    private let chromeView = RecordingHUDChromeView()
+    private let chromeView = HUDGlassCapsule(cornerRadius: layout.height / 2)
     private let buttonStackView = NSStackView()
     private let elapsedLabel = NSTextField(labelWithString: "00:00")
     private var onStop: () -> Void = {}
@@ -114,8 +120,17 @@ final class ActiveRecordingHUDPanelController {
         panel.hasShadow
     }
 
-    func chromeColorsForTesting() -> (background: NSColor, border: NSColor) {
-        RecordingHUDChromeView.colorsForTesting()
+    func usesRegularGlassForTesting() -> Bool {
+        chromeView.usesUntintedRegularGlass
+    }
+
+    func buttonFramesForTesting() -> [CGRect] {
+        buttonStackView.arrangedSubviews.map { $0.convert($0.bounds, to: rootView) }
+    }
+
+    func setAppearanceForTesting(_ appearance: NSAppearance) {
+        panel.appearance = appearance
+        refreshPanelRendering()
     }
 
     func rootViewFrameForTesting() -> CGRect {
@@ -127,7 +142,7 @@ final class ActiveRecordingHUDPanelController {
     }
 
     func horizontalPaddingForTesting() -> CGFloat {
-        Self.horizontalPadding
+        Self.layout.horizontalPadding
     }
 
     func buttonObjectIDsForTesting() -> [ObjectIdentifier] {
@@ -147,17 +162,8 @@ final class ActiveRecordingHUDPanelController {
             return false
         }
 
-        switch accessibilityLabel {
-        case "停止录制":
-            stopClicked(button)
-        case "重新开始":
-            restartClicked(button)
-        case "删除录制":
-            deleteClicked(button)
-        default:
-            return false
-        }
-        return true
+        guard button.isEnabled, let action = button.action else { return false }
+        return NSApp.sendAction(action, to: button.target, from: button)
     }
 
     private func configurePanel() {
@@ -199,8 +205,10 @@ final class ActiveRecordingHUDPanelController {
         elapsedLabel.textColor = Self.recordingAccentColor
         elapsedLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        chromeView.addSubview(buttonStackView)
-        chromeView.addSubview(elapsedLabel)
+        let controls = chromeView.controls
+        controls.addSubview(buttonStackView)
+        controls.addSubview(elapsedLabel)
+        rootView.onAppearanceChange = { [weak self] in self?.applyTheme() }
         rootView.chromeView = chromeView
         rootView.addSubview(chromeView)
         panel.contentView = rootView
@@ -211,14 +219,14 @@ final class ActiveRecordingHUDPanelController {
             chromeView.widthAnchor.constraint(equalToConstant: Self.panelSize.width),
             chromeView.heightAnchor.constraint(equalToConstant: Self.panelSize.height),
 
-            buttonStackView.leadingAnchor.constraint(equalTo: chromeView.leadingAnchor, constant: Self.horizontalPadding),
-            buttonStackView.topAnchor.constraint(equalTo: chromeView.topAnchor),
-            buttonStackView.bottomAnchor.constraint(equalTo: chromeView.bottomAnchor),
+            buttonStackView.leadingAnchor.constraint(equalTo: controls.leadingAnchor, constant: Self.layout.horizontalPadding),
+            buttonStackView.topAnchor.constraint(equalTo: controls.topAnchor),
+            buttonStackView.bottomAnchor.constraint(equalTo: controls.bottomAnchor),
             buttonStackView.widthAnchor.constraint(equalToConstant: Self.buttonGroupWidth),
 
-            elapsedLabel.leadingAnchor.constraint(equalTo: buttonStackView.trailingAnchor, constant: 4),
-            elapsedLabel.trailingAnchor.constraint(equalTo: chromeView.trailingAnchor, constant: -10),
-            elapsedLabel.centerYAnchor.constraint(equalTo: chromeView.centerYAnchor),
+            elapsedLabel.leadingAnchor.constraint(equalTo: buttonStackView.trailingAnchor, constant: Self.timerSpacing),
+            elapsedLabel.trailingAnchor.constraint(equalTo: controls.trailingAnchor, constant: -Self.trailingPadding),
+            elapsedLabel.centerYAnchor.constraint(equalTo: controls.centerYAnchor),
         ])
         resizePanelToContent()
     }
@@ -241,7 +249,6 @@ final class ActiveRecordingHUDPanelController {
             action: #selector(stopClicked)
         )
         stopButton.isEnabled = !isStopping
-        stopButton.contentTintColor = isStopping ? .disabledControlTextColor : Self.recordingAccentColor
         buttonStackView.addArrangedSubview(stopButton)
         let restartButton = makeButton(title: "重新开始", symbolName: "arrow.clockwise", action: #selector(restartClicked))
         restartButton.isEnabled = !isStopping
@@ -252,8 +259,18 @@ final class ActiveRecordingHUDPanelController {
             action: #selector(deleteClicked)
         )
         deleteButton.isEnabled = !isStopping
-        deleteButton.contentTintColor = FrameHUDChrome.secondaryIcon
         buttonStackView.addArrangedSubview(deleteButton)
+        applyTheme()
+    }
+
+    private func applyTheme() {
+        let theme = HUDTheme(appearance: rootView.effectiveAppearance)
+        for case let button as HUDIconButton in buttonStackView.arrangedSubviews {
+            let tint = button.action == #selector(stopClicked) ? Self.recordingAccentColor : theme.foregroundColor
+            button.contentTintColor = button.isEnabled ? tint : .disabledControlTextColor
+            button.iconView?.contentTintColor = button.contentTintColor
+            button.hoverColor = theme.hoverColor
+        }
     }
 
     private func resizePanelToContent() {
@@ -275,18 +292,14 @@ final class ActiveRecordingHUDPanelController {
     }
 
     private func makeButton(title: String, symbolName: String, action: Selector) -> NSButton {
-        let button = RecordingHUDButton(
-            image: NSImage(systemSymbolName: symbolName, accessibilityDescription: title) ?? NSImage(),
-            target: self,
-            action: action
-        )
-        button.isBordered = false
-        button.imagePosition = .imageOnly
-        button.imageScaling = .scaleNone
-        button.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
-        button.contentTintColor = HUDChromePalette.deepGlassForegroundColor
+        let button = HUDIconButton(symbolName: symbolName, accessibilityDescription: title, iconPointSize: 16)
+        button.installIcon()
+        button.highlightDiameter = Self.layout.buttonWidth
+        button.target = self
+        button.action = action
         button.toolTip = title
-        button.setAccessibilityLabel(title)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.heightAnchor.constraint(equalToConstant: Self.layout.height).isActive = true
         return button
     }
 
@@ -351,42 +364,14 @@ final class ActiveRecordingHUDPanelController {
     }
 }
 
-private final class RecordingHUDButton: NSButton {
-    override func resetCursorRects() {
-        super.resetCursorRects()
-        if isEnabled {
-            addCursorRect(bounds, cursor: .pointingHand)
-        }
-    }
-}
-
-private final class RecordingHUDChromeView: NSView {
-    override var isOpaque: Bool {
-        false
-    }
-
-    static func colorsForTesting() -> (background: NSColor, border: NSColor) {
-        (HUDChromePalette.deepGlassBackgroundColor, HUDChromePalette.deepGlassBorderColor)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-
-        let path = NSBezierPath(
-            roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
-            xRadius: 20.5,
-            yRadius: 20.5
-        )
-        HUDChromePalette.deepGlassBackgroundColor.setFill()
-        path.fill()
-        HUDChromePalette.deepGlassBorderColor.setStroke()
-        path.lineWidth = 0.5
-        path.stroke()
-    }
-}
-
 private final class RecordingHUDRootView: NSView {
     weak var chromeView: NSView?
+    var onAppearanceChange: (() -> Void)?
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        onAppearanceChange?()
+    }
 
     override var isOpaque: Bool {
         false

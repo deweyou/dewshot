@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use the same Liquid Glass background and circular hover highlights during recording as in recording setup. Stop, restart, and delete stay icon-only.
+
 - Match recording setup to the capture toolbar. Mouse and keyboard controls follow the label setting, and the smaller Start Recording button leaves equal space above, below, and to its left.
 
 - Customize the capture toolbar in Settings → Capture. Hide or reorder buttons and show labels below the icons. With labels on, buttons fit side by side at 40 pt intervals within the 44 pt toolbar.

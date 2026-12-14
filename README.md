@@ -67,8 +67,8 @@ and a letter or number. DewShot checks for known conflicts before saving.
 
 ### Appearance
 
-- In Settings → General, choose Follow System, Light, or Dark. The screenshot
-  toolbar uses Liquid Glass and follows the selected appearance. The Capture pane
+- In Settings → General, choose Follow System, Light, or Dark. The screenshot and
+  recording toolbars use Liquid Glass and follow the selected appearance. The Capture pane
   groups screenshot, recording, and text recognition settings.
 
 ### Start Automatically
