@@ -20,7 +20,9 @@
           "Change your theme, shortcuts, and save location directly in the redesigned Settings window."
         ]
       }
-    }
+    },
+    "publishedAt": "2026-12-14",
+    "githubURL": "https://github.com/deweyou/dewshot/releases/tag/v1.1.0"
   },
   {
     "version": "1.0.1",

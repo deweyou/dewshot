@@ -2,14 +2,6 @@
 
 ## Unreleased
 
-- Redesigned screenshot and recording toolbars with customizable capture buttons.
-- Smoother selection. Drag a selection to another display or draw a new one there.
-- Quickly select a window or display. Start captures and recognize text from the menu bar.
-- History opens, filters, and scrolls faster.
-- Change your theme, shortcuts, and save location directly in the redesigned Settings window.
-
-- Enable optional usage and diagnostics reporting in website builds, including selection response times.
-
 - Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.
 
 - Name new release branches with the full version, such as `release/1.0.0`. Delete website release branches after verifying the merge and published tag.
@@ -36,6 +28,16 @@
 
 - Add a local App Sandbox test build. It asks for a destination folder on first
   save and remembers permission to save screenshots and recordings there.
+
+## 1.1.0 - 2026-12-14
+
+- Redesigned screenshot and recording toolbars with customizable capture buttons.
+- Smoother selection. Drag a selection to another display or draw a new one there.
+- Quickly select a window or display. Start captures and recognize text from the menu bar.
+- History opens, filters, and scrolls faster.
+- Change your theme, shortcuts, and save location directly in the redesigned Settings window.
+
+- Enable optional usage and diagnostics reporting in website builds, including selection response times.
 
 ## 1.0.1 - 2026-12-09
 

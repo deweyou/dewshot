@@ -1,11 +1,17 @@
 {
   "release": {
-    "version": "1.0.1",
-    "build": 7,
-    "downloadURL": "https://github.com/deweyou/dewshot/releases/download/v1.0.1/DewShot-1.0.1-build.7.dmg",
-    "zipURL": "https://github.com/deweyou/dewshot/releases/download/v1.0.1/DewShot-1.0.1-build.7.zip"
+    "version": "1.1.0",
+    "build": 12,
+    "downloadURL": "https://github.com/deweyou/dewshot/releases/download/v1.1.0/DewShot-1.1.0-build.12.dmg",
+    "zipURL": "https://github.com/deweyou/dewshot/releases/download/v1.1.0/DewShot-1.1.0-build.12.zip"
   },
   "previousReleases": [
+    {
+      "version": "1.0.1",
+      "build": 7,
+      "downloadURL": "https://github.com/deweyou/dewshot/releases/download/v1.0.1/DewShot-1.0.1-build.7.dmg",
+      "zipURL": "https://github.com/deweyou/dewshot/releases/download/v1.0.1/DewShot-1.0.1-build.7.zip"
+    },
     {
       "version": "1.0.0",
       "build": 6,

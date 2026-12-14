@@ -4,18 +4,18 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
   <channel>
     <title>DewShot</title>
     <item>
-      <title>1.0.1</title>
-      <pubDate>Wed, 09 Dec 2026 20:35:36 +0800</pubDate>
-      <sparkle:version>7</sparkle:version>
-      <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
+      <title>1.1.0</title>
+      <pubDate>Mon, 14 Dec 2026 17:53:03 +0800</pubDate>
+      <sparkle:version>12</sparkle:version>
+      <sparkle:shortVersionString>1.1.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-      <enclosure url="https://github.com/deweyou/dewshot/releases/download/v1.0.1/DewShot-1.0.1-build.7.zip" length="4571970" type="application/octet-stream" sparkle:edSignature="6eF8iN3xW9Xxo7FP9PjujrK/Un1+MGYWGS98Bg/S4W3ov6ROsSAZaMKnLM/v1g/Rf4Mrm6W4lcWuOk0brRkbBA=="></enclosure>
-      <description xml:lang="en">&lt;p&gt;Fix excessive memory usage.&lt;/p&gt;</description>
-      <description xml:lang="zh-Hans">&lt;p&gt;修复内存占用过大问题。&lt;/p&gt;</description>
+      <enclosure url="https://github.com/deweyou/dewshot/releases/download/v1.1.0/DewShot-1.1.0-build.12.zip" length="4678415" type="application/octet-stream" sparkle:edSignature="OaerbhZsOstRHvgZ+/sxFOuOQxmmlqSSfzATljYH60YHCLzgy0ZnUwOx4V4p25BSKZ7aGTNmy5gDS4Lzwv++Ag=="></enclosure>
+      <description xml:lang="en">&lt;ul&gt;&lt;li&gt;Redesigned screenshot and recording toolbars with customizable capture buttons.&lt;/li&gt;&lt;li&gt;Smoother selection. Drag a selection to another display or draw a new one there.&lt;/li&gt;&lt;li&gt;Quickly select a window or display. Start captures and recognize text from the menu bar.&lt;/li&gt;&lt;li&gt;History opens, filters, and scrolls faster.&lt;/li&gt;&lt;li&gt;Change your theme, shortcuts, and save location directly in the redesigned Settings window.&lt;/li&gt;&lt;/ul&gt;</description>
+      <description xml:lang="zh-Hans">&lt;ul&gt;&lt;li&gt;新版截图和录屏工具栏，支持自定义截图按钮。&lt;/li&gt;&lt;li&gt;框选更流畅，支持跨屏拖动选区，也可直接在另一块屏幕重新框选。&lt;/li&gt;&lt;li&gt;可快速选中窗口或整屏，菜单栏新增截图和文字识别快捷入口。&lt;/li&gt;&lt;li&gt;历史记录打开、筛选和滚动更快。&lt;/li&gt;&lt;li&gt;设置页重新布局，可直接调整主题、快捷键和保存位置。&lt;/li&gt;&lt;/ul&gt;</description>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: JEMNq+81o1DyB6UaMsCTbkDU0nYEI+/FJV8Bhq+UrPAnfmVM1S8p78AA80OsDVFSZAv9JNLOBU8B6TBZXWjvDg==
-length: 1282
+edSignature: M/wT7ACojjKzxFSkA5I7xyFzFyofDGB9X1kEmwUW3zGO9swQxExBmCy+8ozc//tTm9hZzouvlRHu7qkHugn4AQ==
+length: 2176
 -->
