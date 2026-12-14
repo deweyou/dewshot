@@ -101,8 +101,6 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
             field.isSelectable = true
             field.focusRingType = .none
             field.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
-            field.wantsLayer = true
-            field.layer?.cornerRadius = 4
             field.alignment = .left
             field.lineBreakMode = .byClipping
             field.maximumNumberOfLines = 1
@@ -117,7 +115,7 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
         widthField.setAccessibilityLabel(strings.selectionWidth)
         heightField.setAccessibilityLabel(strings.selectionHeight)
         for label in [widthLabel, heightLabel] {
-            label.font = .systemFont(ofSize: 10, weight: .semibold)
+            label.font = .monospacedSystemFont(ofSize: 10, weight: .semibold)
             label.alignment = .center
             label.setAccessibilityElement(false)
             label.translatesAutoresizingMaskIntoConstraints = false
@@ -429,47 +427,9 @@ private enum EditingFinishAction {
 }
 
 private final class HUDSizeTextField: NSTextField {
-    private var hoverArea: NSTrackingArea?
-    private var isHovered = false
-
-    override func updateTrackingAreas() {
-        super.updateTrackingAreas()
-        if let hoverArea { removeTrackingArea(hoverArea) }
-        let area = NSTrackingArea(rect: bounds, options: [.activeAlways, .mouseEnteredAndExited, .inVisibleRect], owner: self)
-        addTrackingArea(area)
-        hoverArea = area
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        isHovered = true
-        updateHighlight()
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        isHovered = false
-        updateHighlight()
-    }
-
-    override func becomeFirstResponder() -> Bool {
-        let accepted = super.becomeFirstResponder()
-        updateHighlight()
-        return accepted
-    }
-
-    override func abortEditing() -> Bool {
-        let aborted = super.abortEditing()
-        updateHighlight()
-        return aborted
-    }
-
-    override func textDidEndEditing(_ notification: Notification) {
-        super.textDidEndEditing(notification)
-        updateHighlight()
-    }
-
-    private func updateHighlight() {
-        let alpha: CGFloat = currentEditor() != nil ? 0.16 : (isHovered ? 0.09 : 0)
-        layer?.backgroundColor = textColor?.withAlphaComponent(alpha).cgColor
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        addCursorRect(bounds, cursor: .iBeam)
     }
 
     override var acceptsFirstResponder: Bool {

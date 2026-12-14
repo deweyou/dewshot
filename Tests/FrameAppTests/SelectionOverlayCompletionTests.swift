@@ -20,7 +20,12 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         }
 
         update(locked: false)
-        let fields = control.subviews.compactMap { $0 as? NSTextField }.filter(\.isEditable)
+        let textFields = control.subviews.compactMap { $0 as? NSTextField }
+        let labels = textFields.filter { !$0.isEditable }
+        XCTAssertEqual(Set(labels.map(\.stringValue)), ["W", "H"])
+        XCTAssertTrue(labels.allSatisfy { $0.font?.isFixedPitch == true })
+        let fields = textFields.filter(\.isEditable)
+        XCTAssertTrue(fields.allSatisfy { !$0.drawsBackground })
         let width = try XCTUnwrap(fields.first { $0.stringValue == "3840" })
         let height = try XCTUnwrap(fields.first { $0.stringValue == "2160" })
         let lock = try XCTUnwrap(control.subviews.first { $0.identifier?.rawValue == "ratio-lock" })

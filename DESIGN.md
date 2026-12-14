@@ -102,7 +102,9 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   Enter, blur, or related control actions; do not apply partial input while the
   user is typing.
 - Stack the editable W and H values in the 110 pt size capsule, with width
-  above height. Align the digits and highlight each input on hover and focus.
+  above height. Use monospaced W and H labels and align the digits.
+  Keep inputs transparent on hover and focus. Show the I-beam pointer
+  and preserve the native insertion point and text selection.
   Place the open or closed padlock and the ratio preset chevron to the right
   of a vertical divider. Use the same layout in recording setup.
 - Shift-drag temporarily behaves like ratio lock, then restores the prior lock
