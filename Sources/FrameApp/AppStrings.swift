@@ -76,10 +76,16 @@ struct AppStrings {
         language == .zhHans ? "联系支持" : "Contact Support"
     }
 
+    var selectionWidth: String { language == .zhHans ? "宽度" : "Width" }
+    var selectionHeight: String { language == .zhHans ? "高度" : "Height" }
+    var lockAspectRatio: String { language == .zhHans ? "锁定比例" : "Lock Aspect Ratio" }
+    var unlockAspectRatio: String { language == .zhHans ? "解锁比例" : "Unlock Aspect Ratio" }
+    var aspectRatioPresets: String { language == .zhHans ? "比例预设" : "Aspect Ratio Presets" }
+
     var confirmScreenshotHint: String {
         switch language {
-        case .zhHans: "截图 ↵"
-        case .en: "Capture ↵"
+        case .zhHans: "区域截图 ↵"
+        case .en: "Capture Region ↵"
         }
     }
 
@@ -141,24 +147,20 @@ struct AppStrings {
         }
     }
 
-    var settingsGeneral: String {
-        switch language {
-        case .zhHans: "通用"
-        case .en: "General"
-        }
-    }
+    var captureToolbarTitle: String { language == .zhHans ? "截图启动台" : "Capture Toolbar" }
+    var captureToolbarShowLabels: String { language == .zhHans ? "显示按钮文字" : "Show button labels" }
+    var settingsTheme: String { language == .zhHans ? "主题" : "Theme" }
+    var toolbarButtonsTitle: String { language == .zhHans ? "按钮与排序" : "Buttons and Order" }
+    var toolbarDragHint: String { language == .zhHans ? "拖动调整顺序" : "Drag to reorder" }
+    var toolbarMinimumHint: String { language == .zhHans ? "至少保留一个按钮" : "Keep at least one button visible" }
+    var captureToolbarReset: String { language == .zhHans ? "恢复默认" : "Restore Defaults" }
+    var toolbarMoveUp: String { language == .zhHans ? "上移" : "Move Up" }
+    var toolbarMoveDown: String { language == .zhHans ? "下移" : "Move Down" }
 
     var settingsCapture: String {
         switch language {
         case .zhHans: "捕获"
         case .en: "Capture"
-        }
-    }
-
-    var settingsPreferences: String {
-        switch language {
-        case .zhHans: "偏好"
-        case .en: "Preferences"
         }
     }
 
@@ -202,27 +204,6 @@ struct AppStrings {
         }
     }
 
-    var settingsScreenshot: String {
-        switch language {
-        case .zhHans: "截图"
-        case .en: "Screenshots"
-        }
-    }
-
-    var settingsRecording: String {
-        switch language {
-        case .zhHans: "录屏"
-        case .en: "Recording"
-        }
-    }
-
-    var settingsTextRecognition: String {
-        switch language {
-        case .zhHans: "文字识别"
-        case .en: "Text Recognition"
-        }
-    }
-
     var settingsAutomaticallyCopyCaptures: String {
         switch language {
         case .zhHans: "自动复制到剪贴板"
@@ -255,6 +236,13 @@ struct AppStrings {
         }
     }
 
+    var settingsAfterCapture: String {
+        switch language {
+        case .zhHans: "捕获后"
+        case .en: "After Capture"
+        }
+    }
+
     var settingsPermissions: String {
         switch language {
         case .zhHans: "权限"
@@ -262,17 +250,10 @@ struct AppStrings {
         }
     }
 
-    var settingsHistory: String {
-        switch language {
-        case .zhHans: "历史"
-        case .en: "History"
-        }
-    }
-
     var settingsAbout: String {
         switch language {
-        case .zhHans: "关于"
-        case .en: "About"
+        case .zhHans: "关于 DewShot"
+        case .en: "About DewShot"
         }
     }
 
@@ -408,6 +389,12 @@ struct AppStrings {
         }
     }
 
+    var startRecording: String { language == .zhHans ? "开始录制" : "Start Recording" }
+    var showMouseHints: String { language == .zhHans ? "显示鼠标提示" : "Show Mouse Hints" }
+    var showKeyboardHints: String { language == .zhHans ? "显示键盘提示" : "Show Keyboard Hints" }
+    var mouseHintsCaption: String { language == .zhHans ? "鼠标" : "Mouse" }
+    var keyboardHintsCaption: String { language == .zhHans ? "按键" : "Keys" }
+
     var keyboardHintsPermissionTitle: String {
         switch language {
         case .zhHans: "按键提示需要输入监控权限"
@@ -516,13 +503,6 @@ struct AppStrings {
         }
     }
 
-    var settingsAppearance: String {
-        switch language {
-        case .zhHans: "外观"
-        case .en: "Appearance"
-        }
-    }
-
     var settingsOCRLanguages: String {
         switch language {
         case .zhHans: "OCR 识别语言"
@@ -546,8 +526,8 @@ struct AppStrings {
 
     var settingsRecordingMouseHintColor: String {
         switch language {
-        case .zhHans: "鼠标提示颜色"
-        case .en: "Mouse hint color"
+        case .zhHans: "录屏鼠标提示颜色"
+        case .en: "Recording mouse hint color"
         }
     }
 

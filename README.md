@@ -23,20 +23,22 @@ The website download requires an Apple silicon Mac with macOS 26 or later. Downl
 
 Screenshots and recordings are processed on your Mac. No account is required to use DewShot.
 
-Use Settings → General → Software Updates to check for and install a newer website release. Sharing of feature usage, operation timings, and crash diagnostics is controlled in Settings → Privacy & Permissions.
+Use Settings → About DewShot → Software Updates to check for and install a newer website release. Sharing of feature usage, operation timings, and crash diagnostics is controlled in Settings → Privacy & Permissions.
 
 ## Menu bar and previews
 
+In Settings → Capture Toolbar, drag buttons to reorder them, hide actions you rarely use, or show labels below the icons. The label setting also applies to mouse and keyboard hints in recording setup. Menu commands and shortcuts stay available.
+
 On multiple displays, previews follow the active window's display. Moving the pointer alone leaves them in place.
 By default, DewShot also copies the finished screenshot or recording to the clipboard.
-You can turn this off in Settings → Capture.
+In Settings, use After Capture to turn off automatic copying or choose a save folder. Open History in Settings to change how long captures are kept.
 Corner previews close after 30 seconds by default once the capture has been
 copied or saved in history. Change the delay in the same settings pane.
 The menu keeps Capture Screenshot and Record Screen as separate actions with
 their configured shortcuts. It also has direct entries for full-screen capture,
 delayed screenshots, scrolling screenshots, and text recognition.
 Record Screen defaults to `Command+Shift+R`.
-Customize these shortcuts in General settings with Command, Option, or Control
+Customize these shortcuts in Settings with Command, Option, or Control
 and a letter or number. DewShot checks for known conflicts before saving.
 
 ## What You Can Do
@@ -65,9 +67,9 @@ and a letter or number. DewShot checks for known conflicts before saving.
 
 ### Appearance
 
-- In Settings → General, choose Follow System, Light, or Dark. The screenshot
-  toolbar uses Liquid Glass and follows the selected appearance. The Capture pane
-  groups screenshot, recording, and text recognition settings.
+- In Settings, choose Follow System, Light, or Dark. The screenshot and
+  recording toolbars use Liquid Glass and follow the selected appearance. The Capture group
+  contains screenshot, recording, and text recognition settings.
 
 ### Start Automatically
 

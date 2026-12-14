@@ -8,7 +8,7 @@ import SwiftUI
 @MainActor
 final class SettingsWindowController {
     private var window: NSWindow?
-    private var settingsViewController: SettingsContentViewController?
+    private var presentation: SettingsPresentation?
     private let launchAtLoginService: any LaunchAtLoginServicing
 
     init(launchAtLoginService: any LaunchAtLoginServicing = LaunchAtLoginService()) {
@@ -26,15 +26,17 @@ final class SettingsWindowController {
         onClearCaptureHistory: @escaping @MainActor () throws -> Void
     ) {
         if let window {
-            settingsViewController?.update(strings: strings)
+            if !window.isVisible { presentation?.path = [] }
+            update(strings: strings)
             centerOnActiveScreen(window)
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
         }
 
-        let settingsViewController = SettingsContentViewController(
-            strings: strings,
+        let presentation = SettingsPresentation(strings: strings)
+        let content = SettingsRootView(
+            presentation: presentation,
             onShortcutChange: onShortcutChange,
             onRecordingShortcutChange: onRecordingShortcutChange,
             onShortcutRecordingChange: onShortcutRecordingChange,
@@ -52,32 +54,34 @@ final class SettingsWindowController {
             defer: false
         )
         window.title = strings.settingsTitle
-        window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.titlebarSeparatorStyle = .none
-        window.toolbar = NSToolbar(identifier: "FrameSettings")
         window.toolbarStyle = .unifiedCompact
-        window.minSize = SettingsWindowLayout.minimumSize
         window.isReleasedWhenClosed = false
-        window.contentViewController = settingsViewController
-        window.minSize = SettingsWindowLayout.minimumSize
+        let hostingController = NSHostingController(rootView: content)
+        hostingController.sizingOptions = []
+        window.contentViewController = hostingController
         window.setFrame(NSRect(origin: window.frame.origin, size: SettingsWindowLayout.defaultSize), display: false)
         centerOnActiveScreen(window)
 
         self.window = window
-        self.settingsViewController = settingsViewController
+        self.presentation = presentation
         window.makeKeyAndOrderFront(nil)
         window.minSize = SettingsWindowLayout.minimumSize
         NSApp.activate(ignoringOtherApps: true)
     }
 
     func update(strings: AppStrings) {
-        window?.title = strings.settingsTitle
-        settingsViewController?.update(strings: strings)
+        window?.title = currentDestination?.title(strings: strings) ?? strings.settingsTitle
+        presentation?.strings = strings
     }
 
-    func selectSection(_ section: SettingsSection) {
-        settingsViewController?.selectSection(section)
+    var currentDestination: SettingsDestination? {
+        presentation?.path.last
+    }
+
+    func showHistorySettings() {
+        presentation?.path = [.history]
     }
 
     private func centerOnActiveScreen(_ window: NSWindow) {
@@ -99,42 +103,32 @@ final class SettingsWindowController {
 }
 
 enum SettingsWindowLayout {
-    static let defaultSize = CGSize(width: 752, height: 556)
-    static let minimumSize = CGSize(width: 688, height: 460)
+    static let defaultSize = CGSize(width: 560, height: 680)
+    static let minimumSize = CGSize(width: 500, height: 460)
 
     static func centeredFrame(windowSize: CGSize, visibleFrame: CGRect) -> CGRect {
-        CGRect(
+        let height = min(windowSize.height, visibleFrame.height)
+        return CGRect(
             x: visibleFrame.midX - windowSize.width / 2,
-            y: visibleFrame.midY - windowSize.height / 2,
+            y: visibleFrame.midY - height / 2,
             width: windowSize.width,
-            height: windowSize.height
+            height: height
         )
     }
 }
 
-enum SettingsSection: String, CaseIterable, Identifiable {
-    case general
-    case capture
+enum SettingsDestination: String, Hashable {
+    case toolbar
     case history
     case permissions
-
-    var id: String { rawValue }
+    case about
 
     func title(strings: AppStrings) -> String {
         switch self {
-        case .general: strings.settingsGeneral
-        case .capture: strings.settingsCapture
-        case .history: strings.settingsHistory
+        case .toolbar: strings.captureToolbarTitle
+        case .history: strings.captureHistoryTitle
         case .permissions: strings.settingsPrivacyAndPermissions
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .general: "gearshape"
-        case .capture: "viewfinder"
-        case .history: "clock.arrow.circlepath"
-        case .permissions: "lock"
+        case .about: strings.settingsAbout
         }
     }
 }
@@ -143,79 +137,15 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 @Observable
 private final class SettingsPresentation {
     var strings: AppStrings
-    var section: SettingsSection = .general
+    var path: [SettingsDestination] = []
 
     init(strings: AppStrings) {
         self.strings = strings
     }
 }
 
-@MainActor
-private final class SettingsContentViewController: NSSplitViewController {
-    private let presentation: SettingsPresentation
-
-    init(
-        strings: AppStrings,
-        onShortcutChange: @escaping @MainActor (ScreenshotShortcut) -> Bool,
-        onRecordingShortcutChange: @escaping @MainActor (ScreenshotShortcut?) -> Bool,
-        onShortcutRecordingChange: @escaping @MainActor (Bool) -> Void,
-        onLanguageChange: @escaping @MainActor (AppLanguage) -> Void,
-        onChooseScreenshotDirectory: @escaping @MainActor () -> URL?,
-        onResetScreenshotDirectory: @escaping @MainActor () -> Void,
-        onClearCaptureHistory: @escaping @MainActor () throws -> Void,
-        launchAtLoginService: any LaunchAtLoginServicing
-    ) {
-        let presentation = SettingsPresentation(strings: strings)
-        self.presentation = presentation
-        super.init(nibName: nil, bundle: nil)
-
-        let sidebar = NSSplitViewItem(sidebarWithViewController: NSHostingController(
-            rootView: SettingsSidebar(presentation: presentation)
-        ))
-        sidebar.minimumThickness = 176
-        sidebar.maximumThickness = 200
-        sidebar.preferredThicknessFraction = 0.24
-        sidebar.canCollapse = false
-        sidebar.allowsFullHeightLayout = true
-
-        let detail = NSSplitViewItem(viewController: NSHostingController(
-            rootView: SettingsDetailView(
-                presentation: presentation,
-                onShortcutChange: onShortcutChange,
-                onRecordingShortcutChange: onRecordingShortcutChange,
-                onShortcutRecordingChange: onShortcutRecordingChange,
-                onLanguageChange: onLanguageChange,
-                onChooseScreenshotDirectory: onChooseScreenshotDirectory,
-                onResetScreenshotDirectory: onResetScreenshotDirectory,
-                onClearCaptureHistory: onClearCaptureHistory,
-                launchAtLoginService: launchAtLoginService
-            )
-        ))
-        if #available(macOS 26.0, *) {
-            detail.automaticallyAdjustsSafeAreaInsets = true
-        }
-        splitView.isVertical = true
-        splitView.dividerStyle = .thin
-        addSplitViewItem(sidebar)
-        addSplitViewItem(detail)
-    }
-
-    @available(*, unavailable)
-    required dynamic init?(coder aDecoder: NSCoder) {
-        nil
-    }
-
-    func selectSection(_ section: SettingsSection) {
-        presentation.section = section
-    }
-
-    func update(strings: AppStrings) {
-        presentation.strings = strings
-    }
-}
-
-private struct SettingsDetailView: View {
-    let presentation: SettingsPresentation
+private struct SettingsRootView: View {
+    @Bindable var presentation: SettingsPresentation
     let onShortcutChange: @MainActor (ScreenshotShortcut) -> Bool
     let onRecordingShortcutChange: @MainActor (ScreenshotShortcut?) -> Bool
     let onShortcutRecordingChange: @MainActor (Bool) -> Void
@@ -228,79 +158,124 @@ private struct SettingsDetailView: View {
     private var strings: AppStrings { presentation.strings }
     @State private var automaticallyCopiesCaptures = SettingsStore.automaticallyCopiesCaptures()
     @State private var quickAccessDismissal = SettingsStore.quickAccessDismissal()
+    @State private var toolbarConfiguration = SettingsStore.captureToolbar()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text(presentation.section.title(strings: strings))
-                    .font(.system(size: 24, weight: .semibold))
-                    .accessibilityAddTraits(.isHeader)
-
-                sectionContent
+        NavigationStack(path: $presentation.path) {
+            settingsPage {
+                home
             }
-            .frame(maxWidth: 560, alignment: .leading)
-            .padding(.horizontal, 28)
-            .padding(.top, 16)
-            .padding(.bottom, 24)
-            .frame(maxWidth: .infinity, alignment: .top)
-        }
-        .id(presentation.section)
-        .background {
-            Color(nsColor: .textBackgroundColor).ignoresSafeArea()
+            .navigationTitle(strings.settingsTitle)
+            .navigationDestination(for: SettingsDestination.self) { destination in
+                settingsPage {
+                    detail(destination)
+                }
+                .navigationTitle(destination.title(strings: strings))
+            }
         }
     }
 
-    @ViewBuilder
-    private var sectionContent: some View {
-        switch presentation.section {
-        case .general:
-            GeneralSettingsView(
-                strings: strings,
-                onShortcutChange: onShortcutChange,
-                onRecordingShortcutChange: onRecordingShortcutChange,
-                onShortcutRecordingChange: onShortcutRecordingChange,
-                onChooseScreenshotDirectory: onChooseScreenshotDirectory,
-                onResetScreenshotDirectory: onResetScreenshotDirectory,
-                onLanguageChange: onLanguageChange,
-                launchAtLoginService: launchAtLoginService
-            )
-        case .capture:
+    private func settingsPage(@ViewBuilder content: () -> some View) -> some View {
+        ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                SettingsControlGroup {
-                    SettingsControlRow(
-                        strings.settingsAutomaticallyCopyCaptures,
-                        subtitle: strings.settingsAutomaticallyCopyCapturesDescription
-                    ) {
-                        Toggle(strings.settingsAutomaticallyCopyCaptures, isOn: $automaticallyCopiesCaptures)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                            .onChange(of: automaticallyCopiesCaptures) { _, isEnabled in
-                                SettingsStore.setAutomaticallyCopiesCaptures(isEnabled)
-                            }
-                    }
+                content()
+            }
+            .frame(maxWidth: 560, alignment: .leading)
+            .padding(.horizontal, 22)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity, alignment: .top)
+        }
+        .background(Color(nsColor: .textBackgroundColor))
+    }
 
-                    SettingsControlDivider()
-
-                    SettingsControlRow(strings.settingsQuickAccessDismissal) {
-                        SettingsMenuPicker(
-                            strings.settingsQuickAccessDismissal,
-                            value: strings.settingsQuickAccessDismissalOption(quickAccessDismissal),
-                            selection: $quickAccessDismissal
-                        ) {
-                            ForEach(QuickAccessDismissal.allCases) { dismissal in
-                                Text(strings.settingsQuickAccessDismissalOption(dismissal)).tag(dismissal)
-                            }
-                        }
-                        .onChange(of: quickAccessDismissal) { _, dismissal in
-                            SettingsStore.setQuickAccessDismissal(dismissal)
-                        }
-                    }
-                }
+    @ViewBuilder
+    private var home: some View {
+        GeneralSettingsView(
+            strings: strings,
+            onShortcutChange: onShortcutChange,
+            onRecordingShortcutChange: onRecordingShortcutChange,
+            onShortcutRecordingChange: onShortcutRecordingChange,
+            onLanguageChange: onLanguageChange,
+            launchAtLoginService: launchAtLoginService,
+            openToolbar: { presentation.path = [.toolbar] }
+        )
+        SettingsSectionGroup(title: strings.settingsCapture) {
+            SettingsControlGroup {
                 ScreenshotSettingsView(strings: strings)
+                SettingsControlDivider()
                 RecordingSettingsView(strings: strings)
+                SettingsControlDivider()
                 TextRecognitionSettingsView(strings: strings)
             }
+        }
+        SettingsSectionGroup(title: strings.settingsAfterCapture) {
+            SettingsControlGroup {
+                SaveLocationSettingsRow(
+                    strings: strings,
+                    onChooseScreenshotDirectory: onChooseScreenshotDirectory,
+                    onResetScreenshotDirectory: onResetScreenshotDirectory
+                )
+
+                SettingsControlDivider()
+
+                SettingsControlRow(
+                    strings.settingsAutomaticallyCopyCaptures,
+                    subtitle: strings.settingsAutomaticallyCopyCapturesDescription
+                ) {
+                    Toggle(strings.settingsAutomaticallyCopyCaptures, isOn: $automaticallyCopiesCaptures)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .onChange(of: automaticallyCopiesCaptures) { _, isEnabled in
+                            SettingsStore.setAutomaticallyCopiesCaptures(isEnabled)
+                        }
+                }
+
+                SettingsControlDivider()
+
+                SettingsControlRow(strings.settingsQuickAccessDismissal) {
+                    SettingsMenuPicker(
+                        strings.settingsQuickAccessDismissal,
+                        value: strings.settingsQuickAccessDismissalOption(quickAccessDismissal),
+                        selection: $quickAccessDismissal
+                    ) {
+                        ForEach(QuickAccessDismissal.allCases) { dismissal in
+                            Text(strings.settingsQuickAccessDismissalOption(dismissal)).tag(dismissal)
+                        }
+                    }
+                    .onChange(of: quickAccessDismissal) { _, dismissal in
+                        SettingsStore.setQuickAccessDismissal(dismissal)
+                    }
+                }
+            }
+        }
+
+        SettingsControlGroup {
+            destinationRow(.history)
+            SettingsControlDivider()
+            destinationRow(.permissions)
+            SettingsControlDivider()
+            destinationRow(.about, value: FrameVersion.shortVersion)
+        }
+    }
+
+    private func destinationRow(_ destination: SettingsDestination, value: String = "") -> some View {
+        let title = destination.title(strings: strings)
+        return SettingsButtonRow(title: title, value: value, accessibilityLabel: title) {
+            presentation.path = [destination]
+        }
+        .accessibilityIdentifier("settings.\(destination.rawValue)")
+    }
+
+    @ViewBuilder
+    private func detail(_ destination: SettingsDestination) -> some View {
+        switch destination {
+        case .toolbar:
+            CaptureToolbarSettings(strings: strings, configuration: $toolbarConfiguration)
+                .onChange(of: toolbarConfiguration) { _, configuration in
+                    SettingsStore.setCaptureToolbar(configuration)
+                }
         case .history:
             HistorySettingsView(strings: strings, onClearCaptureHistory: onClearCaptureHistory)
         case .permissions:
@@ -319,57 +294,34 @@ private struct SettingsDetailView: View {
                     .font(.callout)
                     .padding(.leading, SettingsGroupMetrics.horizontalPadding)
             }
-        }
-    }
-}
-
-private struct SettingsSidebar: View {
-    @Bindable var presentation: SettingsPresentation
-
-    var body: some View {
-        List(selection: $presentation.section) {
-            ForEach(SettingsSection.allCases) { section in
-                Label {
-                    Text(section.title(strings: presentation.strings))
-                } icon: {
-                    Image(systemName: section.symbol)
-                        .font(.system(size: 13, weight: .medium))
-                        .frame(width: 18)
-                }
-                .padding(.vertical, 7)
-                .tag(section)
-                .accessibilityIdentifier("settings.section.\(section.rawValue)")
+        case .about:
+            SettingsAboutView()
+            if Bundle.main.object(forInfoDictionaryKey: "FrameWebsiteUpdatesEnabled") as? Bool == true {
+                WebsiteUpdateSettingsView(strings: strings, updater: WebsiteUpdater.shared.updater)
             }
-        }
-        .listStyle(.sidebar)
-        .contentMargins(.top, 10, for: .scrollContent)
-        .scrollContentBackground(.hidden)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            SettingsAboutFooterView()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, 17)
-                .padding(.vertical, 12)
+            SettingsControlGroup {
+                SettingsLinkRow(title: strings.settingsContactSupport, symbol: "envelope",
+                                destination: URL(string: "mailto:deweyou97@gmail.com")!)
+            }
         }
     }
 }
 
 private struct GeneralSettingsView: View {
     let strings: AppStrings
+    let openToolbar: () -> Void
+    @State private var selectedTheme = SettingsStore.appTheme()
     let onShortcutChange: @MainActor (ScreenshotShortcut) -> Bool
     let onRecordingShortcutChange: @MainActor (ScreenshotShortcut?) -> Bool
     let onShortcutRecordingChange: @MainActor (Bool) -> Void
-    let onChooseScreenshotDirectory: @MainActor () -> URL?
-    let onResetScreenshotDirectory: @MainActor () -> Void
     let onLanguageChange: @MainActor (AppLanguage) -> Void
     let launchAtLoginService: any LaunchAtLoginServicing
 
     @State private var selectedLanguage = SettingsStore.appLanguage()
-    @State private var selectedTheme = SettingsStore.appTheme()
     @State private var selectedShortcut = SettingsStore.screenshotShortcut()
     @State private var selectedRecordingShortcut = SettingsStore.recordingShortcut()
     @State private var shortcutErrorText: String?
     @State private var recordingShortcutErrorText: String?
-    @AppStorage(SettingsStore.screenshotDirectoryKey) private var screenshotDirectoryPath: String?
     @State private var launchAtLoginState: LaunchAtLoginSettingState
 
     init(
@@ -377,17 +329,15 @@ private struct GeneralSettingsView: View {
         onShortcutChange: @escaping @MainActor (ScreenshotShortcut) -> Bool,
         onRecordingShortcutChange: @escaping @MainActor (ScreenshotShortcut?) -> Bool,
         onShortcutRecordingChange: @escaping @MainActor (Bool) -> Void,
-        onChooseScreenshotDirectory: @escaping @MainActor () -> URL?,
-        onResetScreenshotDirectory: @escaping @MainActor () -> Void,
         onLanguageChange: @escaping @MainActor (AppLanguage) -> Void,
-        launchAtLoginService: any LaunchAtLoginServicing
+        launchAtLoginService: any LaunchAtLoginServicing,
+        openToolbar: @escaping () -> Void
     ) {
         self.strings = strings
+        self.openToolbar = openToolbar
         self.onShortcutChange = onShortcutChange
         self.onRecordingShortcutChange = onRecordingShortcutChange
         self.onShortcutRecordingChange = onShortcutRecordingChange
-        self.onChooseScreenshotDirectory = onChooseScreenshotDirectory
-        self.onResetScreenshotDirectory = onResetScreenshotDirectory
         self.onLanguageChange = onLanguageChange
         self.launchAtLoginService = launchAtLoginService
         _launchAtLoginState = State(
@@ -397,7 +347,7 @@ private struct GeneralSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            SettingsSectionGroup(title: strings.settingsAppearance) {
+            SettingsSectionGroup(title: strings.settingsTheme) {
                 SettingsThemePicker(strings: strings, selection: $selectedTheme)
                     .onChange(of: selectedTheme) { _, newTheme in
                         SettingsStore.setAppTheme(newTheme)
@@ -405,73 +355,66 @@ private struct GeneralSettingsView: View {
                     }
             }
 
-            SettingsSectionGroup(title: strings.settingsPreferences) {
-                SettingsControlGroup {
-                    SettingsControlRow(strings.settingsLanguage) {
-                        SettingsMenuPicker(
-                            strings.settingsLanguage,
-                            value: selectedLanguage.displayName(strings: strings),
-                            selection: $selectedLanguage
-                        ) {
-                            ForEach(AppLanguage.allCases) { language in
-                                Text(language.displayName(strings: strings))
-                                    .tag(language)
-                            }
-                        }
-                        .onChange(of: selectedLanguage) { _, newLanguage in
-                            SettingsStore.setAppLanguage(newLanguage)
-                            onLanguageChange(newLanguage)
-                        }
-                    }
-
-                    SettingsControlDivider()
-
-                    SettingsControlRow(strings.settingsLaunchAtLogin) {
-                        VStack(alignment: .trailing, spacing: 5) {
-                            Toggle(
-                                "",
-                                isOn: Binding(
-                                    get: { launchAtLoginState.isEnabled },
-                                    set: { isEnabled in
-                                        updateLaunchAtLogin(isEnabled)
-                                    }
-                                )
-                            )
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                            .accessibilityLabel(strings.settingsLaunchAtLogin)
-
-                            if launchAtLoginState.status == .requiresApproval {
-                                Text(strings.settingsLaunchAtLoginRequiresApproval)
-                                    .font(.system(size: SettingsTypographyMetrics.secondaryFontSize))
-                                    .foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                                    .multilineTextAlignment(.trailing)
-                            }
-
-                            if let errorDescription = launchAtLoginState.errorDescription {
-                                Text(strings.settingsLaunchAtLoginUpdateFailed(errorDescription: errorDescription))
-                                    .font(.system(size: SettingsTypographyMetrics.secondaryFontSize))
-                                    .foregroundStyle(Color(nsColor: .systemRed))
-                                    .multilineTextAlignment(.trailing)
-                            }
-                        }
-                    }
-
-                    SettingsControlDivider()
-
-                    SettingsControlRow(
-                        strings.settingsSaveLocation,
-                        subtitle: saveLocation?.path ?? strings.settingsSaveFolderOnFirstSave
+            SettingsControlGroup {
+                SettingsControlRow(strings.settingsLanguage) {
+                    SettingsMenuPicker(
+                        strings.settingsLanguage,
+                        value: selectedLanguage.displayName(strings: strings),
+                        selection: $selectedLanguage
                     ) {
-                        HStack(spacing: 8) {
-                            if let saveLocation, CaptureSaveDirectory.isSandboxed || !saveLocation.isDefaultLocation {
-                                Button(strings.settingsRestoreDefaultFolder, action: onResetScreenshotDirectory)
-                            }
-                            Button(strings.settingsChooseFolder) { _ = onChooseScreenshotDirectory() }
+                        ForEach(AppLanguage.allCases) { language in
+                            Text(language.displayName(strings: strings))
+                                .tag(language)
+                        }
+                    }
+                    .onChange(of: selectedLanguage) { _, newLanguage in
+                        SettingsStore.setAppLanguage(newLanguage)
+                        onLanguageChange(newLanguage)
+                    }
+                }
+
+                SettingsControlDivider()
+
+                SettingsControlRow(strings.settingsLaunchAtLogin) {
+                    VStack(alignment: .trailing, spacing: 5) {
+                        Toggle(
+                            "",
+                            isOn: Binding(
+                                get: { launchAtLoginState.isEnabled },
+                                set: { isEnabled in
+                                    updateLaunchAtLogin(isEnabled)
+                                }
+                            )
+                        )
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                        .accessibilityLabel(strings.settingsLaunchAtLogin)
+
+                        if launchAtLoginState.status == .requiresApproval {
+                            Text(strings.settingsLaunchAtLoginRequiresApproval)
+                                .font(.system(size: SettingsTypographyMetrics.secondaryFontSize))
+                                .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                                .multilineTextAlignment(.trailing)
+                        }
+
+                        if let errorDescription = launchAtLoginState.errorDescription {
+                            Text(strings.settingsLaunchAtLoginUpdateFailed(errorDescription: errorDescription))
+                                .font(.system(size: SettingsTypographyMetrics.secondaryFontSize))
+                                .foregroundStyle(Color(nsColor: .systemRed))
+                                .multilineTextAlignment(.trailing)
                         }
                     }
                 }
+
+                SettingsControlDivider()
+                SettingsButtonRow(
+                    title: strings.captureToolbarTitle,
+                    value: "",
+                    accessibilityLabel: strings.captureToolbarTitle,
+                    action: openToolbar
+                )
+                .accessibilityIdentifier("settings.toolbar")
             }
 
             SettingsSectionGroup(title: strings.settingsShortcuts) {
@@ -534,13 +477,6 @@ private struct GeneralSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            if Bundle.main.object(forInfoDictionaryKey: "FrameWebsiteUpdatesEnabled") as? Bool == true {
-                WebsiteUpdateSettingsView(strings: strings, updater: WebsiteUpdater.shared.updater)
-            }
-            SettingsControlGroup {
-                SettingsLinkRow(title: strings.settingsContactSupport, symbol: "envelope",
-                                destination: URL(string: "mailto:deweyou97@gmail.com")!)
-            }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             launchAtLoginState.refresh(using: launchAtLoginService)
@@ -577,6 +513,31 @@ private struct GeneralSettingsView: View {
 
     private func updateRecordingShortcutValidationFailure(_ failure: ScreenshotShortcutValidationFailure?) {
         recordingShortcutErrorText = failure.map { strings.settingsShortcutRecorderError($0) }
+    }
+}
+
+private struct SaveLocationSettingsRow: View {
+    let strings: AppStrings
+    let onChooseScreenshotDirectory: @MainActor () -> URL?
+    let onResetScreenshotDirectory: @MainActor () -> Void
+    @AppStorage(SettingsStore.screenshotDirectoryKey) private var screenshotDirectoryPath: String?
+
+    var body: some View {
+        let location = saveLocation
+        let path = location?.path ?? strings.settingsSaveFolderOnFirstSave
+        let canReset = location?.canReset(isSandboxed: CaptureSaveDirectory.isSandboxed) == true
+
+        SettingsButtonRow(
+            title: strings.settingsSaveLocation,
+            value: path,
+            accessibilityLabel: strings.settingsSaveLocation,
+            resetTitle: canReset ? strings.settingsRestoreDefaultFolder : nil,
+            onReset: onResetScreenshotDirectory
+        ) {
+            _ = onChooseScreenshotDirectory()
+        }
+        .accessibilityHint(strings.settingsChooseFolder)
+        .help(path)
     }
 
     private var saveLocation: SettingsSaveLocationSummary? {
@@ -628,12 +589,10 @@ enum SettingsGeneralMetrics {
     static let containsLaunchAtLogin = true
     static let containsScreenshotShortcut = true
     static let containsRecordingShortcut = true
-    static let containsSaveLocation = true
 }
 
 enum SettingsScreenshotMetrics {
     static let containsShortcut = false
-    static let containsSaveLocation = false
     static let containsImageWorkspaceSaveCurrentBehavior = false
 }
 
@@ -662,16 +621,6 @@ enum SettingsShortcutRecorderMetrics {
     static let width: CGFloat = 118
     static let minHeight: CGFloat = 28
     static let cornerRadius: CGFloat = 7
-}
-
-enum SettingsSaveLocationMetrics {
-    static let usesSummaryRow = true
-    static let opensChooserFromSummary = false
-    static let showsFinderAction = false
-    static let showsFolderName = false
-    static let showsResetOnlyForCustomLocation = true
-    static let usesNestedControlBackground = false
-    static let usesSeparateRevealBox = false
 }
 
 enum SettingsOCRLanguageMetrics {
@@ -710,6 +659,10 @@ struct SettingsSaveLocationSummary: Equatable {
         path = Self.abbreviatedPath(for: standardizedURL, homeURL: homeURL)
     }
 
+    func canReset(isSandboxed: Bool) -> Bool {
+        isSandboxed || !isDefaultLocation
+    }
+
     private static let defaultDesktopURL = FileManager.default
         .urls(for: .desktopDirectory, in: .userDomainMask)
         .first ?? FileManager.default.homeDirectoryForCurrentUser
@@ -731,7 +684,7 @@ struct SettingsSaveLocationSummary: Equatable {
     }
 }
 
-private struct SettingsControlGroup<Content: View>: View {
+struct SettingsControlGroup<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -742,7 +695,7 @@ private struct SettingsControlGroup<Content: View>: View {
     }
 }
 
-private struct SettingsControlRow<Content: View>: View {
+struct SettingsControlRow<Content: View>: View {
     let title: String
     let subtitle: String?
     @ViewBuilder let content: Content
@@ -841,6 +794,8 @@ private struct SettingsButtonRow: View {
     let title: String
     let value: String
     let accessibilityLabel: String
+    var resetTitle: String? = nil
+    var onReset: (() -> Void)? = nil
     let action: () -> Void
 
     var body: some View {
@@ -849,13 +804,16 @@ private struct SettingsButtonRow: View {
                 Text(title)
                     .font(.system(size: SettingsTypographyMetrics.rowFontSize, weight: .medium))
                     .foregroundStyle(.primary)
+                    .layoutPriority(1)
 
                 Spacer(minLength: 8)
 
                 Text(value)
                     .font(.system(size: SettingsTypographyMetrics.secondaryFontSize, weight: .medium))
                     .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.trailing)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .padding(.trailing, resetTitle == nil ? 0 : 32)
 
                 settingsChevron("chevron.right")
             }
@@ -865,6 +823,20 @@ private struct SettingsButtonRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
+        .accessibilityValue(value)
+        .overlay(alignment: .trailing) {
+            if let resetTitle, let onReset {
+                Button(action: onReset) {
+                    Label(resetTitle, systemImage: "arrow.counterclockwise")
+                        .labelStyle(.iconOnly)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .help(resetTitle)
+                .padding(.trailing, SettingsGroupMetrics.horizontalPadding + 20)
+            }
+        }
     }
 }
 
@@ -874,7 +846,7 @@ private func settingsChevron(_ symbol: String) -> Text {
         .foregroundStyle(.tertiary)
 }
 
-private struct SettingsControlDivider: View {
+struct SettingsControlDivider: View {
     var body: some View {
         Divider()
             .opacity(0.65)
@@ -889,42 +861,38 @@ private struct ScreenshotSettingsView: View {
     @State private var selectedImageWorkspaceSaveCurrentBehavior = SettingsStore.imageWorkspaceSaveCurrentBehavior()
 
     var body: some View {
-        SettingsSectionGroup(title: strings.settingsScreenshot) {
-            SettingsControlGroup {
-                SettingsControlRow(strings.settingsWindowScreenshotDecorationStyle) {
-                    SettingsMenuPicker(
-                        strings.settingsWindowScreenshotDecorationStyle,
-                        value: selectedWindowScreenshotDecorationStyle.displayName(strings: strings),
-                        selection: $selectedWindowScreenshotDecorationStyle
-                    ) {
-                        ForEach(WindowScreenshotDecorationStyle.allCases) { style in
-                            Text(style.displayName(strings: strings))
-                                .tag(style)
-                        }
-                    }
-                    .onChange(of: selectedWindowScreenshotDecorationStyle) { _, style in
-                        SettingsStore.setWindowScreenshotDecorationStyle(style)
+        SettingsControlRow(strings.settingsWindowScreenshotDecorationStyle) {
+            SettingsMenuPicker(
+                strings.settingsWindowScreenshotDecorationStyle,
+                value: selectedWindowScreenshotDecorationStyle.displayName(strings: strings),
+                selection: $selectedWindowScreenshotDecorationStyle
+            ) {
+                ForEach(WindowScreenshotDecorationStyle.allCases) { style in
+                    Text(style.displayName(strings: strings))
+                        .tag(style)
+                }
+            }
+            .onChange(of: selectedWindowScreenshotDecorationStyle) { _, style in
+                SettingsStore.setWindowScreenshotDecorationStyle(style)
+            }
+        }
+
+        if SettingsScreenshotMetrics.containsImageWorkspaceSaveCurrentBehavior {
+            SettingsControlDivider()
+
+            SettingsControlRow(strings.settingsImageWorkspaceSaveCurrentBehavior) {
+                SettingsMenuPicker(
+                    strings.settingsImageWorkspaceSaveCurrentBehavior,
+                    value: strings.imageWorkspaceSaveCurrentBehaviorName(selectedImageWorkspaceSaveCurrentBehavior),
+                    selection: $selectedImageWorkspaceSaveCurrentBehavior
+                ) {
+                    ForEach(ImageWorkspaceSaveCurrentBehavior.allCases, id: \.self) { behavior in
+                        Text(strings.imageWorkspaceSaveCurrentBehaviorName(behavior))
+                            .tag(behavior)
                     }
                 }
-
-                if SettingsScreenshotMetrics.containsImageWorkspaceSaveCurrentBehavior {
-                    SettingsControlDivider()
-
-                    SettingsControlRow(strings.settingsImageWorkspaceSaveCurrentBehavior) {
-                        SettingsMenuPicker(
-                            strings.settingsImageWorkspaceSaveCurrentBehavior,
-                            value: strings.imageWorkspaceSaveCurrentBehaviorName(selectedImageWorkspaceSaveCurrentBehavior),
-                            selection: $selectedImageWorkspaceSaveCurrentBehavior
-                        ) {
-                            ForEach(ImageWorkspaceSaveCurrentBehavior.allCases, id: \.self) { behavior in
-                                Text(strings.imageWorkspaceSaveCurrentBehaviorName(behavior))
-                                    .tag(behavior)
-                            }
-                        }
-                        .onChange(of: selectedImageWorkspaceSaveCurrentBehavior) { _, behavior in
-                            SettingsStore.setImageWorkspaceSaveCurrentBehavior(behavior)
-                        }
-                    }
+                .onChange(of: selectedImageWorkspaceSaveCurrentBehavior) { _, behavior in
+                    SettingsStore.setImageWorkspaceSaveCurrentBehavior(behavior)
                 }
             }
         }
@@ -1286,16 +1254,12 @@ private struct RecordingSettingsView: View {
     @State private var selectedRecordingMouseHintColor = SettingsStore.recordingOptions().mouseHintColor
 
     var body: some View {
-        SettingsSectionGroup(title: strings.settingsRecording) {
-            SettingsControlGroup {
-                SettingsControlRow(strings.settingsRecordingMouseHintColor) {
-                    RecordingMouseHintColorControl(
-                        strings: strings,
-                        selectedColor: $selectedRecordingMouseHintColor,
-                        onChange: updateRecordingMouseHintColor
-                    )
-                }
-            }
+        SettingsControlRow(strings.settingsRecordingMouseHintColor) {
+            RecordingMouseHintColorControl(
+                strings: strings,
+                selectedColor: $selectedRecordingMouseHintColor,
+                onChange: updateRecordingMouseHintColor
+            )
         }
         .onAppear(perform: normalizeRecordingMouseHintColor)
     }
@@ -1332,18 +1296,14 @@ private struct TextRecognitionSettingsView: View {
     @State private var isShowingOCRLanguageSheet = false
 
     var body: some View {
-        SettingsSectionGroup(title: strings.settingsTextRecognition) {
-            SettingsControlGroup {
-                SettingsButtonRow(
-                    title: strings.settingsOCRLanguages,
-                    value: summaryText,
-                    accessibilityLabel: "\(strings.settingsOCRLanguages), \(summaryText), \(strings.settingsChooseOCRLanguages)",
-                    action: {
-                        isShowingOCRLanguageSheet = true
-                    }
-                )
+        SettingsButtonRow(
+            title: strings.settingsOCRLanguages,
+            value: summaryText,
+            accessibilityLabel: "\(strings.settingsOCRLanguages), \(strings.settingsChooseOCRLanguages)",
+            action: {
+                isShowingOCRLanguageSheet = true
             }
-        }
+        )
         .sheet(isPresented: $isShowingOCRLanguageSheet) {
             OCRLanguageSelectionSheet(
                 strings: strings,
@@ -1716,35 +1676,20 @@ private struct RecordingMouseHintColorSwatch: View {
     }
 }
 
-private struct SettingsAboutFooterView: View {
+private struct SettingsAboutView: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(appName)
-                .font(.system(size: 12, weight: .semibold))
-            Text("\(versionText) (\(buildText))")
-                .font(.system(size: SettingsTypographyMetrics.footerFontSize, design: .monospaced))
+        VStack(spacing: 6) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(width: 88, height: 88)
+                .accessibilityHidden(true)
+            Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "DewShot")
+                .font(.title2.bold())
+            Text(FrameVersion.displayName)
                 .foregroundStyle(.secondary)
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(SettingsAboutFooterText.value(appName: appName, version: versionText, build: buildText))
-    }
-
-    private var appName: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "DewShot"
-    }
-
-    private var versionText: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? FrameVersion.shortVersion
-    }
-
-    private var buildText: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? FrameVersion.build
-    }
-}
-
-enum SettingsAboutFooterText {
-    static func value(appName: String, version: String, build: String) -> String {
-        "\(appName) · Version \(version) · Build \(build)"
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
     }
 }
 

@@ -338,7 +338,7 @@ final class AHUDSizeControlTests: XCTestCase {
         editor.replaceCharacters(in: editor.selectedRange, with: "1")
 
         harness.control.update(
-            width: 0,
+            width: 960,
             height: 600,
             maximumWidth: 4096,
             maximumHeight: 2304,
@@ -394,7 +394,7 @@ private final class HUDSizeControlHarness {
     let control: HUDSizeControl
 
     init() {
-        control = HUDSizeControl(frame: CGRect(x: 0, y: 0, width: 127, height: 42))
+        control = HUDSizeControl(frame: CGRect(x: 0, y: 0, width: HUDSizeControl.preferredWidth, height: 42))
         window = TestKeyWindow(
             contentRect: CGRect(x: 0, y: 0, width: 160, height: 64),
             styleMask: [.borderless],
@@ -402,10 +402,11 @@ private final class HUDSizeControlHarness {
             defer: false
         )
 
+        window.isReleasedWhenClosed = false
         window.animationBehavior = .none
         window.contentView = TestContentView(frame: window.contentRect(forFrameRect: window.frame))
         window.contentView?.addSubview(control)
-        control.frame = CGRect(x: 0, y: 0, width: 127, height: 42)
+        control.frame = CGRect(x: 0, y: 0, width: HUDSizeControl.preferredWidth, height: 42)
         window.makeKeyAndOrderFront(nil)
         control.layoutSubtreeIfNeeded()
     }

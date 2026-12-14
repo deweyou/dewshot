@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import FrameApp
 
@@ -20,20 +21,25 @@ final class ActiveRecordingHUDPanelControllerTests: XCTestCase {
 
         XCTAssertEqual(controller.buttonLabelsForTesting(), ["停止录制", "重新开始", "删除录制"])
         XCTAssertEqual(controller.elapsedTextForTesting(), "00:24")
-        XCTAssertEqual(controller.panelSizeForTesting(), CGSize(width: 175, height: 42))
-        XCTAssertEqual(controller.rootViewFrameForTesting(), CGRect(origin: .zero, size: CGSize(width: 175, height: 42)))
-        XCTAssertEqual(controller.chromeViewFrameForTesting(), CGRect(origin: .zero, size: CGSize(width: 175, height: 42)))
-        XCTAssertEqual(controller.panelSizeLimitsForTesting().minSize, CGSize(width: 175, height: 42))
-        XCTAssertEqual(controller.panelSizeLimitsForTesting().maxSize, CGSize(width: 175, height: 42))
-        XCTAssertEqual(controller.panelSizeLimitsForTesting().contentMinSize, CGSize(width: 175, height: 42))
-        XCTAssertEqual(controller.panelSizeLimitsForTesting().contentMaxSize, CGSize(width: 175, height: 42))
-        XCTAssertEqual(controller.horizontalPaddingForTesting(), 3)
+        XCTAssertEqual(controller.panelSizeForTesting(), CGSize(width: 190, height: 44))
+        XCTAssertEqual(controller.rootViewFrameForTesting(), CGRect(origin: .zero, size: CGSize(width: 190, height: 44)))
+        XCTAssertEqual(controller.chromeViewFrameForTesting(), CGRect(origin: .zero, size: CGSize(width: 190, height: 44)))
+        XCTAssertEqual(controller.panelSizeLimitsForTesting().minSize, CGSize(width: 190, height: 44))
+        XCTAssertEqual(controller.panelSizeLimitsForTesting().maxSize, CGSize(width: 190, height: 44))
+        XCTAssertEqual(controller.panelSizeLimitsForTesting().contentMinSize, CGSize(width: 190, height: 44))
+        XCTAssertEqual(controller.panelSizeLimitsForTesting().contentMaxSize, CGSize(width: 190, height: 44))
+        XCTAssertEqual(controller.horizontalPaddingForTesting(), 2)
         XCTAssertFalse(controller.panelHasSystemShadowForTesting())
         XCTAssertEqual(controller.elapsedTextColorForTesting(), ActiveRecordingHUDPanelController.recordingAccentColor)
-        XCTAssertLessThan(controller.chromeColorsForTesting().background.relativeLuminanceForTesting, 0.08)
-        XCTAssertGreaterThanOrEqual(controller.chromeColorsForTesting().background.relativeAlphaForTesting, 0.88)
-        XCTAssertGreaterThan(controller.chromeColorsForTesting().border.relativeLuminanceForTesting, 0.8)
-        XCTAssertGreaterThanOrEqual(controller.chromeColorsForTesting().border.relativeAlphaForTesting, 0.28)
+        if #available(macOS 26.0, *) {
+            XCTAssertTrue(controller.usesRegularGlassForTesting())
+        }
+        XCTAssertEqual(controller.buttonFramesForTesting(), [2, 42, 82].map {
+            CGRect(x: $0, y: 0, width: 40, height: 44)
+        })
+        controller.setAppearanceForTesting(NSAppearance(named: .aqua)!)
+        XCTAssertLessThan(controller.buttonTintColorForTesting(accessibilityLabel: "重新开始")?.relativeLuminanceForTesting ?? 1, 0.3)
+        controller.setAppearanceForTesting(NSAppearance(named: .darkAqua)!)
         XCTAssertEqual(
             controller.buttonTintColorForTesting(accessibilityLabel: "停止录制"),
             ActiveRecordingHUDPanelController.recordingAccentColor
@@ -82,7 +88,7 @@ final class ActiveRecordingHUDPanelControllerTests: XCTestCase {
             delete: {}
         )
 
-        XCTAssertEqual(controller.panelSizeForTesting(), CGSize(width: 175, height: 42))
+        XCTAssertEqual(controller.panelSizeForTesting(), CGSize(width: 190, height: 44))
     }
 
     func testElapsedUpdatesDoNotRecreateButtons() {
@@ -126,9 +132,12 @@ final class ActiveRecordingHUDPanelControllerTests: XCTestCase {
             delete: { didDelete = true }
         )
 
-        XCTAssertTrue(controller.performButtonActionForTesting(accessibilityLabel: "停止录制"))
         XCTAssertTrue(controller.performButtonActionForTesting(accessibilityLabel: "重新开始"))
         XCTAssertTrue(controller.performButtonActionForTesting(accessibilityLabel: "删除录制"))
+        XCTAssertTrue(controller.performButtonActionForTesting(accessibilityLabel: "停止录制"))
+        XCTAssertFalse(controller.performButtonActionForTesting(accessibilityLabel: "正在停止"))
+        XCTAssertFalse(controller.performButtonActionForTesting(accessibilityLabel: "重新开始"))
+        XCTAssertFalse(controller.performButtonActionForTesting(accessibilityLabel: "删除录制"))
         XCTAssertTrue(didStop)
         XCTAssertTrue(didRestart)
         XCTAssertTrue(didDelete)
@@ -162,9 +171,5 @@ private extension NSColor {
         return 0.2126 * color.redComponent
             + 0.7152 * color.greenComponent
             + 0.0722 * color.blueComponent
-    }
-
-    var relativeAlphaForTesting: CGFloat {
-        (usingColorSpace(.deviceRGB) ?? self).alphaComponent
     }
 }

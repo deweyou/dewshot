@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Click anywhere on the Save location row to choose a folder. Use the reset icon to restore the default location.
+
+- Use one scrollable Settings page for everyday preferences. Open Capture Toolbar, History, Privacy & Permissions, and About DewShot in the same window. Find updates and support in About DewShot.
+
+- Give each button more room in the toolbar customization list.
+
+- Use the same Liquid Glass background and circular hover highlights during recording as in recording setup. Stop, restart, and delete stay icon-only.
+
+- Match recording setup to the capture toolbar. Mouse and keyboard controls follow the label setting, and the smaller Start Recording button leaves equal space above, below, and to its left.
+
+- Customize the capture toolbar in Settings → Capture Toolbar. Show or hide labels in the row below the preview. Use the round checkboxes to hide buttons and the handles on the right to reorder them. The counterclockwise arrow restores the default toolbar, including the label setting.
+
+- Stack and center the width and height fields in the screenshot and recording setup toolbars. Use monospaced W and H labels and a text cursor over the transparent fields. A padlock shows whether the aspect ratio is locked.
+
+- Open the aspect ratio menu on mouse-down. Its arrow points down as soon as you dismiss the menu or choose a preset.
+
+- Make area and scrolling screenshots easier to distinguish in the selection toolbar. A divider separates recording setup from screenshot actions, and tooltips appear sooner.
+
 - Hide the screenshot size HUD for invalid selections and reject size updates when either dimension is zero.
 
 - Click an unoccupied part of the desktop to select that display when there is no active screenshot selection. Double-click a window to select it, or double-click the desktop to switch from a window to that display.

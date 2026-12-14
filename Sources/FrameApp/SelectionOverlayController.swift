@@ -151,6 +151,7 @@ final class SelectionOverlayController: SelectionOverlayControlling {
         case .recognizeText: strings.captureSelectionPrompt(action: strings.quickAccessOCR)
         case .screenshot, .recordingSetup, .fullScreen: strings.capturePlaceholder
         }
+        let toolbar = SettingsStore.captureToolbar()
         var createdWindows: [SelectionOverlayWindow] = []
         for screen in screens {
             let initialSelection = rememberedSelection.flatMap { selection in
@@ -164,8 +165,7 @@ final class SelectionOverlayController: SelectionOverlayControlling {
                 initialMode: initialMode,
                 showsCenteredHUDWhenEmpty: screen === activeScreen,
                 placeholderText: placeholderText,
-                scrollingActionText: strings.scrollingScreenshotAction,
-                ocrActionText: strings.quickAccessOCR,
+                toolbar: toolbar,
                 strings: strings,
                 selectionKindOnAnotherDisplay: { [weak self] in
                     self?.overlayWindows.first {

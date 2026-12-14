@@ -3,12 +3,17 @@ import FrameCore
 
 @MainActor
 final class HUDSizeControl: NSView, NSTextFieldDelegate {
+    static let preferredWidth: CGFloat = 110
+
     var onWidthCommit: ((Int) -> Void)?
     var onHeightCommit: ((Int) -> Void)?
     var onLockToggle: (() -> Void)?
     var onRatioPreset: ((SelectionAspectRatio) -> Void)?
     var onTooltipChange: ((String?, NSView?) -> Void)?
 
+    private let strings: AppStrings
+    private let widthLabel = NSTextField(labelWithString: "W")
+    private let heightLabel = NSTextField(labelWithString: "H")
     private let widthField = HUDSizeTextField(string: "")
     private let linkButton = HUDSizeButton()
     private let heightField = HUDSizeTextField(string: "")
@@ -25,7 +30,8 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
     private var lastWidthValue = ""
     private var lastHeightValue = ""
 
-    override init(frame frameRect: NSRect) {
+    init(frame frameRect: NSRect = .zero, strings: AppStrings = .current()) {
+        self.strings = strings
         super.init(frame: frameRect)
         configure()
     }
@@ -67,14 +73,20 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
             heightField.stringValue = "\(height)"
         }
 
-        linkButton.image = linkImage(isLocked: isLocked)
+        let lockAction = isLocked ? strings.unlockAspectRatio : strings.lockAspectRatio
+        linkButton.image = NSImage(systemSymbolName: isLocked ? "lock.fill" : "lock.open", accessibilityDescription: lockAction)
+        linkButton.setAccessibilityLabel(lockAction)
+        linkButton.tooltipText = lockAction
+        for label in [widthLabel, heightLabel] {
+            label.textColor = foregroundColor.withAlphaComponent(0.66)
+        }
         [widthField, heightField].forEach { field in
             field.textColor = foregroundColor
         }
         [linkButton, menuButton].forEach { button in
             button.contentTintColor = foregroundColor
         }
-        linkButton.alphaValue = isLocked ? 1 : 0.32
+        linkButton.alphaValue = isLocked ? 1 : 0.8
         return true
     }
 
@@ -88,8 +100,8 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
             field.isEditable = true
             field.isSelectable = true
             field.focusRingType = .none
-            field.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-            field.alignment = .center
+            field.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
+            field.alignment = .left
             field.lineBreakMode = .byClipping
             field.maximumNumberOfLines = 1
             field.delegate = self
@@ -100,13 +112,22 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
         widthField.identifier = NSUserInterfaceItemIdentifier("width")
         heightField.identifier = NSUserInterfaceItemIdentifier("height")
 
+        widthField.setAccessibilityLabel(strings.selectionWidth)
+        heightField.setAccessibilityLabel(strings.selectionHeight)
+        for label in [widthLabel, heightLabel] {
+            label.font = .monospacedSystemFont(ofSize: 10, weight: .semibold)
+            label.alignment = .center
+            label.setAccessibilityElement(false)
+            label.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(label)
+        }
+
         linkButton.target = self
         linkButton.action = #selector(toggleLock)
         linkButton.identifier = NSUserInterfaceItemIdentifier("ratio-lock")
-        linkButton.setAccessibilityLabel("锁定比例")
-        linkButton.tooltipText = "锁定比例"
+        linkButton.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium)
         linkButton.onHoverChange = { [weak self, weak linkButton] isHovering in
-            self?.onTooltipChange?(isHovering ? "锁定比例" : nil, linkButton)
+            self?.onTooltipChange?(isHovering ? linkButton?.tooltipText : nil, linkButton)
         }
         linkButton.isBordered = false
         linkButton.bezelStyle = .regularSquare
@@ -118,25 +139,40 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
 
         configureMenu()
 
+        let divider = NSBox()
+        divider.boxType = .separator
+        divider.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(divider)
+
+        // The digit glyphs sit 1 pt above the center of a 16 pt AppKit text field.
+        let opticalCenterOffset: CGFloat = 1
+        for (label, field, offset) in [(widthLabel, widthField, -8.0), (heightLabel, heightField, 8.0)] {
+            NSLayoutConstraint.activate([
+                label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+                label.widthAnchor.constraint(equalToConstant: 11),
+                label.firstBaselineAnchor.constraint(equalTo: field.firstBaselineAnchor),
+                field.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: 4),
+                field.centerYAnchor.constraint(equalTo: centerYAnchor, constant: offset + opticalCenterOffset),
+                field.widthAnchor.constraint(equalToConstant: 32),
+                field.heightAnchor.constraint(equalToConstant: 16),
+            ])
+        }
+
         NSLayoutConstraint.activate([
-            widthField.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
-            widthField.centerYAnchor.constraint(equalTo: centerYAnchor),
-            widthField.widthAnchor.constraint(equalToConstant: 34),
+            divider.leadingAnchor.constraint(equalTo: widthField.trailingAnchor, constant: 2),
+            divider.centerYAnchor.constraint(equalTo: centerYAnchor),
+            divider.widthAnchor.constraint(equalToConstant: 1),
+            divider.heightAnchor.constraint(equalToConstant: 20),
 
-            linkButton.leadingAnchor.constraint(equalTo: widthField.trailingAnchor, constant: 3),
+            linkButton.leadingAnchor.constraint(equalTo: divider.trailingAnchor, constant: 2),
             linkButton.centerYAnchor.constraint(equalTo: centerYAnchor),
-            linkButton.widthAnchor.constraint(equalToConstant: 17),
-            linkButton.heightAnchor.constraint(equalToConstant: 30),
+            linkButton.widthAnchor.constraint(equalToConstant: 22),
+            linkButton.heightAnchor.constraint(equalToConstant: 32),
 
-            heightField.leadingAnchor.constraint(equalTo: linkButton.trailingAnchor, constant: 3),
-            heightField.centerYAnchor.constraint(equalTo: centerYAnchor),
-            heightField.widthAnchor.constraint(equalToConstant: 34),
-
-            menuButton.leadingAnchor.constraint(equalTo: heightField.trailingAnchor, constant: 3),
-            menuButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -4),
+            menuButton.leadingAnchor.constraint(equalTo: linkButton.trailingAnchor),
             menuButton.centerYAnchor.constraint(equalTo: centerYAnchor),
-            menuButton.widthAnchor.constraint(equalToConstant: 21),
-            menuButton.heightAnchor.constraint(equalToConstant: 34),
+            menuButton.widthAnchor.constraint(equalToConstant: 20),
+            menuButton.heightAnchor.constraint(equalToConstant: 32),
         ])
     }
 
@@ -144,14 +180,15 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
         menuButton.translatesAutoresizingMaskIntoConstraints = false
         menuButton.isBordered = false
         menuButton.identifier = NSUserInterfaceItemIdentifier("ratio-menu")
-        menuButton.setAccessibilityLabel("比例预设")
-        ratioMenu.title = "比例预设"
-        setMenuIcon(isOpen: false, animated: false)
+        menuButton.setAccessibilityLabel(strings.aspectRatioPresets)
+        ratioMenu.title = strings.aspectRatioPresets
+        setRatioMenuExpanded(false)
         menuButton.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9, weight: .regular)
         menuButton.imagePosition = .imageOnly
         menuButton.imageScaling = .scaleProportionallyDown
         menuButton.bezelStyle = .regularSquare
         menuButton.setButtonType(.momentaryChange)
+        menuButton.sendAction(on: .leftMouseDown)
         menuButton.target = self
         menuButton.action = #selector(showRatioMenu)
         addRatioItem(title: "1:1", ratio: .square)
@@ -226,16 +263,64 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
         onLockToggle?()
     }
 
+    private func setRatioMenuExpanded(_ expanded: Bool) {
+        menuButton.image = NSImage(
+            systemSymbolName: expanded ? "chevron.up" : "chevron.down",
+            accessibilityDescription: strings.aspectRatioPresets
+        )
+        menuButton.setAccessibilityExpanded(expanded)
+    }
+
     @objc private func showRatioMenu() {
         finishActiveEditingBeforeControlAction()
-        setMenuIcon(isOpen: true, animated: true)
         window?.makeFirstResponder(window?.contentView)
+        setRatioMenuExpanded(true)
+        let observer = observeRatioMenuDismissal()
+        defer {
+            CFRunLoopObserverInvalidate(observer)
+            setRatioMenuExpanded(false)
+        }
         ratioMenu.popUp(
             positioning: nil,
             at: CGPoint(x: menuButton.bounds.minX, y: menuButton.bounds.maxY + 10),
             in: menuButton
         )
-        setMenuIcon(isOpen: false, animated: true)
+    }
+
+    // NSMenu consumes events in its tracking loop and returns from popUp only
+    // after fading out. Reflect dismissal without intercepting menu input.
+    private func observeRatioMenuDismissal() -> CFRunLoopObserver {
+        let openedAt = ProcessInfo.processInfo.systemUptime
+        let phases = CFRunLoopActivity.beforeSources.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
+        let observer = CFRunLoopObserverCreateWithHandler(nil, phases, true, 0) {
+            [weak self] observer, _ in
+            MainActor.assumeIsolated {
+                guard let self, let event = NSApp.currentEvent, event.timestamp > openedAt else { return }
+                guard Self.dismissesRatioMenu(
+                    event.type,
+                    inOverlay: event.window == nil || event.window === self.window,
+                    keyCode: event.type == .keyDown || event.type == .keyUp ? event.keyCode : nil
+                ) else { return }
+                self.setRatioMenuExpanded(false)
+                CFRunLoopObserverInvalidate(observer)
+            }
+        }!
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, CFRunLoopMode(RunLoop.Mode.eventTracking.rawValue as CFString))
+        return observer
+    }
+
+    static func dismissesRatioMenu(_ type: NSEvent.EventType, inOverlay: Bool, keyCode: UInt16? = nil) -> Bool {
+        switch type {
+        case .leftMouseDown, .rightMouseDown:
+            return inOverlay
+        case .leftMouseUp:
+            // Ignore the release of the click that opened the menu.
+            return !inOverlay
+        case .keyDown, .keyUp:
+            return keyCode == 53 || keyCode == 36 || keyCode == 76
+        default:
+            return false
+        }
     }
 
     @objc private func selectRatio(_ sender: NSMenuItem) {
@@ -361,56 +446,6 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
         activeEditingDimension == dimension
     }
 
-    private func linkImage(isLocked: Bool) -> NSImage? {
-        let image = NSImage(size: CGSize(width: 12, height: 12), flipped: false) { rect in
-            NSColor.black.setStroke()
-
-            let strokeWidth: CGFloat = 1.35
-            let linkSize = isLocked ? CGSize(width: 6.2, height: 4.2) : CGSize(width: 5.0, height: 4.2)
-            let leftX = isLocked ? rect.midX - 5.0 : rect.midX - 5.6
-            let rightX = isLocked ? rect.midX - 1.2 : rect.midX + 0.6
-            let leftRect = CGRect(
-                x: leftX,
-                y: rect.midY - linkSize.height / 2,
-                width: linkSize.width,
-                height: linkSize.height
-            )
-            let rightRect = CGRect(
-                x: rightX,
-                y: rect.midY - linkSize.height / 2,
-                width: linkSize.width,
-                height: linkSize.height
-            )
-
-            for linkRect in [leftRect, rightRect] {
-                let path = NSBezierPath(roundedRect: linkRect, xRadius: linkSize.height / 2, yRadius: linkSize.height / 2)
-                path.lineWidth = strokeWidth
-                path.stroke()
-            }
-
-            return true
-        }
-        image.isTemplate = true
-        image.accessibilityDescription = isLocked ? "比例联动" : "自由比例"
-        return image
-    }
-
-    private func setMenuIcon(isOpen: Bool, animated: Bool) {
-        if animated {
-            menuButton.wantsLayer = true
-            let transition = CATransition()
-            transition.type = .fade
-            transition.duration = 0.14
-            transition.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            menuButton.layer?.add(transition, forKey: "ratio-menu-icon")
-        }
-
-        menuButton.image = NSImage(
-            systemSymbolName: isOpen ? "chevron.up" : "chevron.down",
-            accessibilityDescription: "比例预设"
-        )
-    }
-
     func cancelEditing() {
         if let editingDimension {
             field(for: editingDimension).stringValue = editingOriginalValue
@@ -425,6 +460,11 @@ private enum EditingFinishAction {
 }
 
 private final class HUDSizeTextField: NSTextField {
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        addCursorRect(bounds, cursor: .iBeam)
+    }
+
     override var acceptsFirstResponder: Bool {
         true
     }

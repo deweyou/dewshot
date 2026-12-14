@@ -26,20 +26,23 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 
 ## Settings
 
-- Use a compact sidebar with General, Capture, History, and Permissions.
-  Use small symbols and give each label vertical space. Capture groups
-  screenshots, recording, and text recognition. Use an AppKit
-  split-view sidebar that extends into the window chrome. Let macOS render its
-  material and row selection. Place the page heading and controls on a solid
-  detail surface, with safe-area insets around the window controls and sidebar.
-- Give each pane one clear heading. Use lightly shaded groups, quiet dividers,
-  system typography, and a shared trailing edge for native controls. Place
-  supporting details beneath their row labels. Put version and build metadata
-  near the bottom of the sidebar.
-- In General, show small previews for Follow System, Light, and Dark and mark the
-  active appearance on its preview. Keep language, launch at login, the save folder, and
-  capture shortcuts in General. Display the abbreviated save path and offer
-  reset only for custom locations.
+- Use a 560 × 680 pt scrollable Settings window with one main page. Keep theme
+  previews, language, launch at login, shortcuts, Capture, and After Capture
+  on this page. Use lightly shaded groups, quiet dividers, system typography,
+  and a shared trailing edge for controls.
+- Open Capture Toolbar, History, Privacy & Permissions, and About DewShot in the
+  same window. Use the native back button to return to the main page. Link
+  directly to History from the History window. Keep version information,
+  website updates, and support in About DewShot.
+- Mark the active theme on its preview. Put the Capture Toolbar row below
+  Launch at Login. On the toolbar page, give the label switch its own row below
+  the preview. Edit button visibility and order in 42 pt rows with circular
+  checkboxes on the left and drag handles on the right. Align the reset icon
+  with the handles.
+- Group screenshot style, recording mouse hints, and OCR languages under Capture.
+  Put the save folder, clipboard, and preview delay under After Capture. Display
+  the abbreviated save path on one line with middle truncation. Open the folder
+  chooser from the whole row. Give custom locations a separate reset icon.
 - Use inline shortcut recorders. Accept a letter or number with Command,
   Option, or Control, with Shift available as an additional modifier. Reject
   duplicates within DewShot and enabled macOS shortcuts before saving. Use
@@ -88,16 +91,36 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   presets. Avoid adding extra persistent buttons when an inline icon can carry
   the interaction.
 - Place compact action icons on the left and the size readout on the right.
-  Keep both screenshot HUD capsules 42 pt high and describe icon actions with
-  tooltips and accessibility labels. Prefer placing the screenshot HUD outside
+  Keep both screenshot HUD capsules 42 pt high for icons only and 44 pt high
+  with captions. Space labeled button centers 40 pt apart so adjacent 40 pt
+  hover circles touch. Keep a 2 pt inset along each end arc and reserve
+  extra space only for the recording divider.
+  Describe actions with tooltips and accessibility labels.
+  Prefer placing the screenshot HUD outside
   the selection, below when space allows and above for bottom-edge selections.
+- Use a dashed selection rectangle for area capture and a framed vertical
+  arrow for scrolling capture. Show a thin divider before recording setup when
+  it follows all other visible actions. Use the same tint for all six icons
+  and reserve red for Start Recording in setup. Show screenshot tooltips
+  after 350 ms of hover.
+- Default to six icons without captions. In Settings → Capture Toolbar,
+  preview changes to order, visibility and optional captions below the icons.
+  Keep at least one button visible. Preserve the position of hidden buttons
+  and keep direct menu commands and shortcuts available.
 - Size is persistent in screenshot modes. If a mode cannot edit size, disable
   editing rather than hiding or moving the size position.
 - Size editing uses fixed-width numeric fields. Commit edited dimensions on
   Enter, blur, or related control actions; do not apply partial input while the
   user is typing.
-- The ratio lock belongs between width and height, replacing the visual `x`
-  separator. Ratio presets live behind a compact chevron after the size fields.
+- Stack the editable W and H values in the 110 pt size capsule, with width
+  above height. Use monospaced W and H labels and align the digits.
+  Keep inputs transparent on hover and focus. Show the I-beam pointer
+  and preserve the native insertion point and text selection.
+  Place the open or closed padlock and the ratio preset chevron to the right
+  of a vertical divider. Open the preset menu on mouse-down. Point the
+  chevron up while the menu is open and down when closed, without animation.
+  Reset the chevron on dismissal or selection, before the native menu finishes
+  fading out. Use the same layout in recording setup.
 - Shift-drag temporarily behaves like ratio lock, then restores the prior lock
   state when Shift is released.
 - Do not show a persistent confirmation button. Enter confirms; Esc cancels.
@@ -132,8 +155,10 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 ## Recording HUD
 
 - The recording setup inherits the screenshot HUD appearance, with compact
-  controls and delayed tooltips. Keep the primary recording action red with
-  white text.
+  controls and delayed tooltips. Both setup capsules are 44 pt high. Inset
+  the 36 pt red Start Recording capsule by 4 pt and size it to its localized
+  white title. Use adjacent 40 pt mouse and keyboard controls and follow the
+  capture toolbar label preference. Keep MP4/GIF visible in either mode.
 - The screenshot HUD may switch into recording setup without closing the
   selection overlay. Setup controls stay compact and cover start recording,
   MP4/GIF format, cursor visibility, and keyboard hint visibility. The MP4/GIF
@@ -152,7 +177,10 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   the user wait through a visible countdown.
 - Active recording freezes the selected rectangle and replaces size editing
   with elapsed recording time. The action group contains stop, restart, and
-  delete; pause/resume is not shown in the first refined recording HUD.
+  delete. Keep these actions icon-only. Use the same untinted Regular Liquid
+  Glass capsule as recording setup, with a 44 pt height, 40 pt circular
+  highlights, and 2 pt leading inset. Keep the stop icon and elapsed time
+  red. Adapt restart and delete icons to the current appearance.
 - During active recording, keep a visible non-interactive mask and selected
   region around the recorded rectangle while allowing desktop apps below it to
   receive mouse and keyboard interaction. Follow the screenshot selection visual

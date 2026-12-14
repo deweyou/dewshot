@@ -16,7 +16,7 @@ struct SettingsThemePicker: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(strings.settingsAppearance)
+        .accessibilityLabel(strings.settingsTheme)
     }
 }
 

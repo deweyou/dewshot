@@ -19,6 +19,44 @@ final class SettingsStoreTests: XCTestCase {
         super.tearDown()
     }
 
+    func testCaptureToolbarPersistsOrderVisibilityAndLabels() throws {
+        var toolbar = SettingsStore.captureToolbar(defaults: defaults)
+        XCTAssertEqual(toolbar.visible, [.region, .fullScreen, .delayed, .scrolling, .text, .recording])
+        XCTAssertFalse(toolbar.showsLabels)
+        XCTAssertTrue(toolbar.separatesRecording)
+
+        toolbar.move(from: IndexSet(integer: 5), to: 0)
+        toolbar.setVisible(false, for: .fullScreen)
+        toolbar.showsLabels = true
+        SettingsStore.setCaptureToolbar(toolbar, defaults: defaults)
+
+        let reloaded = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        var saved = SettingsStore.captureToolbar(defaults: reloaded)
+        XCTAssertEqual(saved, toolbar)
+        XCTAssertEqual(saved.visible, [.recording, .region, .delayed, .scrolling, .text])
+        XCTAssertFalse(saved.separatesRecording)
+        saved.setVisible(true, for: .fullScreen)
+        saved.move(from: IndexSet(integer: 0), to: 6)
+        XCTAssertEqual(saved.visible, CaptureToolbarAction.allCases)
+
+        SettingsStore.setCaptureToolbar(.init(), defaults: reloaded)
+        XCTAssertEqual(SettingsStore.captureToolbar(defaults: defaults), .init())
+    }
+
+    func testCaptureToolbarRepairsUnknownAndDuplicateActionsAndKeepsOneButton() {
+        defaults.set([
+            "order": ["text", "unknown", "text"],
+            "hidden": CaptureToolbarAction.allCases.map(\.rawValue),
+        ], forKey: "captureToolbar")
+        var toolbar = SettingsStore.captureToolbar(defaults: defaults)
+        XCTAssertEqual(toolbar.visible, [.text, .region, .fullScreen, .delayed, .scrolling, .recording])
+        for action in toolbar.order {
+            toolbar.setVisible(false, for: action)
+        }
+        XCTAssertEqual(toolbar.visible, [.recording])
+        XCTAssertFalse(toolbar.separatesRecording)
+    }
+
     func testLanguageDefaultsToSystem() {
         XCTAssertEqual(SettingsStore.appLanguage(defaults: defaults), .system)
     }

@@ -5,6 +5,68 @@ import XCTest
 
 final class SelectionOverlayCompletionTests: XCTestCase {
     @MainActor
+    func testStackedSizeControlFitsFourDigitsAndKeepsLockIndependent() throws {
+        _ = NSApplication.shared
+        let control = HUDSizeControl(
+            frame: CGRect(x: 0, y: 0, width: HUDSizeControl.preferredWidth, height: 42),
+            strings: AppStrings(language: .zhHans)
+        )
+        func update(locked: Bool) {
+            control.update(
+                width: 3840, height: 2160, maximumWidth: 4096, maximumHeight: 2304,
+                isLocked: locked, foregroundColor: .labelColor
+            )
+            control.layoutSubtreeIfNeeded()
+        }
+
+        update(locked: false)
+        let textFields = control.subviews.compactMap { $0 as? NSTextField }
+        let labels = textFields.filter { !$0.isEditable }
+        XCTAssertEqual(Set(labels.map(\.stringValue)), ["W", "H"])
+        XCTAssertTrue(labels.allSatisfy { $0.font?.isFixedPitch == true })
+        let fields = textFields.filter(\.isEditable)
+        XCTAssertTrue(fields.allSatisfy { !$0.drawsBackground })
+        let width = try XCTUnwrap(fields.first { $0.stringValue == "3840" })
+        let height = try XCTUnwrap(fields.first { $0.stringValue == "2160" })
+        let lock = try XCTUnwrap(control.subviews.first { $0.identifier?.rawValue == "ratio-lock" })
+        XCTAssertEqual(width.frame.minX, height.frame.minX)
+        XCTAssertGreaterThanOrEqual(width.frame.minY, height.frame.maxY)
+        for field in fields {
+            XCTAssertTrue(control.bounds.contains(field.frame))
+            XCTAssertGreaterThanOrEqual(field.frame.width, field.intrinsicContentSize.width)
+            XCTAssertLessThan(field.frame.maxX, lock.frame.minX)
+        }
+        XCTAssertEqual(lock.accessibilityLabel(), "锁定比例")
+        let lockFrame = lock.frame
+        update(locked: true)
+        XCTAssertEqual(lock.accessibilityLabel(), "解锁比例")
+        XCTAssertEqual(lock.frame, lockFrame)
+    }
+
+    @MainActor
+    func testRatioMenuUsesPressInsteadOfRelease() throws {
+        _ = NSApplication.shared
+        let control = HUDSizeControl()
+        let menu = try XCTUnwrap(control.subviews.first { $0.identifier?.rawValue == "ratio-menu" } as? NSButton)
+        XCTAssertFalse(menu.isAccessibilityExpanded())
+        let events = NSEvent.EventTypeMask(rawValue: UInt64(menu.sendAction(on: [])))
+        XCTAssertTrue(events.contains(.leftMouseDown))
+        XCTAssertFalse(events.contains(.leftMouseUp))
+    }
+
+    @MainActor
+    func testRatioMenuResetsOnDismissalButNotOnOpeningReleaseOrNavigation() {
+        XCTAssertFalse(HUDSizeControl.dismissesRatioMenu(.leftMouseUp, inOverlay: true))
+        XCTAssertFalse(HUDSizeControl.dismissesRatioMenu(.leftMouseDown, inOverlay: false))
+        XCTAssertFalse(HUDSizeControl.dismissesRatioMenu(.keyDown, inOverlay: false, keyCode: 125))
+        XCTAssertTrue(HUDSizeControl.dismissesRatioMenu(.leftMouseDown, inOverlay: true))
+        XCTAssertTrue(HUDSizeControl.dismissesRatioMenu(.leftMouseUp, inOverlay: false))
+        XCTAssertTrue(HUDSizeControl.dismissesRatioMenu(.keyDown, inOverlay: true, keyCode: 53))
+        XCTAssertTrue(HUDSizeControl.dismissesRatioMenu(.keyUp, inOverlay: true, keyCode: 53))
+        XCTAssertTrue(HUDSizeControl.dismissesRatioMenu(.keyDown, inOverlay: true, keyCode: 36))
+    }
+
+    @MainActor
     func testSizeControlRejectsZeroWidthOrHeightMetrics() {
         _ = NSApplication.shared
         let control = HUDSizeControl()
@@ -316,7 +378,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
 
         XCTAssertEqual(
             window.hudButtonImageDescriptionsForTesting(),
-            ["crop", "display", "timer", "arrow.up.and.down.text.horizontal", "character.textbox", "record.circle"]
+            ["rectangle.dashed", "display", "timer", "arrow.up.and.down.square", "character.textbox", "record.circle"]
         )
     }
 
@@ -351,8 +413,88 @@ final class SelectionOverlayCompletionTests: XCTestCase {
 
         XCTAssertEqual(metrics.buttonWidth, 36)
         XCTAssertEqual(metrics.hoverDiameter, metrics.buttonWidth)
-        XCTAssertEqual(metrics.screenshotModeWidth, 222)
+        XCTAssertEqual(metrics.screenshotModeWidth, 230)
         XCTAssertTrue(window.hudButtonVisibleTitlesForTesting().isEmpty)
+    }
+
+    @MainActor
+    func testToolbarCaptionsFitBelowIconsInBothLanguages() throws {
+        _ = NSApplication.shared
+        for language in [AppLanguage.zhHans, .en] {
+            let toolbar = CaptureToolbarSample.make(
+                configuration: .init(showsLabels: true),
+                strings: AppStrings(language: language)
+            )
+            toolbar.setFrameSize(toolbar.fittingSize)
+            toolbar.layoutSubtreeIfNeeded()
+            let buttons = toolbar.arrangedSubviews.compactMap { $0 as? NSButton }
+            XCTAssertEqual(buttons.count, CaptureToolbarAction.allCases.count)
+            XCTAssertEqual(buttons.map { $0.frame.midX }, [20, 60, 100, 140, 180, 228])
+            for button in buttons {
+                XCTAssertEqual(button.frame.size, CGSize(width: 40, height: 44))
+                let caption = try XCTUnwrap(button.subviews.compactMap { $0 as? NSTextField }.first)
+                let icon = try XCTUnwrap(button.subviews.compactMap { $0 as? NSImageView }.first)
+                XCTAssertTrue(button.bounds.contains(caption.frame), caption.stringValue)
+                XCTAssertTrue(button.bounds.contains(icon.frame), caption.stringValue)
+                XCTAssertGreaterThanOrEqual(caption.frame.width, caption.intrinsicContentSize.width, caption.stringValue)
+                XCTAssertLessThanOrEqual(icon.frame.maxY, caption.frame.minY, caption.stringValue)
+                XCTAssertGreaterThan(icon.frame.height, caption.frame.height)
+            }
+        }
+    }
+
+    @MainActor
+    func testSingleLabeledButtonFitsCapsuleAndRecordingSetupKeepsHeight() throws {
+        let window = try makeOverlayWindowForTesting(
+            initialGlobalRect: CGRect(x: 40, y: 40, width: 200, height: 100),
+            toolbar: .init(hidden: [.region, .fullScreen, .delayed, .scrolling, .text], showsLabels: true)
+        )
+        XCTAssertEqual(window.hudButtonLayoutMetricsForTesting().screenshotModeWidth, 44)
+        XCTAssertEqual(window.recordingHUDFrameForTesting().height, 44)
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "录屏"))
+        XCTAssertEqual(window.recordingHUDModeForTesting(), "setup")
+        XCTAssertEqual(window.recordingHUDFrameForTesting().height, 44)
+        XCTAssertEqual(window.hudButtonVisibleTitlesForTesting().suffix(2), ["鼠标", "按键"])
+    }
+
+    @MainActor
+    func testCustomToolbarUsesVisibleOrderAndDispatchesLabeledButtons() throws {
+        let completion = CompletionBox()
+        let rect = CGRect(x: 40, y: 40, width: 200, height: 100)
+        let toolbar = CaptureToolbarConfiguration(
+            order: [.recording, .text, .region],
+            hidden: [.delayed, .fullScreen, .scrolling],
+            showsLabels: true
+        )
+        let window = try makeOverlayWindowForTesting(
+            initialGlobalRect: rect,
+            toolbar: toolbar,
+            onComplete: { completion.completion = $0 }
+        )
+        XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["录屏", "识别", "区域"])
+        XCTAssertEqual(window.recordingHUDFrameForTesting().height, 44)
+        XCTAssertEqual(window.hudButtonLayoutMetricsForTesting().screenshotModeWidth, 3 * 40 + 2 * 2)
+        XCTAssertFalse(window.performHUDActionForTesting(accessibilityLabel: "全屏截图"))
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "识别文字"))
+        guard case let .recognizeText(selection) = completion.completion else {
+            return XCTFail("Expected text recognition")
+        }
+        XCTAssertEqual(selection.rect, rect)
+    }
+
+    @MainActor
+    func testHiddenToolbarActionStillWorksInDirectCaptureMode() throws {
+        let completion = CompletionBox()
+        let window = try makeOverlayWindowForTesting(
+            initialGlobalRect: CGRect(x: 40, y: 40, width: 200, height: 100),
+            initialMode: .scrollingScreenshot,
+            toolbar: .init(hidden: [.scrolling]),
+            onComplete: { completion.completion = $0 }
+        )
+        window.confirmSelection()
+        guard case .scrollingScreenshot = completion.completion else {
+            return XCTFail("Expected direct scrolling capture")
+        }
     }
 
     @MainActor
@@ -384,12 +526,35 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "录屏"))
 
         XCTAssertEqual(window.recordingHUDModeForTesting(), "setup")
+        XCTAssertEqual(window.recordingHUDFrameForTesting().height, 44)
+        XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["开始录制", "MP4"])
         XCTAssertTrue(window.hudButtonAccessibilityLabelsForTesting().contains("开始录制"))
         XCTAssertTrue(window.hudButtonAccessibilityLabelsForTesting().contains("MP4"))
         XCTAssertTrue(window.hudButtonAccessibilityLabelsForTesting().contains("显示鼠标提示"))
         XCTAssertFalse(window.hudButtonAccessibilityLabelsForTesting().contains("显示鼠标指针"))
         XCTAssertFalse(window.hudButtonAccessibilityLabelsForTesting().contains("显示点击提示"))
         XCTAssertTrue(window.hudButtonAccessibilityLabelsForTesting().contains("显示键盘提示"))
+    }
+
+    @MainActor
+    func testEnglishRecordingSetupUsesLocalizedTitlesAndPreservesLabelsAfterFormatChange() throws {
+        let previous = SettingsStore.recordingOptions()
+        defer { SettingsStore.setRecordingOptions(previous) }
+        SettingsStore.setRecordingOptions(.defaults)
+        let window = try makeOverlayWindowForTesting(
+            initialGlobalRect: CGRect(x: 40, y: 40, width: 500, height: 300),
+            initialMode: .recordingSetup,
+            toolbar: .init(showsLabels: true),
+            strings: AppStrings(language: .en),
+            hasKeyboardHintsPermission: { false }
+        )
+        XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["Start Recording", "MP4", "Mouse", "Keys"])
+        XCTAssertTrue(window.startRecordingButtonIsPrimaryForTesting())
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "MP4"))
+        XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["Start Recording", "GIF", "Mouse", "Keys"])
+        XCTAssertEqual(window.hudButtonSlashStatesForTesting()["Show Keyboard Hints"], true)
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "Show Mouse Hints"))
+        XCTAssertEqual(window.hudButtonSlashStatesForTesting()["Show Mouse Hints"], true)
     }
 
     @MainActor
@@ -1077,6 +1242,8 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         initialGlobalRect: CGRect? = nil,
         initialWindowCandidate: WindowCandidate? = nil,
         initialMode: SelectionOverlayInitialMode = .screenshot,
+        toolbar: CaptureToolbarConfiguration = .init(),
+        strings: AppStrings = AppStrings(language: .zhHans),
         delayCountdownNanoseconds: UInt64 = 5_000_000_000,
         onComplete: @escaping (SelectionOverlayCompletion?) -> Void = { _ in },
         onStartRecording: @escaping (SelectionCapture, RecordingOptions) -> Void = { _, _ in },
@@ -1095,7 +1262,8 @@ final class SelectionOverlayCompletionTests: XCTestCase {
             initialMode: initialMode,
             showsCenteredHUDWhenEmpty: true,
             placeholderText: "Drag to select an area",
-            ocrActionText: "Recognize Text",
+            toolbar: toolbar,
+            strings: strings,
             delayCountdownNanoseconds: delayCountdownNanoseconds,
             hasKeyboardHintsPermission: hasKeyboardHintsPermission,
             showKeyboardHintsPermissionHelp: showKeyboardHintsPermissionHelp,

@@ -15,6 +15,28 @@ enum QuickAccessDismissal: Int, CaseIterable, Identifiable {
 }
 
 enum SettingsStore {
+    private static let captureToolbarKey = "captureToolbar"
+
+    static func captureToolbar(defaults: UserDefaults = .standard) -> CaptureToolbarConfiguration {
+        let saved = defaults.dictionary(forKey: captureToolbarKey)
+        func actions(_ key: String) -> [CaptureToolbarAction] {
+            (saved?[key] as? [String] ?? []).compactMap(CaptureToolbarAction.init(rawValue:))
+        }
+        return CaptureToolbarConfiguration(
+            order: actions("order"),
+            hidden: Set(actions("hidden")),
+            showsLabels: saved?["showsLabels"] as? Bool ?? false
+        )
+    }
+
+    static func setCaptureToolbar(_ toolbar: CaptureToolbarConfiguration, defaults: UserDefaults = .standard) {
+        defaults.set([
+            "order": toolbar.order.map(\.rawValue),
+            "hidden": toolbar.hidden.map(\.rawValue).sorted(),
+            "showsLabels": toolbar.showsLabels,
+        ] as [String: Any], forKey: captureToolbarKey)
+    }
+
     private static let firstRunSetupProgressKey = "firstRunSetupProgress"
     static let screenshotShortcutKey = "screenshotShortcut"
     static let recordingShortcutKey = "recordingShortcut"

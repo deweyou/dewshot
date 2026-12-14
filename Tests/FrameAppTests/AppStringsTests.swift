@@ -9,9 +9,9 @@ final class AppStringsTests: XCTestCase {
         XCTAssertEqual(strings.menuRecordScreen, "Record Screen")
         XCTAssertEqual(strings.menuCaptureHistory, "History")
         XCTAssertEqual(strings.settingsTitle, "Settings")
-        XCTAssertEqual(strings.settingsScreenshot, "Screenshots")
-        XCTAssertEqual(strings.settingsRecording, "Recording")
-        XCTAssertEqual(strings.settingsTextRecognition, "Text Recognition")
+        XCTAssertEqual(strings.settingsCapture, "Capture")
+        XCTAssertEqual(strings.settingsAfterCapture, "After Capture")
+        XCTAssertEqual(strings.captureHistoryTitle, "History")
         XCTAssertEqual(strings.settingsPermissions, "Permissions")
         XCTAssertEqual(strings.settingsAccessibilityPermission, "Accessibility permission")
         XCTAssertEqual(strings.settingsInputMonitoringPermission, "Input Monitoring permission")
@@ -63,9 +63,9 @@ final class AppStringsTests: XCTestCase {
         XCTAssertEqual(strings.menuRecordScreen, "录屏")
         XCTAssertEqual(strings.menuCaptureHistory, "历史记录")
         XCTAssertEqual(strings.settingsTitle, "设置")
-        XCTAssertEqual(strings.settingsScreenshot, "截图")
-        XCTAssertEqual(strings.settingsRecording, "录屏")
-        XCTAssertEqual(strings.settingsTextRecognition, "文字识别")
+        XCTAssertEqual(strings.settingsCapture, "捕获")
+        XCTAssertEqual(strings.settingsAfterCapture, "捕获后")
+        XCTAssertEqual(strings.captureHistoryTitle, "历史记录")
         XCTAssertEqual(strings.settingsPermissions, "权限")
         XCTAssertEqual(strings.settingsAccessibilityPermission, "辅助功能权限")
         XCTAssertEqual(strings.settingsInputMonitoringPermission, "输入监控权限")
@@ -134,10 +134,10 @@ final class AppStringsTests: XCTestCase {
 
     func testRecordingMouseHintColorStringsAreLocalized() {
         let english = AppStrings(language: .en)
-        XCTAssertEqual(english.settingsRecordingMouseHintColor, "Mouse hint color")
+        XCTAssertEqual(english.settingsRecordingMouseHintColor, "Recording mouse hint color")
 
         let chinese = AppStrings(language: .zhHans)
-        XCTAssertEqual(chinese.settingsRecordingMouseHintColor, "鼠标提示颜色")
+        XCTAssertEqual(chinese.settingsRecordingMouseHintColor, "录屏鼠标提示颜色")
     }
 
     func testScrollingScreenshotStringsAreLocalized() {
