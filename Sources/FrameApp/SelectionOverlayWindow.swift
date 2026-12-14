@@ -2763,9 +2763,9 @@ private final class HUDIconButton: NSButton {
             addSubview(view)
             view.centerXAnchor.constraint(equalTo: centerXAnchor).isActive = true
         }
-        icon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -6.5)
+        icon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -5.5)
             .isActive = true
-        caption.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 9)
+        caption.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 10)
             .isActive = true
         captionIcon = icon
         captionView = caption

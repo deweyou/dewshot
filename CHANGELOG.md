@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Customize the capture toolbar in Settings → Capture. Hide or reorder buttons and show labels below the icons. A circular highlight covers the icon and label on hover.
+- Customize the capture toolbar in Settings → Capture. Hide or reorder buttons and show labels below the icons. The icon and label are centered together in a circular highlight on hover.
 
 - Stack and center the width and height fields in the screenshot and recording setup toolbars. Use monospaced W and H labels and a text cursor over the transparent fields. A padlock shows whether the aspect ratio is locked.
 
