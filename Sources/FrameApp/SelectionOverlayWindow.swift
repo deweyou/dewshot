@@ -2754,7 +2754,7 @@ private final class HUDIconButton: NSButton {
         icon.symbolConfiguration = symbolConfiguration
         self.image = nil
         let caption = NSTextField(labelWithString: action.caption(strings))
-        caption.font = .systemFont(ofSize: 9, weight: .regular)
+        caption.font = .systemFont(ofSize: 8, weight: .regular, width: strings.language == .en ? .condensed : .standard)
         caption.alignment = .center
         preferredHUDWidth = max(42, ceil(caption.intrinsicContentSize.width) + 10)
         for view in [icon, caption] as [NSView] {
@@ -2763,9 +2763,9 @@ private final class HUDIconButton: NSButton {
             addSubview(view)
             view.centerXAnchor.constraint(equalTo: centerXAnchor).isActive = true
         }
-        icon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -5.5)
+        icon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -6.5)
             .isActive = true
-        caption.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 11.5)
+        caption.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 9)
             .isActive = true
         captionIcon = icon
         captionView = caption
@@ -2822,20 +2822,13 @@ private final class HUDIconButton: NSButton {
     override func layout() {
         super.layout()
 
-        primaryLayer.cornerRadius = 16
-        primaryLayer.cornerCurve = .continuous
-        primaryLayer.frame = captionView == nil ? bounds.insetBy(dx: 4, dy: 5) : bounds.insetBy(dx: 1, dy: 2)
-        hoverLayer.cornerRadius = captionView == nil ? Self.hoverDiameter / 2 : 14
-        hoverLayer.bounds = CGRect(
-            x: 0,
-            y: 0,
-            width: captionView == nil ? Self.hoverDiameter : bounds.width - 2,
-            height: captionView == nil ? Self.hoverDiameter : 38
-        )
-        hoverLayer.position = CGPoint(
-            x: bounds.midX,
-            y: bounds.midY
-        )
+        let diameter: CGFloat = captionView == nil ? Self.hoverDiameter : 40
+        let circle = CGRect(x: bounds.midX - diameter / 2, y: bounds.midY - diameter / 2, width: diameter, height: diameter)
+        primaryLayer.cornerRadius = captionView == nil ? 16 : diameter / 2
+        primaryLayer.cornerCurve = captionView == nil ? .continuous : .circular
+        primaryLayer.frame = captionView == nil ? bounds.insetBy(dx: 4, dy: 5) : circle
+        hoverLayer.cornerRadius = diameter / 2
+        hoverLayer.frame = circle
         slashLayer.frame = CGRect(
             x: bounds.midX - 11,
             y: bounds.midY - 11,
