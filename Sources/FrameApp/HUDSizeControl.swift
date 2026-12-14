@@ -146,13 +146,15 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
         divider.translatesAutoresizingMaskIntoConstraints = false
         addSubview(divider)
 
+        // The digit glyphs sit 1 pt above the center of a 16 pt AppKit text field.
+        let opticalCenterOffset: CGFloat = 1
         for (label, field, offset) in [(widthLabel, widthField, -8.0), (heightLabel, heightField, 8.0)] {
             NSLayoutConstraint.activate([
                 label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
                 label.widthAnchor.constraint(equalToConstant: 11),
                 label.firstBaselineAnchor.constraint(equalTo: field.firstBaselineAnchor),
                 field.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: 4),
-                field.centerYAnchor.constraint(equalTo: centerYAnchor, constant: offset),
+                field.centerYAnchor.constraint(equalTo: centerYAnchor, constant: offset + opticalCenterOffset),
                 field.widthAnchor.constraint(equalToConstant: 32),
                 field.heightAnchor.constraint(equalToConstant: 16),
             ])

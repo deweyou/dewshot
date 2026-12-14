@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Stack editable width and height in the screenshot and recording setup toolbars. A padlock beside the fields shows whether the aspect ratio is locked.
+- Stack and center the width and height fields in the screenshot and recording setup toolbars. A padlock beside the fields shows whether the aspect ratio is locked.
 
 - Make area and scrolling screenshots easier to distinguish in the selection toolbar. A divider separates recording setup from screenshot actions, and tooltips appear sooner.
 
