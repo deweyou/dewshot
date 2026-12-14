@@ -8,13 +8,13 @@ import FrameCore
 @MainActor
 final class SettingsWindowControllerTests: XCTestCase {
     func testSettingsNavigationKeepsCategoriesInProductOrder() {
-        let sections: [SettingsSection] = [.general, .appearance, .capture, .history, .permissions]
+        let sections: [SettingsSection] = [.general, .appearance, .capture, .permissions]
         XCTAssertEqual(SettingsSection.allCases, sections)
         XCTAssertEqual(sections.map { $0.title(strings: AppStrings(language: .zhHans)) }, [
-            "通用", "外观", "捕获", "历史", "隐私与权限",
+            "通用", "外观", "捕获", "隐私与权限",
         ])
         XCTAssertEqual(sections.map { $0.title(strings: AppStrings(language: .en)) }, [
-            "General", "Appearance", "Capture", "History", "Privacy & Permissions",
+            "General", "Appearance", "Capture", "Privacy & Permissions",
         ])
     }
 
@@ -64,8 +64,6 @@ final class SettingsWindowControllerTests: XCTestCase {
     }
 
     func testSaveLocationSettingsUseCompactSummaryRow() {
-        XCTAssertTrue(SettingsGeneralMetrics.containsSaveLocation)
-        XCTAssertFalse(SettingsScreenshotMetrics.containsSaveLocation)
         XCTAssertTrue(SettingsSaveLocationMetrics.usesSummaryRow)
         XCTAssertFalse(SettingsSaveLocationMetrics.opensChooserFromSummary)
         XCTAssertFalse(SettingsSaveLocationMetrics.showsFinderAction)

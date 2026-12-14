@@ -31,7 +31,7 @@ In Settings → Appearance → Capture Toolbar, drag buttons to reorder them, hi
 
 On multiple displays, previews follow the active window's display. Moving the pointer alone leaves them in place.
 By default, DewShot also copies the finished screenshot or recording to the clipboard.
-You can turn this off in Settings → Capture.
+In Settings → Capture, you can turn off automatic copying, choose a save folder, and set how long to keep captures in History.
 Corner previews close after 30 seconds by default once the capture has been
 copied or saved in history. Change the delay in the same settings pane.
 The menu keeps Capture Screenshot and Record Screen as separate actions with

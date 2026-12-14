@@ -76,8 +76,8 @@ final class SettingsWindowController {
         settingsViewController?.update(strings: strings)
     }
 
-    func selectSection(_ section: SettingsSection) {
-        settingsViewController?.selectSection(section)
+    func showHistorySettings() {
+        settingsViewController?.showHistorySettings()
     }
 
     private func centerOnActiveScreen(_ window: NSWindow) {
@@ -117,7 +117,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case general
     case appearance
     case capture
-    case history
     case permissions
 
     var id: String { rawValue }
@@ -127,7 +126,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general: strings.settingsGeneral
         case .appearance: strings.settingsAppearance
         case .capture: strings.settingsCapture
-        case .history: strings.settingsHistory
         case .permissions: strings.settingsPrivacyAndPermissions
         }
     }
@@ -137,7 +135,6 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .general: "gearshape"
         case .appearance: "paintpalette"
         case .capture: "viewfinder"
-        case .history: "clock.arrow.circlepath"
         case .permissions: "lock"
         }
     }
@@ -148,6 +145,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 private final class SettingsPresentation {
     var strings: AppStrings
     var section: SettingsSection = .general
+    var scrollToHistory = false
 
     init(strings: AppStrings) {
         self.strings = strings
@@ -209,8 +207,9 @@ private final class SettingsContentViewController: NSSplitViewController {
         nil
     }
 
-    func selectSection(_ section: SettingsSection) {
-        presentation.section = section
+    func showHistorySettings() {
+        presentation.section = .capture
+        presentation.scrollToHistory = true
     }
 
     func update(strings: AppStrings) {
@@ -234,21 +233,28 @@ private struct SettingsDetailView: View {
     @State private var quickAccessDismissal = SettingsStore.quickAccessDismissal()
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text(presentation.section.title(strings: strings))
-                    .font(.system(size: 24, weight: .semibold))
-                    .accessibilityAddTraits(.isHeader)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(presentation.section.title(strings: strings))
+                        .font(.system(size: 24, weight: .semibold))
+                        .accessibilityAddTraits(.isHeader)
 
-                sectionContent
+                    sectionContent
+                }
+                .frame(maxWidth: 560, alignment: .leading)
+                .padding(.horizontal, 28)
+                .padding(.top, 16)
+                .padding(.bottom, 24)
+                .frame(maxWidth: .infinity, alignment: .top)
             }
-            .frame(maxWidth: 560, alignment: .leading)
-            .padding(.horizontal, 28)
-            .padding(.top, 16)
-            .padding(.bottom, 24)
-            .frame(maxWidth: .infinity, alignment: .top)
+            .id(presentation.section)
+            .onChange(of: presentation.scrollToHistory, initial: true) { _, requested in
+                guard requested else { return }
+                proxy.scrollTo("captureHistory", anchor: .bottom)
+                presentation.scrollToHistory = false
+            }
         }
-        .id(presentation.section)
         .background {
             Color(nsColor: .textBackgroundColor).ignoresSafeArea()
         }
@@ -263,16 +269,31 @@ private struct SettingsDetailView: View {
                 onShortcutChange: onShortcutChange,
                 onRecordingShortcutChange: onRecordingShortcutChange,
                 onShortcutRecordingChange: onShortcutRecordingChange,
-                onChooseScreenshotDirectory: onChooseScreenshotDirectory,
-                onResetScreenshotDirectory: onResetScreenshotDirectory,
                 onLanguageChange: onLanguageChange,
                 launchAtLoginService: launchAtLoginService
             )
         case .appearance:
             AppearanceSettingsView(strings: strings)
         case .capture:
-            VStack(alignment: .leading, spacing: 18) {
+            SettingsSectionGroup(title: strings.settingsCapturePreferences) {
                 SettingsControlGroup {
+                    ScreenshotSettingsView(strings: strings)
+                    SettingsControlDivider()
+                    RecordingSettingsView(strings: strings)
+                    SettingsControlDivider()
+                    TextRecognitionSettingsView(strings: strings)
+                }
+            }
+            SettingsSectionGroup(title: strings.settingsAfterCapture) {
+                SettingsControlGroup {
+                    SaveLocationSettingsRow(
+                        strings: strings,
+                        onChooseScreenshotDirectory: onChooseScreenshotDirectory,
+                        onResetScreenshotDirectory: onResetScreenshotDirectory
+                    )
+
+                    SettingsControlDivider()
+
                     SettingsControlRow(
                         strings.settingsAutomaticallyCopyCaptures,
                         subtitle: strings.settingsAutomaticallyCopyCapturesDescription
@@ -303,12 +324,11 @@ private struct SettingsDetailView: View {
                         }
                     }
                 }
-                ScreenshotSettingsView(strings: strings)
-                RecordingSettingsView(strings: strings)
-                TextRecognitionSettingsView(strings: strings)
             }
-        case .history:
-            HistorySettingsView(strings: strings, onClearCaptureHistory: onClearCaptureHistory)
+            SettingsSectionGroup(title: strings.captureHistoryTitle) {
+                HistorySettingsView(strings: strings, onClearCaptureHistory: onClearCaptureHistory)
+            }
+            .id("captureHistory")
         case .permissions:
             SettingsSectionGroup(title: strings.settingsPermissions) {
                 PermissionsSettingsView(strings: strings)
@@ -389,8 +409,6 @@ private struct GeneralSettingsView: View {
     let onShortcutChange: @MainActor (ScreenshotShortcut) -> Bool
     let onRecordingShortcutChange: @MainActor (ScreenshotShortcut?) -> Bool
     let onShortcutRecordingChange: @MainActor (Bool) -> Void
-    let onChooseScreenshotDirectory: @MainActor () -> URL?
-    let onResetScreenshotDirectory: @MainActor () -> Void
     let onLanguageChange: @MainActor (AppLanguage) -> Void
     let launchAtLoginService: any LaunchAtLoginServicing
 
@@ -399,7 +417,6 @@ private struct GeneralSettingsView: View {
     @State private var selectedRecordingShortcut = SettingsStore.recordingShortcut()
     @State private var shortcutErrorText: String?
     @State private var recordingShortcutErrorText: String?
-    @AppStorage(SettingsStore.screenshotDirectoryKey) private var screenshotDirectoryPath: String?
     @State private var launchAtLoginState: LaunchAtLoginSettingState
 
     init(
@@ -407,8 +424,6 @@ private struct GeneralSettingsView: View {
         onShortcutChange: @escaping @MainActor (ScreenshotShortcut) -> Bool,
         onRecordingShortcutChange: @escaping @MainActor (ScreenshotShortcut?) -> Bool,
         onShortcutRecordingChange: @escaping @MainActor (Bool) -> Void,
-        onChooseScreenshotDirectory: @escaping @MainActor () -> URL?,
-        onResetScreenshotDirectory: @escaping @MainActor () -> Void,
         onLanguageChange: @escaping @MainActor (AppLanguage) -> Void,
         launchAtLoginService: any LaunchAtLoginServicing
     ) {
@@ -416,8 +431,6 @@ private struct GeneralSettingsView: View {
         self.onShortcutChange = onShortcutChange
         self.onRecordingShortcutChange = onRecordingShortcutChange
         self.onShortcutRecordingChange = onShortcutRecordingChange
-        self.onChooseScreenshotDirectory = onChooseScreenshotDirectory
-        self.onResetScreenshotDirectory = onResetScreenshotDirectory
         self.onLanguageChange = onLanguageChange
         self.launchAtLoginService = launchAtLoginService
         _launchAtLoginState = State(
@@ -477,20 +490,6 @@ private struct GeneralSettingsView: View {
                                     .foregroundStyle(Color(nsColor: .systemRed))
                                     .multilineTextAlignment(.trailing)
                             }
-                        }
-                    }
-
-                    SettingsControlDivider()
-
-                    SettingsControlRow(
-                        strings.settingsSaveLocation,
-                        subtitle: saveLocation?.path ?? strings.settingsSaveFolderOnFirstSave
-                    ) {
-                        HStack(spacing: 8) {
-                            if let saveLocation, CaptureSaveDirectory.isSandboxed || !saveLocation.isDefaultLocation {
-                                Button(strings.settingsRestoreDefaultFolder, action: onResetScreenshotDirectory)
-                            }
-                            Button(strings.settingsChooseFolder) { _ = onChooseScreenshotDirectory() }
                         }
                     }
                 }
@@ -600,6 +599,27 @@ private struct GeneralSettingsView: View {
     private func updateRecordingShortcutValidationFailure(_ failure: ScreenshotShortcutValidationFailure?) {
         recordingShortcutErrorText = failure.map { strings.settingsShortcutRecorderError($0) }
     }
+}
+
+private struct SaveLocationSettingsRow: View {
+    let strings: AppStrings
+    let onChooseScreenshotDirectory: @MainActor () -> URL?
+    let onResetScreenshotDirectory: @MainActor () -> Void
+    @AppStorage(SettingsStore.screenshotDirectoryKey) private var screenshotDirectoryPath: String?
+
+    var body: some View {
+        SettingsControlRow(
+            strings.settingsSaveLocation,
+            subtitle: saveLocation?.path ?? strings.settingsSaveFolderOnFirstSave
+        ) {
+            HStack(spacing: 8) {
+                if let saveLocation, CaptureSaveDirectory.isSandboxed || !saveLocation.isDefaultLocation {
+                    Button(strings.settingsRestoreDefaultFolder, action: onResetScreenshotDirectory)
+                }
+                Button(strings.settingsChooseFolder) { _ = onChooseScreenshotDirectory() }
+            }
+        }
+    }
 
     private var saveLocation: SettingsSaveLocationSummary? {
         if let screenshotDirectoryPath, !screenshotDirectoryPath.isEmpty {
@@ -650,12 +670,10 @@ enum SettingsGeneralMetrics {
     static let containsLaunchAtLogin = true
     static let containsScreenshotShortcut = true
     static let containsRecordingShortcut = true
-    static let containsSaveLocation = true
 }
 
 enum SettingsScreenshotMetrics {
     static let containsShortcut = false
-    static let containsSaveLocation = false
     static let containsImageWorkspaceSaveCurrentBehavior = false
 }
 
@@ -911,42 +929,38 @@ private struct ScreenshotSettingsView: View {
     @State private var selectedImageWorkspaceSaveCurrentBehavior = SettingsStore.imageWorkspaceSaveCurrentBehavior()
 
     var body: some View {
-        SettingsSectionGroup(title: strings.settingsScreenshot) {
-            SettingsControlGroup {
-                SettingsControlRow(strings.settingsWindowScreenshotDecorationStyle) {
-                    SettingsMenuPicker(
-                        strings.settingsWindowScreenshotDecorationStyle,
-                        value: selectedWindowScreenshotDecorationStyle.displayName(strings: strings),
-                        selection: $selectedWindowScreenshotDecorationStyle
-                    ) {
-                        ForEach(WindowScreenshotDecorationStyle.allCases) { style in
-                            Text(style.displayName(strings: strings))
-                                .tag(style)
-                        }
-                    }
-                    .onChange(of: selectedWindowScreenshotDecorationStyle) { _, style in
-                        SettingsStore.setWindowScreenshotDecorationStyle(style)
+        SettingsControlRow(strings.settingsWindowScreenshotDecorationStyle) {
+            SettingsMenuPicker(
+                strings.settingsWindowScreenshotDecorationStyle,
+                value: selectedWindowScreenshotDecorationStyle.displayName(strings: strings),
+                selection: $selectedWindowScreenshotDecorationStyle
+            ) {
+                ForEach(WindowScreenshotDecorationStyle.allCases) { style in
+                    Text(style.displayName(strings: strings))
+                        .tag(style)
+                }
+            }
+            .onChange(of: selectedWindowScreenshotDecorationStyle) { _, style in
+                SettingsStore.setWindowScreenshotDecorationStyle(style)
+            }
+        }
+
+        if SettingsScreenshotMetrics.containsImageWorkspaceSaveCurrentBehavior {
+            SettingsControlDivider()
+
+            SettingsControlRow(strings.settingsImageWorkspaceSaveCurrentBehavior) {
+                SettingsMenuPicker(
+                    strings.settingsImageWorkspaceSaveCurrentBehavior,
+                    value: strings.imageWorkspaceSaveCurrentBehaviorName(selectedImageWorkspaceSaveCurrentBehavior),
+                    selection: $selectedImageWorkspaceSaveCurrentBehavior
+                ) {
+                    ForEach(ImageWorkspaceSaveCurrentBehavior.allCases, id: \.self) { behavior in
+                        Text(strings.imageWorkspaceSaveCurrentBehaviorName(behavior))
+                            .tag(behavior)
                     }
                 }
-
-                if SettingsScreenshotMetrics.containsImageWorkspaceSaveCurrentBehavior {
-                    SettingsControlDivider()
-
-                    SettingsControlRow(strings.settingsImageWorkspaceSaveCurrentBehavior) {
-                        SettingsMenuPicker(
-                            strings.settingsImageWorkspaceSaveCurrentBehavior,
-                            value: strings.imageWorkspaceSaveCurrentBehaviorName(selectedImageWorkspaceSaveCurrentBehavior),
-                            selection: $selectedImageWorkspaceSaveCurrentBehavior
-                        ) {
-                            ForEach(ImageWorkspaceSaveCurrentBehavior.allCases, id: \.self) { behavior in
-                                Text(strings.imageWorkspaceSaveCurrentBehaviorName(behavior))
-                                    .tag(behavior)
-                            }
-                        }
-                        .onChange(of: selectedImageWorkspaceSaveCurrentBehavior) { _, behavior in
-                            SettingsStore.setImageWorkspaceSaveCurrentBehavior(behavior)
-                        }
-                    }
+                .onChange(of: selectedImageWorkspaceSaveCurrentBehavior) { _, behavior in
+                    SettingsStore.setImageWorkspaceSaveCurrentBehavior(behavior)
                 }
             }
         }
@@ -1308,16 +1322,12 @@ private struct RecordingSettingsView: View {
     @State private var selectedRecordingMouseHintColor = SettingsStore.recordingOptions().mouseHintColor
 
     var body: some View {
-        SettingsSectionGroup(title: strings.settingsRecording) {
-            SettingsControlGroup {
-                SettingsControlRow(strings.settingsRecordingMouseHintColor) {
-                    RecordingMouseHintColorControl(
-                        strings: strings,
-                        selectedColor: $selectedRecordingMouseHintColor,
-                        onChange: updateRecordingMouseHintColor
-                    )
-                }
-            }
+        SettingsControlRow(strings.settingsRecordingMouseHintColor) {
+            RecordingMouseHintColorControl(
+                strings: strings,
+                selectedColor: $selectedRecordingMouseHintColor,
+                onChange: updateRecordingMouseHintColor
+            )
         }
         .onAppear(perform: normalizeRecordingMouseHintColor)
     }
@@ -1354,18 +1364,14 @@ private struct TextRecognitionSettingsView: View {
     @State private var isShowingOCRLanguageSheet = false
 
     var body: some View {
-        SettingsSectionGroup(title: strings.settingsTextRecognition) {
-            SettingsControlGroup {
-                SettingsButtonRow(
-                    title: strings.settingsOCRLanguages,
-                    value: summaryText,
-                    accessibilityLabel: "\(strings.settingsOCRLanguages), \(summaryText), \(strings.settingsChooseOCRLanguages)",
-                    action: {
-                        isShowingOCRLanguageSheet = true
-                    }
-                )
+        SettingsButtonRow(
+            title: strings.settingsOCRLanguages,
+            value: summaryText,
+            accessibilityLabel: "\(strings.settingsOCRLanguages), \(summaryText), \(strings.settingsChooseOCRLanguages)",
+            action: {
+                isShowingOCRLanguageSheet = true
             }
-        }
+        )
         .sheet(isPresented: $isShowingOCRLanguageSheet) {
             OCRLanguageSelectionSheet(
                 strings: strings,

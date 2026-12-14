@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Find the save folder and history controls in Settings → Capture, alongside screenshot, recording, and OCR preferences.
+
 - Give toolbar buttons more room in Appearance settings. A taller Settings window keeps all six rows visible when screen space allows.
 
 - Use the same Liquid Glass background and circular hover highlights during recording as in recording setup. Stop, restart, and delete stay icon-only.

@@ -26,7 +26,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 
 ## Settings
 
-- Use a compact sidebar with General, Appearance, Capture, History, and Permissions.
+- Use a compact sidebar with General, Appearance, Capture, and Privacy & Permissions.
   Use small symbols and give each label vertical space. Capture groups
   screenshots, recording, and text recognition. Use an AppKit
   split-view sidebar that extends into the window chrome. Let macOS render its
@@ -42,8 +42,11 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   Edit button visibility and order in 42 pt rows with circular checkboxes
   on the left and drag handles on the right. Align the reset icon with the
   handles. Allow the pane to scroll on smaller displays.
-- Keep language, launch at login, the save folder, and
-  capture shortcuts in General. Display the abbreviated save path and offer
+- Keep language, launch at login, and capture shortcuts in General.
+- In Capture, group screenshot style, recording mouse hints, and OCR languages
+  under Capture Preferences. Put the save folder, clipboard, and preview delay
+  under After Capture. Link directly to the History group from the History window.
+  Display the abbreviated save path and offer
   reset only for custom locations.
 - Use inline shortcut recorders. Accept a letter or number with Command,
   Option, or Control, with Shift available as an additional modifier. Reject

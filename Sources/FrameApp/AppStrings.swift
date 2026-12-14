@@ -218,27 +218,6 @@ struct AppStrings {
         }
     }
 
-    var settingsScreenshot: String {
-        switch language {
-        case .zhHans: "截图"
-        case .en: "Screenshots"
-        }
-    }
-
-    var settingsRecording: String {
-        switch language {
-        case .zhHans: "录屏"
-        case .en: "Recording"
-        }
-    }
-
-    var settingsTextRecognition: String {
-        switch language {
-        case .zhHans: "文字识别"
-        case .en: "Text Recognition"
-        }
-    }
-
     var settingsAutomaticallyCopyCaptures: String {
         switch language {
         case .zhHans: "自动复制到剪贴板"
@@ -271,17 +250,24 @@ struct AppStrings {
         }
     }
 
+    var settingsCapturePreferences: String {
+        switch language {
+        case .zhHans: "捕获偏好"
+        case .en: "Capture Preferences"
+        }
+    }
+
+    var settingsAfterCapture: String {
+        switch language {
+        case .zhHans: "捕获后"
+        case .en: "After Capture"
+        }
+    }
+
     var settingsPermissions: String {
         switch language {
         case .zhHans: "权限"
         case .en: "Permissions"
-        }
-    }
-
-    var settingsHistory: String {
-        switch language {
-        case .zhHans: "历史"
-        case .en: "History"
         }
     }
 
@@ -568,8 +554,8 @@ struct AppStrings {
 
     var settingsRecordingMouseHintColor: String {
         switch language {
-        case .zhHans: "鼠标提示颜色"
-        case .en: "Mouse hint color"
+        case .zhHans: "录屏鼠标提示颜色"
+        case .en: "Recording mouse hint color"
         }
     }
 

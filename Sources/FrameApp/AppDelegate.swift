@@ -1117,7 +1117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             openHistorySettings: { [weak self] in
                 self?.onSettings()
-                self?.settingsWindowController.selectSection(.history)
+                self?.settingsWindowController.showHistorySettings()
             }
         )
         captureHistoryWindowController = controller
