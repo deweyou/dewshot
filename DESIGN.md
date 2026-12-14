@@ -37,9 +37,9 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   supporting details beneath their row labels. Put version and build metadata
   near the bottom of the sidebar.
 - In Appearance, show small previews for Follow System, Light, and Dark and mark the
-  active appearance on its preview. Place the capture toolbar preview and label
-  switch below the theme picker. Edit button visibility and order inline with
-  circular checkboxes on the left and drag handles on the right.
+  active appearance on its preview. Place the capture toolbar preview below the
+  theme picker. Give the label switch its own row beneath the preview.
+  Edit button visibility and order inline with circular checkboxes on the left and drag handles on the right.
 - Keep language, launch at login, the save folder, and
   capture shortcuts in General. Display the abbreviated save path and offer
   reset only for custom locations.

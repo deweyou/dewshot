@@ -6,7 +6,7 @@
 
 - Match recording setup to the capture toolbar. Mouse and keyboard controls follow the label setting, and the smaller Start Recording button leaves equal space above, below, and to its left.
 
-- Customize the capture toolbar in Settings → Appearance alongside the theme previews. Use the round checkboxes to hide buttons and the handles on the right to reorder them. The counterclockwise arrow restores the default toolbar, including the label setting.
+- Customize the capture toolbar in Settings → Appearance alongside the theme previews. Show or hide labels in the row below the preview. Use the round checkboxes to hide buttons and the handles on the right to reorder them. The counterclockwise arrow restores the default toolbar, including the label setting.
 
 - Stack and center the width and height fields in the screenshot and recording setup toolbars. Use monospaced W and H labels and a text cursor over the transparent fields. A padlock shows whether the aspect ratio is locked.
 

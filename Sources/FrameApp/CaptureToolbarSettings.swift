@@ -3,32 +3,36 @@ import SwiftUI
 struct CaptureToolbarSettings: View {
     let strings: AppStrings
     @Binding var configuration: CaptureToolbarConfiguration
-    private let rowHeight: CGFloat = 32
+    private let rowHeight: CGFloat = 28
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(spacing: 8) {
-                HStack {
-                    heading(strings.captureToolbarTitle)
-                    Spacer()
-                    Toggle(strings.captureToolbarShowLabels, isOn: $configuration.showsLabels)
-                        .toggleStyle(.switch)
-                        .controlSize(.small)
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
+                heading(strings.captureToolbarTitle)
+                SettingsControlGroup {
+                    CaptureToolbarPreview(configuration: configuration, strings: strings)
+                        .id(configuration)
+                        .fixedSize()
+                        .padding(.horizontal, configuration.layout.horizontalPadding)
+                        .background(.background, in: Capsule())
+                        .clipShape(Capsule())
+                        .overlay(Capsule().strokeBorder(.primary.opacity(0.1), lineWidth: 1))
+                        .frame(maxWidth: .infinity, minHeight: 60)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+
+                    SettingsControlDivider()
+
+                    SettingsControlRow(strings.captureToolbarShowLabels) {
+                        Toggle(strings.captureToolbarShowLabels, isOn: $configuration.showsLabels)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                    }
                 }
-                CaptureToolbarPreview(configuration: configuration, strings: strings)
-                    .id(configuration)
-                    .fixedSize()
-                    .padding(.horizontal, configuration.layout.horizontalPadding)
-                    .background(.background, in: Capsule())
-                    .clipShape(Capsule())
-                    .overlay(Capsule().strokeBorder(.primary.opacity(0.1), lineWidth: 1))
-                    .frame(maxWidth: .infinity, minHeight: 64)
-                    .background(.primary.opacity(0.038), in: RoundedRectangle(cornerRadius: SettingsGroupMetrics.cornerRadius))
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
             }
 
-            VStack(spacing: 6) {
+            VStack(spacing: 3) {
                 HStack {
                     heading(strings.toolbarButtonsTitle)
                     Spacer()
@@ -48,6 +52,7 @@ struct CaptureToolbarSettings: View {
                 List {
                     ForEach(configuration.order) { action in
                         actionRow(action)
+                            .listRowInsets(EdgeInsets(top: 2, leading: 8, bottom: 2, trailing: 8))
                     }
                     .onMove { configuration.move(from: $0, to: $1) }
                 }

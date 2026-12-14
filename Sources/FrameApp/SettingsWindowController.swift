@@ -234,7 +234,7 @@ private struct SettingsDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: presentation.section == .appearance ? 12 : 18) {
                 Text(presentation.section.title(strings: strings))
                     .font(.system(size: 24, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
@@ -366,7 +366,7 @@ private struct AppearanceSettingsView: View {
     @State private var toolbarConfiguration = SettingsStore.captureToolbar()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 12) {
             SettingsSectionGroup(title: strings.settingsTheme) {
                 SettingsThemePicker(strings: strings, selection: $selectedTheme)
                     .onChange(of: selectedTheme) { _, newTheme in
@@ -752,7 +752,7 @@ struct SettingsSaveLocationSummary: Equatable {
     }
 }
 
-private struct SettingsControlGroup<Content: View>: View {
+struct SettingsControlGroup<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -763,7 +763,7 @@ private struct SettingsControlGroup<Content: View>: View {
     }
 }
 
-private struct SettingsControlRow<Content: View>: View {
+struct SettingsControlRow<Content: View>: View {
     let title: String
     let subtitle: String?
     @ViewBuilder let content: Content
@@ -895,7 +895,7 @@ private func settingsChevron(_ symbol: String) -> Text {
         .foregroundStyle(.tertiary)
 }
 
-private struct SettingsControlDivider: View {
+struct SettingsControlDivider: View {
     var body: some View {
         Divider()
             .opacity(0.65)
