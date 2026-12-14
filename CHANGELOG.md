@@ -3,13 +3,12 @@
 ## Unreleased
 
 - Redesigned screenshot and recording toolbars with customizable capture buttons.
+- Smoother selection. Drag a selection to another display or draw a new one there.
 - Quickly select a window or display. Start captures and recognize text from the menu bar.
 - History opens, filters, and scrolls faster.
 - Change your theme, shortcuts, and save location directly in the redesigned Settings window.
 
-- Restore optional usage and diagnostics reporting for website builds and measure selection responsiveness.
-- Drag an existing selection to another display or start a new one there without a separate click.
-- Make selection previews respond sooner and reduce redraws when dragging across multiple displays.
+- Enable optional usage and diagnostics reporting in website builds, including selection response times.
 
 - Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.
 

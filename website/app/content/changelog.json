@@ -5,6 +5,7 @@
       "zh-Hans": {
         "changes": [
           "新版截图和录屏工具栏，支持自定义截图按钮。",
+          "框选更流畅，支持跨屏拖动选区，也可直接在另一块屏幕重新框选。",
           "可快速选中窗口或整屏，菜单栏新增截图和文字识别快捷入口。",
           "历史记录打开、筛选和滚动更快。",
           "设置页重新布局，可直接调整主题、快捷键和保存位置。"
@@ -13,6 +14,7 @@
       "en": {
         "changes": [
           "Redesigned screenshot and recording toolbars with customizable capture buttons.",
+          "Smoother selection. Drag a selection to another display or draw a new one there.",
           "Quickly select a window or display. Start captures and recognize text from the menu bar.",
           "History opens, filters, and scrolls faster.",
           "Change your theme, shortcuts, and save location directly in the redesigned Settings window."
