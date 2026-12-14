@@ -3,19 +3,25 @@
     "version": "1.1.0",
     "notes": {
       "zh-Hans": {
-        "summary": "在「设置」里的「截图启动台」中，拖动按钮调整顺序，隐藏不常用的按钮，也可以显示按钮文字。",
+        "summary": "截图和录屏工具栏换了新布局，常用按钮可以自己排。",
         "changes": [
-          "从菜单栏直接截取全屏、定时截图、滚动截图或识别文字。",
-          "截图和录屏时，宽高分两行显示，点锁图标即可锁定比例。",
-          "常用设置集中在一页。打开、筛选和滚动历史记录更快了。"
+          "截图还没有选区时，单击桌面空白处可选中当前屏幕。双击窗口可选中窗口，再双击桌面空白处可切回整屏。",
+          "从菜单栏直接发起全屏截图、定时截图、滚动截图或文字识别。",
+          "在「截图启动台」里调整按钮顺序、隐藏按钮或显示文字。区域截图和滚动截图也换上了更容易区分的图标。",
+          "截图和录屏时，宽高分两行显示，点锁图标即可锁定比例。录制前后，工具栏都采用玻璃背景和圆形悬停高亮。",
+          "「捕获历史」更名为「历史记录」，打开、筛选和滚动都更快了。",
+          "常用设置集中在一页，点「保存位置」这一行的任意位置就能更换文件夹。"
         ]
       },
       "en": {
-        "summary": "In Settings → Capture Toolbar, drag buttons to reorder them, hide the ones you rarely use, or turn on labels.",
+        "summary": "The screenshot and recording toolbars have a new layout. You can now arrange your favorite capture buttons.",
         "changes": [
-          "Take a full-screen, timed, or scrolling screenshot or recognize text directly from the menu bar.",
-          "Width and height now appear on separate lines for screenshots and recordings. Click the padlock to lock the aspect ratio.",
-          "Common settings now fit on one page. History opens, filters, and scrolls faster."
+          "With no selection, click an empty spot on the desktop to select that display. Double-click a window to select it, then double-click the desktop to switch to the whole display.",
+          "Start a full-screen, timed, or scrolling screenshot or recognize text directly from the menu bar.",
+          "In Capture Toolbar settings, reorder buttons, hide them, or show labels. New icons make region and scrolling screenshots easier to tell apart.",
+          "Width and height now appear on separate lines. Click the padlock to lock the aspect ratio. Recording setup and active recording share a glass background and circular hover highlights.",
+          "Capture History is now called History. It opens, filters, and scrolls faster.",
+          "Common settings are on one page. Click anywhere on the Save location row to choose a folder."
         ]
       }
     }

@@ -65,7 +65,7 @@ const mode = ref("capture");
       />
       <img
         class="record"
-        src="/assets/recording-setup.png"
+        :src="english ? '/assets/recording-setup-en.png' : '/assets/recording-setup.png'"
         :alt="english ? 'Recording setup with the start button, MP4 format, and input display options.' : '录屏设置：选区中央的开始录制按钮、MP4 格式和输入显示选项。'"
         width="1120"
         height="628"
