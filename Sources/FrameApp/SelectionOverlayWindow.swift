@@ -2754,7 +2754,7 @@ private final class HUDIconButton: NSButton {
         icon.symbolConfiguration = symbolConfiguration
         self.image = nil
         let caption = NSTextField(labelWithString: action.caption(strings))
-        caption.font = .systemFont(ofSize: 10, weight: .medium)
+        caption.font = .systemFont(ofSize: 9, weight: .regular)
         caption.alignment = .center
         preferredHUDWidth = max(42, ceil(caption.intrinsicContentSize.width) + 10)
         for view in [icon, caption] as [NSView] {
@@ -2763,9 +2763,9 @@ private final class HUDIconButton: NSButton {
             addSubview(view)
             view.centerXAnchor.constraint(equalTo: centerXAnchor).isActive = true
         }
-        icon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -7)
+        icon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -5.5)
             .isActive = true
-        caption.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 9)
+        caption.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 11.5)
             .isActive = true
         captionIcon = icon
         captionView = caption

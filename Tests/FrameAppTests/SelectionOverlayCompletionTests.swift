@@ -418,6 +418,30 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
+    func testToolbarCaptionsFitBelowIconsInBothLanguages() throws {
+        _ = NSApplication.shared
+        for language in [AppLanguage.zhHans, .en] {
+            let toolbar = CaptureToolbarSample.make(
+                configuration: .init(showsLabels: true),
+                strings: AppStrings(language: language)
+            )
+            toolbar.setFrameSize(toolbar.fittingSize)
+            toolbar.layoutSubtreeIfNeeded()
+            let buttons = toolbar.arrangedSubviews.compactMap { $0 as? NSButton }
+            XCTAssertEqual(buttons.count, CaptureToolbarAction.allCases.count)
+            for button in buttons {
+                let caption = try XCTUnwrap(button.subviews.compactMap { $0 as? NSTextField }.first)
+                let icon = try XCTUnwrap(button.subviews.compactMap { $0 as? NSImageView }.first)
+                XCTAssertTrue(button.bounds.contains(caption.frame), caption.stringValue)
+                XCTAssertTrue(button.bounds.contains(icon.frame), caption.stringValue)
+                XCTAssertGreaterThanOrEqual(caption.frame.width, caption.intrinsicContentSize.width, caption.stringValue)
+                XCTAssertLessThanOrEqual(icon.frame.maxY, caption.frame.minY, caption.stringValue)
+                XCTAssertGreaterThan(icon.frame.height, caption.frame.height)
+            }
+        }
+    }
+
+    @MainActor
     func testCustomToolbarUsesVisibleOrderAndDispatchesLabeledButtons() throws {
         let completion = CompletionBox()
         let rect = CGRect(x: 40, y: 40, width: 200, height: 100)

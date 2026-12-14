@@ -40,7 +40,7 @@ enum CaptureToolbarAction: String, CaseIterable, Identifiable {
     }
 
     func iconSize(labeled: Bool) -> CGFloat {
-        self == .scrolling ? (labeled ? 16 : 19) : (labeled ? 14 : 17)
+        self == .scrolling ? (labeled ? 20 : 19) : (labeled ? 18 : 17)
     }
 }
 
