@@ -5,7 +5,7 @@ type ChangelogEntry = {
   version: string;
   publishedAt?: string;
   githubURL?: string;
-  notes: Record<"en" | "zh-Hans", { summary: string; changes: string[]; requirements?: string }>;
+  notes: Record<"en" | "zh-Hans", { summary?: string; changes: string[]; requirements?: string }>;
 };
 
 definePageMeta({ alias: ["/en/changelog/"] });
@@ -45,7 +45,7 @@ const entries = computed(() => (changelog as ChangelogEntry[]).map((entry) => ({
           </div>
         </div>
         <div>
-          <p>{{ entry.notes.summary }}</p>
+          <p v-if="entry.notes.summary">{{ entry.notes.summary }}</p>
           <ul v-if="entry.notes.changes.length">
             <li v-for="change in entry.notes.changes" :key="change">{{ change }}</li>
           </ul>

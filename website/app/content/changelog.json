@@ -3,19 +3,19 @@
     "version": "1.1.0",
     "notes": {
       "zh-Hans": {
-        "summary": "截图和录屏工具栏焕新，截图按钮支持自定义。",
         "changes": [
-          "支持快速选中窗口或整屏，菜单栏新增多种截图和文字识别入口。",
+          "新版截图和录屏工具栏，支持自定义截图按钮。",
+          "可快速选中窗口或整屏，菜单栏新增截图和文字识别快捷入口。",
           "历史记录打开、筛选和滚动更快。",
-          "常用设置集中到一页。"
+          "设置页重新布局，可直接调整主题、快捷键和保存位置。"
         ]
       },
       "en": {
-        "summary": "Redesigned screenshot and recording toolbars with customizable capture buttons.",
         "changes": [
+          "Redesigned screenshot and recording toolbars with customizable capture buttons.",
           "Quickly select a window or display. Start captures and recognize text from the menu bar.",
           "History opens, filters, and scrolls faster.",
-          "Common settings are now on one page."
+          "Change your theme, shortcuts, and save location directly in the redesigned Settings window."
         ]
       }
     }

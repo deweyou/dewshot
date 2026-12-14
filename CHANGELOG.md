@@ -5,7 +5,7 @@
 - Redesigned screenshot and recording toolbars with customizable capture buttons.
 - Quickly select a window or display. Start captures and recognize text from the menu bar.
 - History opens, filters, and scrolls faster.
-- Common settings are now on one page.
+- Change your theme, shortcuts, and save location directly in the redesigned Settings window.
 
 - Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.
 

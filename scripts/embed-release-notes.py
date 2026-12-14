@@ -21,10 +21,10 @@ def notes_for_version(version):
     notes = {}
     for language in ("en", "zh-Hans"):
         copy = matches[0]["notes"][language]
-        summary, changes, requirements = copy["summary"], copy["changes"], copy.get("requirements")
-        if not summary.strip() or not all(change.strip() for change in changes):
+        summary, changes, requirements = copy.get("summary", "").strip(), copy["changes"], copy.get("requirements")
+        if (not summary and not changes) or not all(change.strip() for change in changes):
             raise ValueError(f"Missing {language} release notes for v{version}")
-        notes[language] = f"<p>{escape(summary)}</p>"
+        notes[language] = f"<p>{escape(summary)}</p>" if summary else ""
         if changes:
             bullets = "".join(f"<li>{escape(change)}</li>" for change in changes)
             notes[language] += f"<ul>{bullets}</ul>"
