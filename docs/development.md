@@ -116,7 +116,7 @@ additional event.
 1. **Start.** Verify the signed Dev bundle and check for active recordings
    before switching a running app. Use
    `scripts/dev-session.swift start "<verified Dev app path>"` in a retained
-   terminal session for parallel operation. Add `--settings` to open General
+   terminal session for parallel operation. Add `--settings` to open Settings
    after onboarding. Verify the Dev process is running from the expected path.
 2. **Test global shortcuts.** Use
    `scripts/dev-session.swift start --hotkeys "<verified Dev app path>"`.
@@ -176,9 +176,9 @@ additional event.
 
 3. Grant Screen Recording permission when prompted.
 4. If a relaunch is required for permission changes, resume the same installed Dev build through the session helper.
-5. Open `DewShot -> 设置…` / `DewShot -> Settings...`. Switch among General, Appearance, Capture, and Privacy & Permissions and confirm the controls match the selected pane. Reopen Settings from another display and confirm it centers on that display.
-6. Change the language between Follow System, 中文, and English. Confirm the menu, settings window labels, permission alerts opened after the change, Quick Access tooltips, and capture placeholder use the selected language. In General, turn Launch at Login on and confirm DewShot appears under System Settings > General > Login Items & Extensions; turn it off and confirm the login item is removed. If macOS reports that approval is required, confirm Settings explains where to approve it. In Privacy & Permissions, verify that granted rows show a checkmark and missing rows link to the matching macOS settings pane. Return to DewShot from System Settings and confirm the states refresh. With a dedicated test app that lacks optional access, verify that automatic scrolling offers Settings and allows manual scrolling, and that recording can start with keystroke hints disabled.
-7. In Appearance, switch between the Light, Dark, and Follow System appearance previews. Confirm the Settings window updates immediately and both screenshot HUD capsules, icons, dimensions, and tooltips remain readable over light and dark content. Toggle button labels, hide an action with its round checkbox, and drag a right-hand grip to reorder the actions. Confirm the preview updates. Quit and reopen DewShot to confirm the choices persist. In Capture → After Capture, verify that a custom save folder persists. Open settings from the History window and confirm that the History group is visible in Capture.
+5. Open `DewShot -> 设置…` / `DewShot -> Settings...`. Open Capture Toolbar, History, Privacy & Permissions, and About DewShot from the main page. Check that Back returns to the previous scroll position and that About shows the version and support link. Reopen Settings from another display and confirm it centers on that display.
+6. Change the language between Follow System, 中文, and English. Confirm the menu, settings window labels, permission alerts opened after the change, Quick Access tooltips, and capture placeholder use the selected language. On the main page, turn Launch at Login on and confirm DewShot appears under System Settings > General > Login Items & Extensions; turn it off and confirm the login item is removed. If macOS reports that approval is required, confirm Settings explains where to approve it. In Privacy & Permissions, verify that granted rows show a checkmark and missing rows link to the matching macOS settings pane. Return to DewShot from System Settings and confirm the states refresh. With a dedicated test app that lacks optional access, verify that automatic scrolling offers Settings and allows manual scrolling, and that recording can start with keystroke hints disabled.
+7. In Settings, switch between the Light, Dark, and Follow System appearance previews. Confirm the Settings window updates immediately and both screenshot HUD capsules, icons, dimensions, and tooltips remain readable over light and dark content. Open Capture Toolbar. Toggle button labels, hide an action with its round checkbox, and drag a right-hand grip to reorder the actions. Confirm the preview updates. Quit and reopen DewShot to confirm the choices persist. In After Capture, verify that a custom save folder persists. Open settings from the History window and confirm that the History page opens directly.
 8. In Settings, change Window screenshot style between Soft Backdrop, Canvas Glow, Transparent Shadow, and Original. Confirm the labels localize and the selected value persists after reopening Settings.
 9. Reset the screenshot save folder and confirm it returns to Desktop.
 10. Confirm the menu has separate Capture Screenshot and Record Screen items, displays configured shortcuts, and keeps Record Screen available when its shortcut is unset. Start each flow from its menu item or configured keyboard shortcut.
@@ -249,8 +249,7 @@ before signing. Never place an administrative token in this directory.
 
 Every ordinary launch of the local Dev app starts with sharing off, including
 after a previous connectivity test. To test delivery, start Dev with
-`-FIRDebugEnabled` and turn on sharing in the welcome window or General
-settings. This enables both SDKs for that run. For a crash test that needs
+`-FIRDebugEnabled` and turn on sharing in the welcome window or Settings → Privacy & Permissions. This enables both SDKs for that run. For a crash test that needs
 collection on the following launch too, explicitly launch the Dev app with
 `-shareUsageAndDiagnostics YES` on both runs. Inspect the Dev property's DebugView. Verify the
 three custom event names and their documented parameters. Use the identical

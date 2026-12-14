@@ -2,15 +2,15 @@
 
 ## Unreleased
 
-- Find the save folder and history controls in Settings → Capture, alongside screenshot, recording, and OCR preferences.
+- Use one scrollable Settings page for everyday preferences. Open Capture Toolbar, History, Privacy & Permissions, and About DewShot in the same window. Find updates and support in About DewShot.
 
-- Give toolbar buttons more room in Appearance settings. A taller Settings window keeps all six rows visible when screen space allows.
+- Give each button more room in the toolbar customization list.
 
 - Use the same Liquid Glass background and circular hover highlights during recording as in recording setup. Stop, restart, and delete stay icon-only.
 
 - Match recording setup to the capture toolbar. Mouse and keyboard controls follow the label setting, and the smaller Start Recording button leaves equal space above, below, and to its left.
 
-- Customize the capture toolbar in Settings → Appearance alongside the theme previews. Show or hide labels in the row below the preview. Use the round checkboxes to hide buttons and the handles on the right to reorder them. The counterclockwise arrow restores the default toolbar, including the label setting.
+- Customize the capture toolbar in Settings → Capture Toolbar. Show or hide labels in the row below the preview. Use the round checkboxes to hide buttons and the handles on the right to reorder them. The counterclockwise arrow restores the default toolbar, including the label setting.
 
 - Stack and center the width and height fields in the screenshot and recording setup toolbars. Use monospaced W and H labels and a text cursor over the transparent fields. A padlock shows whether the aspect ratio is locked.
 

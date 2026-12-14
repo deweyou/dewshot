@@ -7,14 +7,13 @@ import FrameCore
 
 @MainActor
 final class SettingsWindowControllerTests: XCTestCase {
-    func testSettingsNavigationKeepsCategoriesInProductOrder() {
-        let sections: [SettingsSection] = [.general, .appearance, .capture, .permissions]
-        XCTAssertEqual(SettingsSection.allCases, sections)
-        XCTAssertEqual(sections.map { $0.title(strings: AppStrings(language: .zhHans)) }, [
-            "通用", "外观", "捕获", "隐私与权限",
+    func testSettingsDestinationsUseLocalizedTitles() {
+        let destinations: [SettingsDestination] = [.toolbar, .history, .permissions, .about]
+        XCTAssertEqual(destinations.map { $0.title(strings: AppStrings(language: .zhHans)) }, [
+            "截图启动台", "历史记录", "隐私与权限", "关于 DewShot",
         ])
-        XCTAssertEqual(sections.map { $0.title(strings: AppStrings(language: .en)) }, [
-            "General", "Appearance", "Capture", "Privacy & Permissions",
+        XCTAssertEqual(destinations.map { $0.title(strings: AppStrings(language: .en)) }, [
+            "Capture Toolbar", "History", "Privacy & Permissions", "About DewShot",
         ])
     }
 
@@ -25,13 +24,6 @@ final class SettingsWindowControllerTests: XCTestCase {
         XCTAssertEqual(SettingsTypographyMetrics.rowFontSize, 13, accuracy: 0.5)
         XCTAssertEqual(SettingsTypographyMetrics.secondaryFontSize, 12, accuracy: 0.5)
         XCTAssertEqual(SettingsTypographyMetrics.footerFontSize, 11, accuracy: 0.5)
-    }
-
-    func testAboutFooterUsesEnglishPlaceholderText() {
-        XCTAssertEqual(
-            SettingsAboutFooterText.value(appName: "Frame", version: "0.1.0", build: "1"),
-            "Frame · Version 0.1.0 · Build 1"
-        )
     }
 
     func testScreenshotShortcutSettingsUseInlineRecorder() {
@@ -311,27 +303,26 @@ final class SettingsWindowControllerTests: XCTestCase {
             window.close()
         }
 
-        XCTAssertEqual(window.minSize.width, 688, accuracy: 0.5)
+        XCTAssertEqual(window.minSize.width, 500, accuracy: 0.5)
         XCTAssertGreaterThanOrEqual(window.minSize.height, SettingsWindowLayout.minimumSize.height)
-        XCTAssertEqual(window.frame.size.width, 752, accuracy: 0.5)
+        XCTAssertEqual(window.frame.size.width, 560, accuracy: 0.5)
         XCTAssertEqual(window.frame.size.height, min(680, try XCTUnwrap(window.screen).visibleFrame.height), accuracy: 0.5)
         XCTAssertEqual(window.title, "Settings")
-        XCTAssertEqual(window.titleVisibility, .hidden)
+        XCTAssertEqual(window.titleVisibility, .visible)
         XCTAssertEqual(window.toolbarStyle, .unifiedCompact)
         XCTAssertTrue(window.titlebarAppearsTransparent)
         XCTAssertEqual(window.titlebarSeparatorStyle, .none)
         XCTAssertTrue(window.styleMask.contains(.fullSizeContentView))
 
-        let split = try XCTUnwrap(window.contentViewController as? NSSplitViewController)
-        XCTAssertTrue(split.splitView.isVertical)
-        XCTAssertEqual(split.splitViewItems.map(\.behavior), [.sidebar, .default])
-        XCTAssertTrue(split.splitViewItems[0].allowsFullHeightLayout)
-        XCTAssertFalse(split.splitViewItems[0].canCollapse)
-        if #available(macOS 26.0, *) {
-            XCTAssertTrue(split.splitViewItems[1].automaticallyAdjustsSafeAreaInsets)
-        }
+        XCTAssertFalse(window.contentViewController is NSSplitViewController)
         controller.update(strings: AppStrings(language: .zhHans))
         XCTAssertEqual(window.title, "设置")
+        XCTAssertNil(controller.currentDestination)
+        controller.showHistorySettings()
+        XCTAssertEqual(controller.currentDestination, .history)
+        controller.update(strings: AppStrings(language: .en))
+        XCTAssertEqual(window.title, "History")
+        XCTAssertEqual(controller.currentDestination, .history)
     }
 
     func testOCRLanguageSettingsExposeDefaultOptions() {

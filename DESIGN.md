@@ -26,28 +26,22 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 
 ## Settings
 
-- Use a compact sidebar with General, Appearance, Capture, and Privacy & Permissions.
-  Use small symbols and give each label vertical space. Capture groups
-  screenshots, recording, and text recognition. Use an AppKit
-  split-view sidebar that extends into the window chrome. Let macOS render its
-  material and row selection. Place the page heading and controls on a solid
-  detail surface, with safe-area insets around the window controls and sidebar.
-- Give each pane one clear heading. Use lightly shaded groups, quiet dividers,
-  system typography, and a shared trailing edge for native controls. Place
-  supporting details beneath their row labels. Put version and build metadata
-  near the bottom of the sidebar.
-- In Appearance, show small previews for Follow System, Light, and Dark and mark the
-  active appearance on its preview. Place the capture toolbar preview below the
-  theme picker. Give the label switch its own row beneath the preview.
-  Edit button visibility and order in 42 pt rows with circular checkboxes
-  on the left and drag handles on the right. Align the reset icon with the
-  handles. Allow the pane to scroll on smaller displays.
-- Keep language, launch at login, and capture shortcuts in General.
-- In Capture, group screenshot style, recording mouse hints, and OCR languages
-  under Capture Preferences. Put the save folder, clipboard, and preview delay
-  under After Capture. Link directly to the History group from the History window.
-  Display the abbreviated save path and offer
-  reset only for custom locations.
+- Use a 560 × 680 pt scrollable Settings window with one main page. Keep theme
+  previews, language, launch at login, shortcuts, Capture, and After Capture
+  on this page. Use lightly shaded groups, quiet dividers, system typography,
+  and a shared trailing edge for controls.
+- Open Capture Toolbar, History, Privacy & Permissions, and About DewShot in the
+  same window. Use the native back button to return to the main page. Link
+  directly to History from the History window. Keep version information,
+  website updates, and support in About DewShot.
+- Mark the active theme on its preview. Put the Capture Toolbar row below
+  Launch at Login. On the toolbar page, give the label switch its own row below
+  the preview. Edit button visibility and order in 42 pt rows with circular
+  checkboxes on the left and drag handles on the right. Align the reset icon
+  with the handles.
+- Group screenshot style, recording mouse hints, and OCR languages under Capture.
+  Put the save folder, clipboard, and preview delay under After Capture. Display
+  the abbreviated save path and offer reset for custom locations.
 - Use inline shortcut recorders. Accept a letter or number with Command,
   Option, or Control, with Shift available as an additional modifier. Reject
   duplicates within DewShot and enabled macOS shortcuts before saving. Use
@@ -108,7 +102,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   it follows all other visible actions. Use the same tint for all six icons
   and reserve red for Start Recording in setup. Show screenshot tooltips
   after 350 ms of hover.
-- Default to six icons without captions. In Settings → Appearance → Capture Toolbar,
+- Default to six icons without captions. In Settings → Capture Toolbar,
   preview changes to order, visibility and optional captions below the icons.
   Keep at least one button visible. Preserve the position of hidden buttons
   and keep direct menu commands and shortcuts available.

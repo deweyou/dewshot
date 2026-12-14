@@ -7,28 +7,25 @@ struct CaptureToolbarSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 8) {
-                heading(strings.captureToolbarTitle)
-                SettingsControlGroup {
-                    CaptureToolbarPreview(configuration: configuration, strings: strings)
-                        .id(configuration)
-                        .fixedSize()
-                        .padding(.horizontal, configuration.layout.horizontalPadding)
-                        .background(.background, in: Capsule())
-                        .clipShape(Capsule())
-                        .overlay(Capsule().strokeBorder(.primary.opacity(0.1), lineWidth: 1))
-                        .frame(maxWidth: .infinity, minHeight: 68)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+            SettingsControlGroup {
+                CaptureToolbarPreview(configuration: configuration, strings: strings)
+                    .id(configuration)
+                    .fixedSize()
+                    .padding(.horizontal, configuration.layout.horizontalPadding)
+                    .background(.background, in: Capsule())
+                    .clipShape(Capsule())
+                    .overlay(Capsule().strokeBorder(.primary.opacity(0.1), lineWidth: 1))
+                    .frame(maxWidth: .infinity, minHeight: 68)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
 
-                    SettingsControlDivider()
+                SettingsControlDivider()
 
-                    SettingsControlRow(strings.captureToolbarShowLabels) {
-                        Toggle(strings.captureToolbarShowLabels, isOn: $configuration.showsLabels)
-                            .labelsHidden()
-                            .toggleStyle(.switch)
-                            .controlSize(.small)
-                    }
+                SettingsControlRow(strings.captureToolbarShowLabels) {
+                    Toggle(strings.captureToolbarShowLabels, isOn: $configuration.showsLabels)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
                 }
             }
 

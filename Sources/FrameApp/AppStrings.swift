@@ -147,13 +147,6 @@ struct AppStrings {
         }
     }
 
-    var settingsGeneral: String {
-        switch language {
-        case .zhHans: "通用"
-        case .en: "General"
-        }
-    }
-
     var captureToolbarTitle: String { language == .zhHans ? "截图启动台" : "Capture Toolbar" }
     var captureToolbarShowLabels: String { language == .zhHans ? "显示按钮文字" : "Show button labels" }
     var settingsTheme: String { language == .zhHans ? "主题" : "Theme" }
@@ -168,13 +161,6 @@ struct AppStrings {
         switch language {
         case .zhHans: "捕获"
         case .en: "Capture"
-        }
-    }
-
-    var settingsPreferences: String {
-        switch language {
-        case .zhHans: "偏好"
-        case .en: "Preferences"
         }
     }
 
@@ -250,13 +236,6 @@ struct AppStrings {
         }
     }
 
-    var settingsCapturePreferences: String {
-        switch language {
-        case .zhHans: "捕获偏好"
-        case .en: "Capture Preferences"
-        }
-    }
-
     var settingsAfterCapture: String {
         switch language {
         case .zhHans: "捕获后"
@@ -273,8 +252,8 @@ struct AppStrings {
 
     var settingsAbout: String {
         switch language {
-        case .zhHans: "关于"
-        case .en: "About"
+        case .zhHans: "关于 DewShot"
+        case .en: "About DewShot"
         }
     }
 
@@ -521,13 +500,6 @@ struct AppStrings {
         switch language {
         case .zhHans: "语言"
         case .en: "Language"
-        }
-    }
-
-    var settingsAppearance: String {
-        switch language {
-        case .zhHans: "外观"
-        case .en: "Appearance"
         }
     }
 
