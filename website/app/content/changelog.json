@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.1.0",
+    "notes": {
+      "zh-Hans": {
+        "summary": "在「设置」里的「截图启动台」中，拖动按钮调整顺序，隐藏不常用的按钮，也可以显示按钮文字。",
+        "changes": [
+          "从菜单栏直接截取全屏、定时截图、滚动截图或识别文字。",
+          "截图和录屏时，宽高分两行显示，点锁图标即可锁定比例。",
+          "常用设置集中在一页。打开、筛选和滚动历史记录更快了。"
+        ]
+      },
+      "en": {
+        "summary": "In Settings → Capture Toolbar, drag buttons to reorder them, hide the ones you rarely use, or turn on labels.",
+        "changes": [
+          "Take a full-screen, timed, or scrolling screenshot or recognize text directly from the menu bar.",
+          "Width and height now appear on separate lines for screenshots and recordings. Click the padlock to lock the aspect ratio.",
+          "Common settings now fit on one page. History opens, filters, and scrolls faster."
+        ]
+      }
+    }
+  },
+  {
     "version": "1.0.1",
     "notes": {
       "zh-Hans": {

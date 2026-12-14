@@ -2,39 +2,19 @@
 
 ## Unreleased
 
-- Click anywhere on the Save location row to choose a folder. Use the reset icon to restore the default location.
+- In Settings → Capture Toolbar, drag buttons to reorder them, hide the ones you rarely use, or turn on labels.
+- Take a full-screen, timed, or scrolling screenshot or recognize text directly from the menu bar.
+- Width and height now appear on separate lines for screenshots and recordings. Click the padlock to lock the aspect ratio.
+- Common settings now fit on one page. History opens, filters, and scrolls faster.
 
-- Use one scrollable Settings page for everyday preferences. Open Capture Toolbar, History, Privacy & Permissions, and About DewShot in the same window. Find updates and support in About DewShot.
-
-- Give each button more room in the toolbar customization list.
-
-- Use the same Liquid Glass background and circular hover highlights during recording as in recording setup. Stop, restart, and delete stay icon-only.
-
-- Match recording setup to the capture toolbar. Mouse and keyboard controls follow the label setting, and the smaller Start Recording button leaves equal space above, below, and to its left.
-
-- Customize the capture toolbar in Settings → Capture Toolbar. Show or hide labels in the row below the preview. Use the round checkboxes to hide buttons and the handles on the right to reorder them. The counterclockwise arrow restores the default toolbar, including the label setting.
-
-- Stack and center the width and height fields in the screenshot and recording setup toolbars. Use monospaced W and H labels and a text cursor over the transparent fields. A padlock shows whether the aspect ratio is locked.
-
-- Open the aspect ratio menu on mouse-down. Its arrow points down as soon as you dismiss the menu or choose a preset.
-
-- Make area and scrolling screenshots easier to distinguish in the selection toolbar. A divider separates recording setup from screenshot actions, and tooltips appear sooner.
-
-- Hide the screenshot size HUD for invalid selections and reject size updates when either dimension is zero.
-
-- Click an unoccupied part of the desktop to select that display when there is no active screenshot selection. Double-click a window to select it, or double-click the desktop to switch from a window to that display.
-
-- Add direct menu bar actions for full-screen, delayed, and scrolling screenshots and text recognition. Shorten the Chinese capture and recording menu labels.
+- Click an empty desktop to select the display when no selection is active. Double-click a window to select it.
+- Ignore zero-sized selections and hide their size controls.
+- Click anywhere on the save location row to choose a folder.
+- Rename Capture History to History and simplify empty filters.
+- Match recording controls to the capture toolbar.
+- Standardize the DewShot name in the app and filenames.
 
 - Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.
-
-- Standardize the product name as DewShot across app text, filenames, and new release packages.
-
-- Simplify empty screenshot and recording filters in History to a single message.
-
-- Rename the Capture History menu item and window to History (历史记录).
-
-- Speed up opening, filtering, and scrolling History by loading only nearby cards and generating thumbnails in the background.
 
 - Name new release branches with the full version, such as `release/1.0.0`. Delete website release branches after verifying the merge and published tag.
 
