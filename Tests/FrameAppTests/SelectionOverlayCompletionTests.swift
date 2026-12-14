@@ -429,8 +429,9 @@ final class SelectionOverlayCompletionTests: XCTestCase {
             toolbar.layoutSubtreeIfNeeded()
             let buttons = toolbar.arrangedSubviews.compactMap { $0 as? NSButton }
             XCTAssertEqual(buttons.count, CaptureToolbarAction.allCases.count)
+            XCTAssertEqual(buttons.map { $0.frame.midX }, [20, 60, 100, 140, 180, 228])
             for button in buttons {
-                XCTAssertEqual(button.frame.size, CGSize(width: 44, height: 44))
+                XCTAssertEqual(button.frame.size, CGSize(width: 40, height: 44))
                 let caption = try XCTUnwrap(button.subviews.compactMap { $0 as? NSTextField }.first)
                 let icon = try XCTUnwrap(button.subviews.compactMap { $0 as? NSImageView }.first)
                 XCTAssertTrue(button.bounds.contains(caption.frame), caption.stringValue)
@@ -471,7 +472,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         )
         XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["录屏", "识别", "区域"])
         XCTAssertEqual(window.recordingHUDFrameForTesting().height, 44)
-        XCTAssertEqual(window.hudButtonLayoutMetricsForTesting().screenshotModeWidth, 3 * 44)
+        XCTAssertEqual(window.hudButtonLayoutMetricsForTesting().screenshotModeWidth, 3 * 40 + 2 * 2)
         XCTAssertFalse(window.performHUDActionForTesting(accessibilityLabel: "全屏截图"))
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "识别文字"))
         guard case let .recognizeText(selection) = completion.completion else {

@@ -2711,7 +2711,7 @@ private extension NSCursor {
 private final class HUDIconButton: NSButton {
     private(set) var captionIcon: NSImageView?
     private(set) var captionView: NSTextField?
-    static let hoverDiameter: CGFloat = 36
+    static let hoverDiameter = CaptureToolbarLayout.icons.buttonWidth
 
     let symbolName: String
     let showsSlashOverlay: Bool
@@ -2760,7 +2760,7 @@ private final class HUDIconButton: NSButton {
         let caption = NSTextField(labelWithString: action.caption(strings))
         caption.font = .systemFont(ofSize: 8, weight: .regular, width: strings.language == .en ? .condensed : .standard)
         caption.alignment = .center
-        preferredHUDWidth = toolbar.layout.height
+        preferredHUDWidth = toolbar.layout.buttonWidth
         for view in [icon, caption] as [NSView] {
             view.setAccessibilityElement(false)
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -2826,7 +2826,7 @@ private final class HUDIconButton: NSButton {
     override func layout() {
         super.layout()
 
-        let diameter: CGFloat = captionView == nil ? Self.hoverDiameter : 40
+        let diameter: CGFloat = captionView == nil ? Self.hoverDiameter : CaptureToolbarLayout.labeled.buttonWidth
         let circle = CGRect(x: bounds.midX - diameter / 2, y: bounds.midY - diameter / 2, width: diameter, height: diameter)
         primaryLayer.cornerRadius = captionView == nil ? 16 : diameter / 2
         primaryLayer.cornerCurve = captionView == nil ? .continuous : .circular

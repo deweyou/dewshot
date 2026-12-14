@@ -3,9 +3,11 @@ import Foundation
 enum CaptureToolbarLayout {
     case icons, labeled
 
-    // Square labeled buttons align the end highlights with the capsule's arc centers.
     var height: CGFloat { self == .labeled ? 44 : 42 }
-    var horizontalPadding: CGFloat { self == .labeled ? 0 : 3 }
+    var buttonWidth: CGFloat { self == .labeled ? 40 : 36 }
+
+    // Only the end buttons need padding to align with the capsule arcs.
+    var horizontalPadding: CGFloat { (height - buttonWidth) / 2 }
 }
 
 enum CaptureToolbarAction: String, CaseIterable, Identifiable {
