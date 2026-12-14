@@ -275,12 +275,52 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
         finishActiveEditingBeforeControlAction()
         window?.makeFirstResponder(window?.contentView)
         setRatioMenuExpanded(true)
-        defer { setRatioMenuExpanded(false) }
+        let observer = observeRatioMenuDismissal()
+        defer {
+            CFRunLoopObserverInvalidate(observer)
+            setRatioMenuExpanded(false)
+        }
         ratioMenu.popUp(
             positioning: nil,
             at: CGPoint(x: menuButton.bounds.minX, y: menuButton.bounds.maxY + 10),
             in: menuButton
         )
+    }
+
+    // NSMenu consumes events in its tracking loop and returns from popUp only
+    // after fading out. Reflect dismissal without intercepting menu input.
+    private func observeRatioMenuDismissal() -> CFRunLoopObserver {
+        let openedAt = ProcessInfo.processInfo.systemUptime
+        let phases = CFRunLoopActivity.beforeSources.rawValue | CFRunLoopActivity.beforeWaiting.rawValue
+        let observer = CFRunLoopObserverCreateWithHandler(nil, phases, true, 0) {
+            [weak self] observer, _ in
+            MainActor.assumeIsolated {
+                guard let self, let event = NSApp.currentEvent, event.timestamp > openedAt else { return }
+                guard Self.dismissesRatioMenu(
+                    event.type,
+                    inOverlay: event.window == nil || event.window === self.window,
+                    keyCode: event.type == .keyDown || event.type == .keyUp ? event.keyCode : nil
+                ) else { return }
+                self.setRatioMenuExpanded(false)
+                CFRunLoopObserverInvalidate(observer)
+            }
+        }!
+        CFRunLoopAddObserver(CFRunLoopGetMain(), observer, CFRunLoopMode(RunLoop.Mode.eventTracking.rawValue as CFString))
+        return observer
+    }
+
+    static func dismissesRatioMenu(_ type: NSEvent.EventType, inOverlay: Bool, keyCode: UInt16? = nil) -> Bool {
+        switch type {
+        case .leftMouseDown, .rightMouseDown:
+            return inOverlay
+        case .leftMouseUp:
+            // Ignore the release of the click that opened the menu.
+            return !inOverlay
+        case .keyDown, .keyUp:
+            return keyCode == 53 || keyCode == 36 || keyCode == 76
+        default:
+            return false
+        }
     }
 
     @objc private func selectRatio(_ sender: NSMenuItem) {

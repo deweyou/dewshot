@@ -55,6 +55,18 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
+    func testRatioMenuResetsOnDismissalButNotOnOpeningReleaseOrNavigation() {
+        XCTAssertFalse(HUDSizeControl.dismissesRatioMenu(.leftMouseUp, inOverlay: true))
+        XCTAssertFalse(HUDSizeControl.dismissesRatioMenu(.leftMouseDown, inOverlay: false))
+        XCTAssertFalse(HUDSizeControl.dismissesRatioMenu(.keyDown, inOverlay: false, keyCode: 125))
+        XCTAssertTrue(HUDSizeControl.dismissesRatioMenu(.leftMouseDown, inOverlay: true))
+        XCTAssertTrue(HUDSizeControl.dismissesRatioMenu(.leftMouseUp, inOverlay: false))
+        XCTAssertTrue(HUDSizeControl.dismissesRatioMenu(.keyDown, inOverlay: true, keyCode: 53))
+        XCTAssertTrue(HUDSizeControl.dismissesRatioMenu(.keyUp, inOverlay: true, keyCode: 53))
+        XCTAssertTrue(HUDSizeControl.dismissesRatioMenu(.keyDown, inOverlay: true, keyCode: 36))
+    }
+
+    @MainActor
     func testSizeControlRejectsZeroWidthOrHeightMetrics() {
         _ = NSApplication.shared
         let control = HUDSizeControl()
