@@ -114,6 +114,7 @@ enum SettingsWindowLayout {
 
 enum SettingsSection: String, CaseIterable, Identifiable {
     case general
+    case appearance
     case capture
     case history
     case permissions
@@ -123,6 +124,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     func title(strings: AppStrings) -> String {
         switch self {
         case .general: strings.settingsGeneral
+        case .appearance: strings.settingsAppearance
         case .capture: strings.settingsCapture
         case .history: strings.settingsHistory
         case .permissions: strings.settingsPrivacyAndPermissions
@@ -132,6 +134,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .general: "gearshape"
+        case .appearance: "paintpalette"
         case .capture: "viewfinder"
         case .history: "clock.arrow.circlepath"
         case .permissions: "lock"
@@ -228,8 +231,6 @@ private struct SettingsDetailView: View {
     private var strings: AppStrings { presentation.strings }
     @State private var automaticallyCopiesCaptures = SettingsStore.automaticallyCopiesCaptures()
     @State private var quickAccessDismissal = SettingsStore.quickAccessDismissal()
-    @State private var toolbarConfiguration = SettingsStore.captureToolbar()
-    @State private var showsToolbarSettings = false
 
     var body: some View {
         ScrollView {
@@ -266,17 +267,11 @@ private struct SettingsDetailView: View {
                 onLanguageChange: onLanguageChange,
                 launchAtLoginService: launchAtLoginService
             )
+        case .appearance:
+            AppearanceSettingsView(strings: strings)
         case .capture:
             VStack(alignment: .leading, spacing: 18) {
                 SettingsControlGroup {
-                    SettingsButtonRow(
-                        title: strings.captureToolbarTitle,
-                        value: strings.captureToolbarSummary(toolbarConfiguration),
-                        accessibilityLabel: "\(strings.captureToolbarTitle), \(strings.captureToolbarSummary(toolbarConfiguration))",
-                        action: { showsToolbarSettings = true }
-                    )
-                    SettingsControlDivider()
-
                     SettingsControlRow(
                         strings.settingsAutomaticallyCopyCaptures,
                         subtitle: strings.settingsAutomaticallyCopyCapturesDescription
@@ -306,12 +301,6 @@ private struct SettingsDetailView: View {
                             SettingsStore.setQuickAccessDismissal(dismissal)
                         }
                     }
-                }
-                .sheet(isPresented: $showsToolbarSettings) {
-                    CaptureToolbarSettings(strings: strings, configuration: $toolbarConfiguration)
-                }
-                .onChange(of: toolbarConfiguration) { _, configuration in
-                    SettingsStore.setCaptureToolbar(configuration)
                 }
                 ScreenshotSettingsView(strings: strings)
                 RecordingSettingsView(strings: strings)
@@ -347,6 +336,8 @@ private struct SettingsSidebar: View {
             ForEach(SettingsSection.allCases) { section in
                 Label {
                     Text(section.title(strings: presentation.strings))
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: section.symbol)
                         .font(.system(size: 13, weight: .medium))
@@ -369,6 +360,29 @@ private struct SettingsSidebar: View {
     }
 }
 
+private struct AppearanceSettingsView: View {
+    let strings: AppStrings
+    @State private var selectedTheme = SettingsStore.appTheme()
+    @State private var toolbarConfiguration = SettingsStore.captureToolbar()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            SettingsSectionGroup(title: strings.settingsTheme) {
+                SettingsThemePicker(strings: strings, selection: $selectedTheme)
+                    .onChange(of: selectedTheme) { _, newTheme in
+                        SettingsStore.setAppTheme(newTheme)
+                        newTheme.apply(to: NSApp)
+                    }
+            }
+
+            CaptureToolbarSettings(strings: strings, configuration: $toolbarConfiguration)
+                .onChange(of: toolbarConfiguration) { _, configuration in
+                    SettingsStore.setCaptureToolbar(configuration)
+                }
+        }
+    }
+}
+
 private struct GeneralSettingsView: View {
     let strings: AppStrings
     let onShortcutChange: @MainActor (ScreenshotShortcut) -> Bool
@@ -380,7 +394,6 @@ private struct GeneralSettingsView: View {
     let launchAtLoginService: any LaunchAtLoginServicing
 
     @State private var selectedLanguage = SettingsStore.appLanguage()
-    @State private var selectedTheme = SettingsStore.appTheme()
     @State private var selectedShortcut = SettingsStore.screenshotShortcut()
     @State private var selectedRecordingShortcut = SettingsStore.recordingShortcut()
     @State private var shortcutErrorText: String?
@@ -413,14 +426,6 @@ private struct GeneralSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            SettingsSectionGroup(title: strings.settingsAppearance) {
-                SettingsThemePicker(strings: strings, selection: $selectedTheme)
-                    .onChange(of: selectedTheme) { _, newTheme in
-                        SettingsStore.setAppTheme(newTheme)
-                        newTheme.apply(to: NSApp)
-                    }
-            }
-
             SettingsSectionGroup(title: strings.settingsPreferences) {
                 SettingsControlGroup {
                     SettingsControlRow(strings.settingsLanguage) {

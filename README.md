@@ -27,7 +27,7 @@ Use Settings → General → Software Updates to check for and install a newer w
 
 ## Menu bar and previews
 
-In Settings → Capture → Capture Toolbar, drag buttons to reorder them, hide actions you rarely use, or show labels below the icons. The label setting also applies to mouse and keyboard hints in recording setup. Menu commands and shortcuts stay available.
+In Settings → Appearance → Capture Toolbar, drag buttons to reorder them, hide actions you rarely use, or show labels below the icons. The label setting also applies to mouse and keyboard hints in recording setup. Menu commands and shortcuts stay available.
 
 On multiple displays, previews follow the active window's display. Moving the pointer alone leaves them in place.
 By default, DewShot also copies the finished screenshot or recording to the clipboard.
@@ -67,7 +67,7 @@ and a letter or number. DewShot checks for known conflicts before saving.
 
 ### Appearance
 
-- In Settings → General, choose Follow System, Light, or Dark. The screenshot and
+- In Settings → Appearance, choose Follow System, Light, or Dark. The screenshot and
   recording toolbars use Liquid Glass and follow the selected appearance. The Capture pane
   groups screenshot, recording, and text recognition settings.
 

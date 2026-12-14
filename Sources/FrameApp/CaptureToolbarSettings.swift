@@ -3,38 +3,39 @@ import SwiftUI
 struct CaptureToolbarSettings: View {
     let strings: AppStrings
     @Binding var configuration: CaptureToolbarConfiguration
-    @Environment(\.dismiss) private var dismiss
+    private let rowHeight: CGFloat = 32
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(strings.captureToolbarTitle)
-                .font(.system(size: 18, weight: .semibold))
-
-            CaptureToolbarPreview(configuration: configuration, strings: strings)
-                .id(configuration)
-                .fixedSize()
-                .padding(.horizontal, configuration.layout.horizontalPadding)
-                .background(.primary.opacity(0.04), in: Capsule())
-                .clipShape(Capsule())
-                .overlay(Capsule().strokeBorder(.primary.opacity(0.1), lineWidth: 1))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-
-            HStack {
-                Text(strings.captureToolbarShowLabels)
-                Spacer()
-                Toggle(strings.captureToolbarShowLabels, isOn: $configuration.showsLabels)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .controlSize(.small)
+            VStack(spacing: 8) {
+                HStack {
+                    heading(strings.captureToolbarTitle)
+                    Spacer()
+                    Toggle(strings.captureToolbarShowLabels, isOn: $configuration.showsLabels)
+                        .toggleStyle(.switch)
+                        .controlSize(.small)
+                }
+                CaptureToolbarPreview(configuration: configuration, strings: strings)
+                    .id(configuration)
+                    .fixedSize()
+                    .padding(.horizontal, configuration.layout.horizontalPadding)
+                    .background(.background, in: Capsule())
+                    .clipShape(Capsule())
+                    .overlay(Capsule().strokeBorder(.primary.opacity(0.1), lineWidth: 1))
+                    .frame(maxWidth: .infinity, minHeight: 64)
+                    .background(.primary.opacity(0.038), in: RoundedRectangle(cornerRadius: SettingsGroupMetrics.cornerRadius))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text(strings.captureToolbarInstructions)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
+            VStack(spacing: 6) {
+                HStack {
+                    heading(strings.toolbarButtonsTitle)
+                    Spacer()
+                    Button(strings.captureToolbarReset) { configuration = .init() }
+                        .controlSize(.small)
+                        .disabled(configuration == CaptureToolbarConfiguration())
+                }
                 List {
                     ForEach(configuration.order) { action in
                         actionRow(action)
@@ -42,42 +43,45 @@ struct CaptureToolbarSettings: View {
                     .onMove { configuration.move(from: $0, to: $1) }
                 }
                 .listStyle(.plain)
-                .environment(\.defaultMinListRowHeight, 34)
+                .environment(\.defaultMinListRowHeight, rowHeight)
                 .scrollContentBackground(.hidden)
-                .background(.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 10))
-                .frame(height: 208)
-            }
-
-            HStack {
-                Button(strings.captureToolbarReset) { configuration = .init() }
-                    .disabled(configuration == CaptureToolbarConfiguration())
-                Spacer()
-                Button(strings.done) { dismiss() }
-                    .keyboardShortcut(.defaultAction)
+                .background(.primary.opacity(0.038), in: RoundedRectangle(cornerRadius: SettingsGroupMetrics.cornerRadius))
+                .frame(height: rowHeight * CGFloat(configuration.order.count) + 4)
             }
         }
-        .padding(20)
-        .frame(width: 420)
+    }
+
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .font(.system(size: SettingsTypographyMetrics.sectionFontSize, weight: .medium))
+            .foregroundStyle(.secondary)
+            .padding(.leading, 2)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func actionRow(_ action: CaptureToolbarAction) -> some View {
         let visible = !configuration.hidden.contains(action)
+        let lastVisible = visible && configuration.visible.count == 1
         return HStack(spacing: 10) {
-            Image(systemName: "line.3.horizontal")
-                .foregroundStyle(.tertiary)
-                .accessibilityHidden(true)
+            Toggle(action.title(strings), isOn: Binding(
+                get: { !configuration.hidden.contains(action) },
+                set: { configuration.setVisible($0, for: action) }
+            ))
+            .toggleStyle(CircularCheckboxStyle())
+            .disabled(lastVisible)
+            .help(lastVisible ? strings.toolbarMinimumHint : action.title(strings))
+            .accessibilityIdentifier("toolbar.visibility.\(action.rawValue)")
             Image(systemName: action.symbol)
                 .frame(width: 20)
                 .accessibilityHidden(true)
             Text(action.title(strings))
             Spacer()
-            Toggle(action.title(strings), isOn: Binding(
-                get: { !configuration.hidden.contains(action) },
-                set: { configuration.setVisible($0, for: action) }
-            ))
-            .labelsHidden()
-            .toggleStyle(.checkbox)
-            .disabled(visible && configuration.visible.count == 1)
+            Image(systemName: "line.3.horizontal")
+                .foregroundStyle(.secondary)
+                .frame(width: 24, height: 22)
+                .contentShape(Rectangle())
+                .help(strings.toolbarDragHint)
+                .accessibilityHidden(true)
         }
         .foregroundStyle(visible ? .primary : .secondary)
         .contentShape(Rectangle())
@@ -91,6 +95,25 @@ struct CaptureToolbarSettings: View {
             if let index = configuration.order.firstIndex(of: action), index + 1 < configuration.order.count {
                 configuration.move(from: IndexSet(integer: index), to: index + 2)
             }
+        }
+    }
+}
+
+private struct CircularCheckboxStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(configuration.isOn ? Color.accentColor : Color.secondary)
+                .frame(width: 22, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+                .toggleStyle(.checkbox)
         }
     }
 }

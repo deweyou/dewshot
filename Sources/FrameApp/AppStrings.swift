@@ -156,21 +156,13 @@ struct AppStrings {
 
     var captureToolbarTitle: String { language == .zhHans ? "截图启动台" : "Capture Toolbar" }
     var captureToolbarShowLabels: String { language == .zhHans ? "显示按钮文字" : "Show button labels" }
-    var captureToolbarInstructions: String {
-        language == .zhHans ? "拖动排序，勾选要显示的按钮。至少保留一个。" : "Drag to reorder. Check at least one button to show."
-    }
+    var settingsTheme: String { language == .zhHans ? "主题" : "Theme" }
+    var toolbarButtonsTitle: String { language == .zhHans ? "按钮与排序" : "Buttons and Order" }
+    var toolbarDragHint: String { language == .zhHans ? "拖动调整顺序" : "Drag to reorder" }
+    var toolbarMinimumHint: String { language == .zhHans ? "至少保留一个按钮" : "Keep at least one button visible" }
     var captureToolbarReset: String { language == .zhHans ? "恢复默认" : "Restore Defaults" }
     var toolbarMoveUp: String { language == .zhHans ? "上移" : "Move Up" }
     var toolbarMoveDown: String { language == .zhHans ? "下移" : "Move Down" }
-
-    func captureToolbarSummary(_ configuration: CaptureToolbarConfiguration) -> String {
-        let count = configuration.visible.count
-        if language == .zhHans {
-            return "\(count) 个按钮 · " + (configuration.showsLabels ? "图标和文字" : "仅图标")
-        }
-        let buttons = count == 1 ? "1 button" : "\(count) buttons"
-        return buttons + (configuration.showsLabels ? " · Icons and labels" : " · Icons only")
-    }
 
     var settingsCapture: String {
         switch language {

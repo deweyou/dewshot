@@ -26,7 +26,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 
 ## Settings
 
-- Use a compact sidebar with General, Capture, History, and Permissions.
+- Use a compact sidebar with General, Appearance, Capture, History, and Permissions.
   Use small symbols and give each label vertical space. Capture groups
   screenshots, recording, and text recognition. Use an AppKit
   split-view sidebar that extends into the window chrome. Let macOS render its
@@ -36,8 +36,11 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   system typography, and a shared trailing edge for native controls. Place
   supporting details beneath their row labels. Put version and build metadata
   near the bottom of the sidebar.
-- In General, show small previews for Follow System, Light, and Dark and mark the
-  active appearance on its preview. Keep language, launch at login, the save folder, and
+- In Appearance, show small previews for Follow System, Light, and Dark and mark the
+  active appearance on its preview. Place the capture toolbar preview and label
+  switch below the theme picker. Edit button visibility and order inline with
+  circular checkboxes on the left and drag handles on the right.
+- Keep language, launch at login, the save folder, and
   capture shortcuts in General. Display the abbreviated save path and offer
   reset only for custom locations.
 - Use inline shortcut recorders. Accept a letter or number with Command,
@@ -100,7 +103,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   it follows all other visible actions. Use the same tint for all six icons
   and reserve red for Start Recording in setup. Show screenshot tooltips
   after 350 ms of hover.
-- Default to six icons without captions. In Settings → Capture → Capture Toolbar,
+- Default to six icons without captions. In Settings → Appearance → Capture Toolbar,
   preview changes to order, visibility and optional captions below the icons.
   Keep at least one button visible. Preserve the position of hidden buttons
   and keep direct menu commands and shortcuts available.
