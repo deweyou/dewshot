@@ -182,7 +182,7 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
         menuButton.identifier = NSUserInterfaceItemIdentifier("ratio-menu")
         menuButton.setAccessibilityLabel(strings.aspectRatioPresets)
         ratioMenu.title = strings.aspectRatioPresets
-        menuButton.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: strings.aspectRatioPresets)
+        setRatioMenuExpanded(false)
         menuButton.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9, weight: .regular)
         menuButton.imagePosition = .imageOnly
         menuButton.imageScaling = .scaleProportionallyDown
@@ -263,9 +263,19 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
         onLockToggle?()
     }
 
+    private func setRatioMenuExpanded(_ expanded: Bool) {
+        menuButton.image = NSImage(
+            systemSymbolName: expanded ? "chevron.up" : "chevron.down",
+            accessibilityDescription: strings.aspectRatioPresets
+        )
+        menuButton.setAccessibilityExpanded(expanded)
+    }
+
     @objc private func showRatioMenu() {
         finishActiveEditingBeforeControlAction()
         window?.makeFirstResponder(window?.contentView)
+        setRatioMenuExpanded(true)
+        defer { setRatioMenuExpanded(false) }
         ratioMenu.popUp(
             positioning: nil,
             at: CGPoint(x: menuButton.bounds.minX, y: menuButton.bounds.maxY + 10),

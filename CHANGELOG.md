@@ -4,7 +4,7 @@
 
 - Stack and center the width and height fields in the screenshot and recording setup toolbars. Use monospaced W and H labels and a text cursor over the transparent fields. A padlock shows whether the aspect ratio is locked.
 
-- Open the aspect ratio menu on mouse-down and keep its arrow steady as the menu opens and closes.
+- Open the aspect ratio menu on mouse-down. Its arrow switches direction without animation.
 
 - Make area and scrolling screenshots easier to distinguish in the selection toolbar. A divider separates recording setup from screenshot actions, and tooltips appear sooner.
 
