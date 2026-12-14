@@ -315,7 +315,6 @@ private final class SelectionOverlayView: NSView {
     private let activeRecordingHUDSpacing: CGFloat = 4
     private let modeViewHorizontalPadding: CGFloat = 3
     private let setupPrimaryButtonWidth: CGFloat = 92
-    private let sizeViewWidth: CGFloat = 127
     private let activeRecordingElapsedWidth: CGFloat = 56
     private let screenFrame: CGRect
     private let selectionKindOnAnotherDisplay: () -> SelectionCaptureKind?
@@ -338,7 +337,7 @@ private final class SelectionOverlayView: NSView {
     private var sizeViewWidthConstraint: NSLayoutConstraint?
     private var modeButtonConstraints: [NSLayoutConstraint] = []
     private let sizeView = HUDGlassCapsule(cornerRadius: 21)
-    private let sizeControl = HUDSizeControl()
+    private let sizeControl: HUDSizeControl
     private let recordingElapsedLabel = NSTextField(labelWithString: "00:00")
     private let placeholderView = HUDGlassCapsule(cornerRadius: 22)
     private let placeholderLabel: NSTextField
@@ -406,6 +405,7 @@ private final class SelectionOverlayView: NSView {
         self.screenFrame = screen.frame
         self.initialMode = initialMode
         self.strings = strings
+        self.sizeControl = HUDSizeControl(strings: strings)
         self.showsCenteredHUDWhenEmpty = showsCenteredHUDWhenEmpty
         self.selectionKindOnAnotherDisplay = selectionKindOnAnotherDisplay
         self.onInteraction = onInteraction
@@ -827,7 +827,7 @@ private final class SelectionOverlayView: NSView {
         case .active:
             activeRecordingElapsedWidth
         case .screenshot, .setup:
-            sizeViewWidth
+            HUDSizeControl.preferredWidth
         }
     }
 

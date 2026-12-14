@@ -76,6 +76,12 @@ struct AppStrings {
         language == .zhHans ? "联系支持" : "Contact Support"
     }
 
+    var selectionWidth: String { language == .zhHans ? "宽度" : "Width" }
+    var selectionHeight: String { language == .zhHans ? "高度" : "Height" }
+    var lockAspectRatio: String { language == .zhHans ? "锁定比例" : "Lock Aspect Ratio" }
+    var unlockAspectRatio: String { language == .zhHans ? "解锁比例" : "Unlock Aspect Ratio" }
+    var aspectRatioPresets: String { language == .zhHans ? "比例预设" : "Aspect Ratio Presets" }
+
     var confirmScreenshotHint: String {
         switch language {
         case .zhHans: "区域截图 ↵"

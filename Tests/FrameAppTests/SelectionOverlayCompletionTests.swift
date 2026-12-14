@@ -5,6 +5,40 @@ import XCTest
 
 final class SelectionOverlayCompletionTests: XCTestCase {
     @MainActor
+    func testStackedSizeControlFitsFourDigitsAndKeepsLockIndependent() throws {
+        _ = NSApplication.shared
+        let control = HUDSizeControl(
+            frame: CGRect(x: 0, y: 0, width: HUDSizeControl.preferredWidth, height: 42),
+            strings: AppStrings(language: .zhHans)
+        )
+        func update(locked: Bool) {
+            control.update(
+                width: 3840, height: 2160, maximumWidth: 4096, maximumHeight: 2304,
+                isLocked: locked, foregroundColor: .labelColor
+            )
+            control.layoutSubtreeIfNeeded()
+        }
+
+        update(locked: false)
+        let fields = control.subviews.compactMap { $0 as? NSTextField }.filter(\.isEditable)
+        let width = try XCTUnwrap(fields.first { $0.stringValue == "3840" })
+        let height = try XCTUnwrap(fields.first { $0.stringValue == "2160" })
+        let lock = try XCTUnwrap(control.subviews.first { $0.identifier?.rawValue == "ratio-lock" })
+        XCTAssertEqual(width.frame.minX, height.frame.minX)
+        XCTAssertGreaterThanOrEqual(width.frame.minY, height.frame.maxY)
+        for field in fields {
+            XCTAssertTrue(control.bounds.contains(field.frame))
+            XCTAssertGreaterThanOrEqual(field.frame.width, field.intrinsicContentSize.width)
+            XCTAssertLessThan(field.frame.maxX, lock.frame.minX)
+        }
+        XCTAssertEqual(lock.accessibilityLabel(), "锁定比例")
+        let lockFrame = lock.frame
+        update(locked: true)
+        XCTAssertEqual(lock.accessibilityLabel(), "解锁比例")
+        XCTAssertEqual(lock.frame, lockFrame)
+    }
+
+    @MainActor
     func testSizeControlRejectsZeroWidthOrHeightMetrics() {
         _ = NSApplication.shared
         let control = HUDSizeControl()

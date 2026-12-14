@@ -101,8 +101,10 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 - Size editing uses fixed-width numeric fields. Commit edited dimensions on
   Enter, blur, or related control actions; do not apply partial input while the
   user is typing.
-- The ratio lock belongs between width and height, replacing the visual `x`
-  separator. Ratio presets live behind a compact chevron after the size fields.
+- Stack the editable W and H values in the 110 pt size capsule, with width
+  above height. Align the digits and highlight each input on hover and focus.
+  Place the open or closed padlock and the ratio preset chevron to the right
+  of a vertical divider. Use the same layout in recording setup.
 - Shift-drag temporarily behaves like ratio lock, then restores the prior lock
   state when Shift is released.
 - Do not show a persistent confirmation button. Enter confirms; Esc cancels.
