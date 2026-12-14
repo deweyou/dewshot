@@ -2,15 +2,10 @@
 
 ## Unreleased
 
-- The screenshot and recording toolbars have a new layout. You can now arrange your favorite capture buttons.
-- With no selection, click an empty spot on the desktop to select that display. Double-click a window to select it, then double-click the desktop to switch to the whole display.
-- Start a full-screen, timed, or scrolling screenshot or recognize text directly from the menu bar.
-- In Capture Toolbar settings, reorder buttons, hide them, or show labels. New icons make region and scrolling screenshots easier to tell apart.
-- Width and height now appear on separate lines. Click the padlock to lock the aspect ratio. Recording setup and active recording share a glass background and circular hover highlights.
-- Capture History is now called History. It opens, filters, and scrolls faster.
-- Common settings are on one page. Click anywhere on the Save location row to choose a folder.
-- Ignore zero-sized selections and hide their size controls.
-- Standardize the DewShot name in the app and filenames.
+- Redesigned screenshot and recording toolbars with customizable capture buttons.
+- Quickly select a window or display. Start captures and recognize text from the menu bar.
+- History opens, filters, and scrolls faster.
+- Common settings are now on one page.
 
 - Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.
 
