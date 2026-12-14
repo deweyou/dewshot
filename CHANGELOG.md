@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Customize the capture toolbar in Settings → Capture. Hide or reorder buttons and preview optional labels below the icons.
+
 - Stack and center the width and height fields in the screenshot and recording setup toolbars. Use monospaced W and H labels and a text cursor over the transparent fields. A padlock shows whether the aspect ratio is locked.
 
 - Open the aspect ratio menu on mouse-down. Its arrow points down as soon as you dismiss the menu or choose a preset.

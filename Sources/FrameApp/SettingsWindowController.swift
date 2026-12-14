@@ -228,6 +228,8 @@ private struct SettingsDetailView: View {
     private var strings: AppStrings { presentation.strings }
     @State private var automaticallyCopiesCaptures = SettingsStore.automaticallyCopiesCaptures()
     @State private var quickAccessDismissal = SettingsStore.quickAccessDismissal()
+    @State private var toolbarConfiguration = SettingsStore.captureToolbar()
+    @State private var showsToolbarSettings = false
 
     var body: some View {
         ScrollView {
@@ -267,6 +269,14 @@ private struct SettingsDetailView: View {
         case .capture:
             VStack(alignment: .leading, spacing: 18) {
                 SettingsControlGroup {
+                    SettingsButtonRow(
+                        title: strings.captureToolbarTitle,
+                        value: strings.captureToolbarSummary(toolbarConfiguration),
+                        accessibilityLabel: "\(strings.captureToolbarTitle), \(strings.captureToolbarSummary(toolbarConfiguration))",
+                        action: { showsToolbarSettings = true }
+                    )
+                    SettingsControlDivider()
+
                     SettingsControlRow(
                         strings.settingsAutomaticallyCopyCaptures,
                         subtitle: strings.settingsAutomaticallyCopyCapturesDescription
@@ -296,6 +306,12 @@ private struct SettingsDetailView: View {
                             SettingsStore.setQuickAccessDismissal(dismissal)
                         }
                     }
+                }
+                .sheet(isPresented: $showsToolbarSettings) {
+                    CaptureToolbarSettings(strings: strings, configuration: $toolbarConfiguration)
+                }
+                .onChange(of: toolbarConfiguration) { _, configuration in
+                    SettingsStore.setCaptureToolbar(configuration)
                 }
                 ScreenshotSettingsView(strings: strings)
                 RecordingSettingsView(strings: strings)

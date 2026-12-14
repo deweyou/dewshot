@@ -418,6 +418,45 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
+    func testCustomToolbarUsesVisibleOrderAndDispatchesLabeledButtons() throws {
+        let completion = CompletionBox()
+        let rect = CGRect(x: 40, y: 40, width: 200, height: 100)
+        let toolbar = CaptureToolbarConfiguration(
+            order: [.recording, .text, .region],
+            hidden: [.delayed, .fullScreen, .scrolling],
+            showsLabels: true
+        )
+        let window = try makeOverlayWindowForTesting(
+            initialGlobalRect: rect,
+            toolbar: toolbar,
+            onComplete: { completion.completion = $0 }
+        )
+        XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["录屏", "识别", "区域"])
+        XCTAssertEqual(window.recordingHUDFrameForTesting().height, 42)
+        XCTAssertFalse(window.performHUDActionForTesting(accessibilityLabel: "全屏截图"))
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "识别文字"))
+        guard case let .recognizeText(selection) = completion.completion else {
+            return XCTFail("Expected text recognition")
+        }
+        XCTAssertEqual(selection.rect, rect)
+    }
+
+    @MainActor
+    func testHiddenToolbarActionStillWorksInDirectCaptureMode() throws {
+        let completion = CompletionBox()
+        let window = try makeOverlayWindowForTesting(
+            initialGlobalRect: CGRect(x: 40, y: 40, width: 200, height: 100),
+            initialMode: .scrollingScreenshot,
+            toolbar: .init(hidden: [.scrolling]),
+            onComplete: { completion.completion = $0 }
+        )
+        window.confirmSelection()
+        guard case .scrollingScreenshot = completion.completion else {
+            return XCTFail("Expected direct scrolling capture")
+        }
+    }
+
+    @MainActor
     func testScreenshotHUDStaysAboveANarrowSelectionAtTheBottomEdge() throws {
         _ = NSApplication.shared
         let screen = try XCTUnwrap(NSScreen.screens.first)
@@ -1139,6 +1178,8 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         initialGlobalRect: CGRect? = nil,
         initialWindowCandidate: WindowCandidate? = nil,
         initialMode: SelectionOverlayInitialMode = .screenshot,
+        toolbar: CaptureToolbarConfiguration = .init(),
+        strings: AppStrings = AppStrings(language: .zhHans),
         delayCountdownNanoseconds: UInt64 = 5_000_000_000,
         onComplete: @escaping (SelectionOverlayCompletion?) -> Void = { _ in },
         onStartRecording: @escaping (SelectionCapture, RecordingOptions) -> Void = { _, _ in },
@@ -1157,7 +1198,8 @@ final class SelectionOverlayCompletionTests: XCTestCase {
             initialMode: initialMode,
             showsCenteredHUDWhenEmpty: true,
             placeholderText: "Drag to select an area",
-            ocrActionText: "Recognize Text",
+            toolbar: toolbar,
+            strings: strings,
             delayCountdownNanoseconds: delayCountdownNanoseconds,
             hasKeyboardHintsPermission: hasKeyboardHintsPermission,
             showKeyboardHintsPermissionHelp: showKeyboardHintsPermissionHelp,

@@ -92,10 +92,14 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   tooltips and accessibility labels. Prefer placing the screenshot HUD outside
   the selection, below when space allows and above for bottom-edge selections.
 - Use a dashed selection rectangle for area capture and a framed vertical
-  arrow for scrolling capture. Separate the recording setup button from the five
-  screenshot actions with a thin divider. Use the same tint for all six icons
+  arrow for scrolling capture. Show a thin divider before recording setup when
+  it follows all other visible actions. Use the same tint for all six icons
   and reserve red for Start Recording in setup. Show screenshot tooltips
   after 350 ms of hover.
+- Default to six icons without captions. In Settings → Capture → Capture Toolbar,
+  preview changes to order, visibility and optional captions below the icons.
+  Keep at least one button visible. Preserve the position of hidden buttons
+  and keep direct menu commands and shortcuts available.
 - Size is persistent in screenshot modes. If a mode cannot edit size, disable
   editing rather than hiding or moving the size position.
 - Size editing uses fixed-width numeric fields. Commit edited dimensions on

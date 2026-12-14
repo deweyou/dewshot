@@ -27,6 +27,8 @@ Use Settings → General → Software Updates to check for and install a newer w
 
 ## Menu bar and previews
 
+In Settings → Capture → Capture Toolbar, drag buttons to reorder them, hide actions you rarely use, or show labels below the icons. These changes leave menu commands and shortcuts available.
+
 On multiple displays, previews follow the active window's display. Moving the pointer alone leaves them in place.
 By default, DewShot also copies the finished screenshot or recording to the clipboard.
 You can turn this off in Settings → Capture.
