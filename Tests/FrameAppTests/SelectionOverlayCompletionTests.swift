@@ -116,6 +116,38 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
+    func testRedrawingAfterWindowSelectionSkipsScreenReadsUntilMouseUp() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let bounds = CGRect(x: screen.frame.minX + 40, y: screen.frame.minY + 40, width: 200, height: 120)
+        let candidate = WindowCandidate(id: 42, ownerProcessID: 100, bounds: bounds)
+        let window = try makeOverlayWindowForTesting(initialGlobalRect: bounds, initialWindowCandidate: candidate)
+        let image = NSImage(size: NSSize(width: 500, height: 400))
+        image.lockFocus()
+        defer { image.unlockFocus() }
+        var reads = 0
+        let sample: (CGRect) -> CGFloat? = { _ in
+            reads += 1
+            return 0.8
+        }
+        window.drawSelectionForTesting(sample: sample)
+        XCTAssertEqual(reads, 4)
+        reads = 0
+
+        let start = CGPoint(x: bounds.maxX + 40, y: bounds.minY)
+        window.mouseDownForTesting(atGlobalPoint: start)
+        window.drawSelectionForTesting(sample: sample)
+        for distance in 10...30 {
+            window.mouseDraggedForTesting(toGlobalPoint: CGPoint(x: start.x + CGFloat(distance), y: start.y + 40))
+            window.drawSelectionForTesting(sample: sample)
+        }
+        XCTAssertEqual(reads, 0)
+        window.mouseUpForTesting(atGlobalPoint: CGPoint(x: start.x + 30, y: start.y + 40))
+        XCTAssertEqual(window.selectedGlobalRect, CGRect(origin: start, size: CGSize(width: 30, height: 40)))
+        window.drawSelectionForTesting(sample: sample)
+        XCTAssertEqual(reads, 4)
+    }
+
+    @MainActor
     func testTinyMovementDuringADesktopClickKeepsTheCurrentSelection() throws {
         let screen = try XCTUnwrap(NSScreen.screens.first)
         let region = CGRect(x: screen.frame.minX + 40, y: screen.frame.minY + 40, width: 180, height: 100)

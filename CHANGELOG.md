@@ -7,6 +7,8 @@
 - History opens, filters, and scrolls faster.
 - Change your theme, shortcuts, and save location directly in the redesigned Settings window.
 
+- Avoid synchronous screen reads while drawing, moving, or resizing a selection.
+
 - Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.
 
 - Name new release branches with the full version, such as `release/1.0.0`. Delete website release branches after verifying the merge and published tag.

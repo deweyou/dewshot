@@ -190,6 +190,10 @@ final class SelectionOverlayWindow {
         overlayView.mouseUpForTesting(atLocalPoint: localPoint(fromGlobalPoint: globalPoint))
     }
 
+    func drawSelectionForTesting(sample: (CGRect) -> CGFloat?) {
+        overlayView.drawSelection(sample: sample)
+    }
+
     func cursorNameForTesting(atGlobalPoint globalPoint: CGPoint) -> String {
         overlayView.cursorNameForTesting(atLocalPoint: localPoint(fromGlobalPoint: globalPoint))
     }
@@ -368,6 +372,7 @@ private final class SelectionOverlayView: NSView {
     private var isScreenSelected = false
     private var pendingScreenClick = false
     private var pointerDidDrag = false
+    private var cornerLuminances: [CGFloat?] = []
     private var windowCandidate: WindowCandidate?
     private var pendingAutoWindowClickCandidate: WindowCandidate?
     private var isWindowHoverPreselectionEnabled = false
@@ -491,6 +496,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     func setShowsCenteredHUDWhenEmpty(_ showsCenteredHUDWhenEmpty: Bool) {
+        guard self.showsCenteredHUDWhenEmpty != showsCenteredHUDWhenEmpty else { return }
         self.showsCenteredHUDWhenEmpty = showsCenteredHUDWhenEmpty
         updateMetrics()
         needsDisplay = true
@@ -679,9 +685,12 @@ private final class SelectionOverlayView: NSView {
         }
         dragOperation = nil
         isShiftTemporarilyLocking = false
-        if pointerDidDrag, displayedLocalRect == nil {
-            clearSelection()
-            return
+        if pointerDidDrag {
+            guard displayedLocalRect != nil else {
+                clearSelection()
+                return
+            }
+            needsDisplay = true
         }
         updateMetrics()
     }
@@ -737,7 +746,10 @@ private final class SelectionOverlayView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        drawSelection(sample: ScreenLuminanceSampler.averageLuminance(in:))
+    }
 
+    func drawSelection(sample: (CGRect) -> CGFloat?) {
         guard let displayedLocalRect else {
             drawDimmedBackdrop(excluding: nil)
             return
@@ -748,7 +760,7 @@ private final class SelectionOverlayView: NSView {
             scale: window?.backingScaleFactor ?? 1
         )
         drawDimmedBackdrop(excluding: drawingSelectionRect)
-        drawSelectionChrome(drawingSelectionRect)
+        drawSelectionHandles(in: drawingSelectionRect, sample: sample)
     }
 
     private func configureHUD() {
@@ -1239,14 +1251,17 @@ private final class SelectionOverlayView: NSView {
         return placeholderView.isHidden ? [] : [placeholderView]
     }
 
-    private func drawSelectionChrome(_ selectionRect: CGRect) {
-        drawSelectionHandles(in: selectionRect)
-    }
-
-    private func drawSelectionHandles(in selectionRect: CGRect) {
+    private func drawSelectionHandles(in selectionRect: CGRect, sample: (CGRect) -> CGFloat?) {
         let lineWidth: CGFloat = 2.5
+        let corners = selectionChromeCornerPaths(in: selectionRect, lineWidth: lineWidth)
+        // Sampling reads the screen synchronously. Keep the last contrast until mouse-up.
+        if dragOperation == nil {
+            cornerLuminances = corners.map { corner in
+                sample(globalRect(fromLocalRect: corner.bounds.insetBy(dx: -6, dy: -6)))
+            }
+        }
 
-        for cornerPath in selectionChromeCornerPaths(in: selectionRect, lineWidth: lineWidth) {
+        for (index, cornerPath) in corners.enumerated() {
             let path = NSBezierPath()
             path.lineWidth = lineWidth
             path.lineCapStyle = .round
@@ -1261,7 +1276,7 @@ private final class SelectionOverlayView: NSView {
             }
 
             let strokeStyle = selectionChromeStrokeStyle(
-                backgroundLuminance: averageLuminance(under: cornerPath),
+                backgroundLuminance: index < cornerLuminances.count ? cornerLuminances[index] : nil,
                 foregroundLineWidth: lineWidth
             )
             path.lineWidth = strokeStyle.lineWidth
@@ -1271,11 +1286,6 @@ private final class SelectionOverlayView: NSView {
             path.stroke()
             NSGraphicsContext.restoreGraphicsState()
         }
-    }
-
-    private func averageLuminance(under cornerPath: SelectionChromeCornerPath) -> CGFloat? {
-        let sampleRect = globalRect(fromLocalRect: cornerPath.bounds.insetBy(dx: -6, dy: -6))
-        return ScreenLuminanceSampler.averageLuminance(in: sampleRect)
     }
 
     private func setHUDTooltip(_ text: String?, anchorView: NSView?) {
