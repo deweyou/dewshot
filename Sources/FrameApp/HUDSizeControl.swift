@@ -182,12 +182,13 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
         menuButton.identifier = NSUserInterfaceItemIdentifier("ratio-menu")
         menuButton.setAccessibilityLabel(strings.aspectRatioPresets)
         ratioMenu.title = strings.aspectRatioPresets
-        setMenuIcon(isOpen: false, animated: false)
+        menuButton.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: strings.aspectRatioPresets)
         menuButton.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 9, weight: .regular)
         menuButton.imagePosition = .imageOnly
         menuButton.imageScaling = .scaleProportionallyDown
         menuButton.bezelStyle = .regularSquare
         menuButton.setButtonType(.momentaryChange)
+        menuButton.sendAction(on: .leftMouseDown)
         menuButton.target = self
         menuButton.action = #selector(showRatioMenu)
         addRatioItem(title: "1:1", ratio: .square)
@@ -264,14 +265,12 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
 
     @objc private func showRatioMenu() {
         finishActiveEditingBeforeControlAction()
-        setMenuIcon(isOpen: true, animated: true)
         window?.makeFirstResponder(window?.contentView)
         ratioMenu.popUp(
             positioning: nil,
             at: CGPoint(x: menuButton.bounds.minX, y: menuButton.bounds.maxY + 10),
             in: menuButton
         )
-        setMenuIcon(isOpen: false, animated: true)
     }
 
     @objc private func selectRatio(_ sender: NSMenuItem) {
@@ -395,22 +394,6 @@ final class HUDSizeControl: NSView, NSTextFieldDelegate {
 
     private func isEditing(_ dimension: SelectionSizeDimension) -> Bool {
         activeEditingDimension == dimension
-    }
-
-    private func setMenuIcon(isOpen: Bool, animated: Bool) {
-        if animated {
-            menuButton.wantsLayer = true
-            let transition = CATransition()
-            transition.type = .fade
-            transition.duration = 0.14
-            transition.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            menuButton.layer?.add(transition, forKey: "ratio-menu-icon")
-        }
-
-        menuButton.image = NSImage(
-            systemSymbolName: isOpen ? "chevron.up" : "chevron.down",
-            accessibilityDescription: strings.aspectRatioPresets
-        )
     }
 
     func cancelEditing() {

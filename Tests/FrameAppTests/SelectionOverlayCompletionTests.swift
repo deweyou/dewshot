@@ -44,6 +44,16 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
+    func testRatioMenuUsesPressInsteadOfRelease() throws {
+        _ = NSApplication.shared
+        let control = HUDSizeControl()
+        let menu = try XCTUnwrap(control.subviews.first { $0.identifier?.rawValue == "ratio-menu" } as? NSButton)
+        let events = NSEvent.EventTypeMask(rawValue: UInt64(menu.sendAction(on: [])))
+        XCTAssertTrue(events.contains(.leftMouseDown))
+        XCTAssertFalse(events.contains(.leftMouseUp))
+    }
+
+    @MainActor
     func testSizeControlRejectsZeroWidthOrHeightMetrics() {
         _ = NSApplication.shared
         let control = HUDSizeControl()

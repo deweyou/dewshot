@@ -106,7 +106,8 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   Keep inputs transparent on hover and focus. Show the I-beam pointer
   and preserve the native insertion point and text selection.
   Place the open or closed padlock and the ratio preset chevron to the right
-  of a vertical divider. Use the same layout in recording setup.
+  of a vertical divider. Open the preset menu on mouse-down and keep the
+  chevron pointing down. Use the same layout in recording setup.
 - Shift-drag temporarily behaves like ratio lock, then restores the prior lock
   state when Shift is released.
 - Do not show a persistent confirmation button. Enter confirms; Esc cancels.
