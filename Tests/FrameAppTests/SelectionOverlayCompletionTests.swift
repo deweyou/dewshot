@@ -1,4 +1,5 @@
 import AppKit
+import os
 import XCTest
 @testable import FrameApp
 @testable import FrameCore
@@ -116,35 +117,95 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
-    func testRedrawingAfterWindowSelectionSkipsScreenReadsUntilMouseUp() throws {
+    func testRedrawingAfterWindowSelectionSkipsScreenReadsUntilMouseUp() async throws {
         let screen = try XCTUnwrap(NSScreen.screens.first)
         let bounds = CGRect(x: screen.frame.minX + 40, y: screen.frame.minY + 40, width: 200, height: 120)
         let candidate = WindowCandidate(id: 42, ownerProcessID: 100, bounds: bounds)
         let window = try makeOverlayWindowForTesting(initialGlobalRect: bounds, initialWindowCandidate: candidate)
         let image = NSImage(size: NSSize(width: 500, height: 400))
-        image.lockFocus()
-        defer { image.unlockFocus() }
-        var reads = 0
-        let sample: (CGRect) -> CGFloat? = { _ in
-            reads += 1
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        let sample: @Sendable (CGRect) -> CGFloat? = { _ in
+            XCTAssertFalse(Thread.isMainThread)
+            reads.withLock { $0 += 1 }
             return 0.8
         }
-        window.drawSelectionForTesting(sample: sample)
-        XCTAssertEqual(reads, 4)
-        reads = 0
+        func draw() {
+            image.lockFocus()
+            defer { image.unlockFocus() }
+            window.drawSelectionForTesting(sample: sample)
+        }
+        draw()
+        await window.waitForContrastForTesting()
+        XCTAssertEqual(reads.withLock { $0 }, 4)
+        reads.withLock { $0 = 0 }
+        draw()
+        await window.waitForContrastForTesting()
+        XCTAssertEqual(reads.withLock { $0 }, 0)
 
         let start = CGPoint(x: bounds.maxX + 40, y: bounds.minY)
         window.mouseDownForTesting(atGlobalPoint: start)
-        window.drawSelectionForTesting(sample: sample)
+        draw()
         for distance in 10...30 {
             window.mouseDraggedForTesting(toGlobalPoint: CGPoint(x: start.x + CGFloat(distance), y: start.y + 40))
-            window.drawSelectionForTesting(sample: sample)
+            draw()
         }
-        XCTAssertEqual(reads, 0)
+        await window.waitForContrastForTesting()
+        XCTAssertEqual(reads.withLock { $0 }, 0)
+        XCTAssertLessThan(window.redrawBoundsForTesting.width, screen.frame.width)
         window.mouseUpForTesting(atGlobalPoint: CGPoint(x: start.x + 30, y: start.y + 40))
         XCTAssertEqual(window.selectedGlobalRect, CGRect(origin: start, size: CGSize(width: 30, height: 40)))
-        window.drawSelectionForTesting(sample: sample)
-        XCTAssertEqual(reads, 4)
+        draw()
+        await window.waitForContrastForTesting()
+        XCTAssertEqual(reads.withLock { $0 }, 4)
+    }
+
+    @MainActor
+    func testClearingSelectionCancelsPendingContrastRead() async throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let window = try makeOverlayWindowForTesting(initialGlobalRect: screen.frame.insetBy(dx: 100, dy: 100))
+        let image = NSImage(size: NSSize(width: 100, height: 100))
+        image.lockFocus()
+        window.drawSelectionForTesting { _ in
+            XCTFail("A cleared selection should not start a screen read")
+            return nil
+        }
+        image.unlockFocus()
+        window.clearSelection()
+        await Task.yield()
+        XCTAssertNil(window.activeSelection)
+        XCTAssertEqual(window.redrawBoundsForTesting.size, screen.frame.size)
+    }
+
+    @MainActor
+    func testSmallDragPreviewsImmediatelyWithoutReplacingTheWindowOnJitter() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let bounds = CGRect(x: screen.frame.minX + 40, y: screen.frame.minY + 40, width: 200, height: 120)
+        let candidate = WindowCandidate(id: 42, ownerProcessID: 100, bounds: bounds)
+        let window = try makeOverlayWindowForTesting(initialWindowCandidate: candidate)
+        let start = screen.frame.center
+        let jitter = CGPoint(x: start.x + 3, y: start.y + 2)
+        window.mouseDownForTesting(atGlobalPoint: start)
+        window.mouseDraggedForTesting(toGlobalPoint: jitter)
+        XCTAssertEqual(window.dragPreviewForTesting?.size, CGSize(width: 3, height: 2))
+        XCTAssertNil(window.activeSelection)
+        XCTAssertTrue(window.sizeHUDIsHiddenForTesting())
+        XCTAssertFalse(window.placeholderIsVisibleForTesting())
+        window.mouseUpForTesting(atGlobalPoint: jitter)
+        XCTAssertNil(window.dragPreviewForTesting)
+        XCTAssertEqual(window.activeSelection?.kind, .window(id: 42))
+        XCTAssertFalse(window.sizeHUDIsHiddenForTesting())
+
+        window.mouseDownForTesting(atGlobalPoint: start)
+        window.mouseDraggedForTesting(toGlobalPoint: CGPoint(x: start.x + 12, y: start.y + 6))
+        XCTAssertNil(window.activeSelection)
+        XCTAssertFalse(window.placeholderIsVisibleForTesting())
+        XCTAssertEqual(window.dragPreviewForTesting?.size, CGSize(width: 12, height: 6))
+        let end = CGPoint(x: start.x + 16, y: start.y + 8)
+        window.mouseDraggedForTesting(toGlobalPoint: end)
+        XCTAssertNil(window.dragPreviewForTesting)
+        XCTAssertFalse(window.sizeHUDIsHiddenForTesting())
+        window.mouseUpForTesting(atGlobalPoint: end)
+        XCTAssertEqual(window.selectedGlobalRect, CGRect(origin: start, size: CGSize(width: 16, height: 8)))
     }
 
     @MainActor

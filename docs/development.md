@@ -235,6 +235,10 @@ uses a separate Apple stream in that GA4 property and the same Sentry project.
 App Store installations use property 565664100 and `dewshot-macos`. The
 production bundle verifies its StoreKit app transaction before selecting a
 destination. An unknown distribution environment leaves telemetry disabled.
+The Developer ID website build has no dedicated routing path. A sharing
+preference alone cannot enable uploads without a verified transaction and
+the matching Firebase and Sentry resources. Check the shipped bundle before
+interpreting missing events. The stage timers exclude interactive dragging.
 
 Keep the three Firebase client plists in `.local/telemetry/` as
 `GoogleService-development.plist`, `GoogleService-testflight.plist`, and
