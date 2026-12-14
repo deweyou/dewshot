@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Make area and scrolling screenshots easier to distinguish in the selection toolbar. A divider separates the red recording button, and tooltips appear sooner.
+- Make area and scrolling screenshots easier to distinguish in the selection toolbar. A divider separates recording setup from screenshot actions, and tooltips appear sooner.
 
 - Hide the screenshot size HUD for invalid selections and reject size updates when either dimension is zero.
 

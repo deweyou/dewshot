@@ -316,7 +316,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
 
         XCTAssertEqual(
             window.hudButtonImageDescriptionsForTesting(),
-            ["rectangle.dashed", "display", "timer", "arrow.up.and.down.square", "character.textbox", "circle.fill"]
+            ["rectangle.dashed", "display", "timer", "arrow.up.and.down.square", "character.textbox", "record.circle"]
         )
     }
 
@@ -333,14 +333,12 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         window.setAppearanceForTesting(darkAppearance)
         let darkIcons = window.hudButtonTintColorsForTesting()
         XCTAssertEqual(darkIcons.count, 6)
-        XCTAssertEqual(darkIcons["录屏"], .systemRed)
-        XCTAssertTrue(darkIcons.filter { $0.key != "录屏" }.values.allSatisfy { (0.84...0.96).contains($0.relativeLuminanceForTesting) })
+        XCTAssertTrue(darkIcons.values.allSatisfy { (0.84...0.96).contains($0.relativeLuminanceForTesting) })
 
         window.setAppearanceForTesting(lightAppearance)
         let lightIcons = window.hudButtonTintColorsForTesting()
         XCTAssertEqual(lightIcons.count, 6)
-        XCTAssertEqual(lightIcons["录屏"], .systemRed)
-        XCTAssertTrue(lightIcons.filter { $0.key != "录屏" }.values.allSatisfy { (0.16...0.28).contains($0.relativeLuminanceForTesting) })
+        XCTAssertTrue(lightIcons.values.allSatisfy { (0.16...0.28).contains($0.relativeLuminanceForTesting) })
 
         window.setAppearanceForTesting(darkAppearance)
         XCTAssertEqual(window.hudButtonTintColorsForTesting(), darkIcons)

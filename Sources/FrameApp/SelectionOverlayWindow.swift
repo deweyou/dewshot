@@ -1037,9 +1037,8 @@ private final class SelectionOverlayView: NSView {
 
     private func makeRecordingButton() -> HUDIconButton {
         let button = HUDIconButton(
-            symbolName: "circle.fill",
-            accessibilityDescription: "录屏",
-            iconPointSize: 14
+            symbolName: "record.circle",
+            accessibilityDescription: "录屏"
         )
         button.target = self
         button.leadingGap = 8
@@ -1247,7 +1246,7 @@ private final class SelectionOverlayView: NSView {
         if button.isPrimaryAction {
             return .white
         }
-        if button.action == #selector(recordingButtonClicked) || button.action == #selector(stopRecordingButtonClicked) {
+        if button.action == #selector(stopRecordingButtonClicked) {
             return .systemRed
         }
         return theme.foregroundColor
