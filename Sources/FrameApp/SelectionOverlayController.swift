@@ -90,6 +90,7 @@ enum SelectionOverlayInitialMode: String {
 
 @MainActor
 final class SelectionOverlayController: SelectionOverlayControlling {
+    private weak var activeOverlay: SelectionOverlayWindow?
     private var overlayWindows: [SelectionOverlayWindow] = []
     private var completion: ((SelectionOverlayCompletion?) -> Void)?
     private var keyMonitor: Any?
@@ -172,6 +173,9 @@ final class SelectionOverlayController: SelectionOverlayControlling {
                         $0 !== createdWindow && $0.hasCommittedSelection
                     }?.activeSelection?.kind
                 },
+                moveDestination: { [weak self] point in
+                    self?.overlayWindows.first { $0.contains(globalPoint: point) }
+                },
                 onInteraction: { [weak self] in
                     guard let createdWindow else {
                         return
@@ -210,6 +214,11 @@ final class SelectionOverlayController: SelectionOverlayControlling {
     }
 
     private func activate(_ activeWindow: SelectionOverlayWindow) {
+        guard activeOverlay !== activeWindow else {
+            activeWindow.makeKey()
+            return
+        }
+        activeOverlay = activeWindow
         for window in overlayWindows where window !== activeWindow {
             window.clearSelection()
             window.setShowsCenteredHUDWhenEmpty(false)

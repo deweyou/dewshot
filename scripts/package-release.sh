@@ -56,9 +56,15 @@ DMG_PATH="$WORK_DIR/artifacts/$ARTIFACT_NAME.dmg"
 
 FRAME_APP_VARIANT=production FRAME_APP_SANDBOX=0 FRAME_HARDENED_RUNTIME=1 \
     FRAME_APP_OUTPUT_ROOT="$DMG_STAGE_DIR" FRAME_CODESIGN_IDENTITY="$PACKAGE_SIGN_IDENTITY" \
-    FRAME_SPARKLE_PUBLIC_KEY="$SPARKLE_PUBLIC_KEY" \
+    FRAME_REQUIRE_TELEMETRY=1 FRAME_SPARKLE_PUBLIC_KEY="$SPARKLE_PUBLIC_KEY" \
     "$PACKAGE_APP_SCRIPT"
 codesign --verify --deep --strict "$APP_DIR"
+if [[ "$(plutil -extract FrameWebsiteDistribution raw "$APP_DIR/Contents/Info.plist")" != true ||
+      ! -s "$APP_DIR/Contents/Resources/GoogleService-production.plist" ||
+      ! -s "$APP_DIR/Contents/Resources/sentry-production.txt" ]]; then
+    echo "Missing website telemetry configuration in signed app." >&2
+    exit 1
+fi
 if [[ "$("$SPARKLE_BIN/generate_keys" --account "$SPARKLE_ACCOUNT" -p)" != "$SPARKLE_PUBLIC_KEY" ]]; then
     echo "The Sparkle Keychain public key does not match the key embedded in the app." >&2
     exit 1

@@ -1,4 +1,5 @@
 import AppKit
+import os
 import XCTest
 @testable import FrameApp
 @testable import FrameCore
@@ -113,6 +114,98 @@ final class SelectionOverlayCompletionTests: XCTestCase {
 
         window.mouseUpForTesting(atGlobalPoint: origin)
         XCTAssertNil(window.selectedGlobalRect)
+    }
+
+    @MainActor
+    func testRedrawingAfterWindowSelectionSkipsScreenReadsUntilMouseUp() async throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let bounds = CGRect(x: screen.frame.minX + 40, y: screen.frame.minY + 40, width: 200, height: 120)
+        let candidate = WindowCandidate(id: 42, ownerProcessID: 100, bounds: bounds)
+        let window = try makeOverlayWindowForTesting(initialGlobalRect: bounds, initialWindowCandidate: candidate)
+        let image = NSImage(size: NSSize(width: 500, height: 400))
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        let sample: @Sendable (CGRect) -> CGFloat? = { _ in
+            XCTAssertFalse(Thread.isMainThread)
+            reads.withLock { $0 += 1 }
+            return 0.8
+        }
+        func draw() {
+            image.lockFocus()
+            defer { image.unlockFocus() }
+            window.drawSelectionForTesting(sample: sample)
+        }
+        draw()
+        await window.waitForContrastForTesting()
+        XCTAssertEqual(reads.withLock { $0 }, 4)
+        reads.withLock { $0 = 0 }
+        draw()
+        await window.waitForContrastForTesting()
+        XCTAssertEqual(reads.withLock { $0 }, 0)
+
+        let start = CGPoint(x: bounds.maxX + 40, y: bounds.minY)
+        window.mouseDownForTesting(atGlobalPoint: start)
+        draw()
+        for distance in 10...30 {
+            window.mouseDraggedForTesting(toGlobalPoint: CGPoint(x: start.x + CGFloat(distance), y: start.y + 40))
+            draw()
+        }
+        await window.waitForContrastForTesting()
+        XCTAssertEqual(reads.withLock { $0 }, 0)
+        XCTAssertLessThan(window.redrawBoundsForTesting.width, screen.frame.width)
+        window.mouseUpForTesting(atGlobalPoint: CGPoint(x: start.x + 30, y: start.y + 40))
+        XCTAssertEqual(window.selectedGlobalRect, CGRect(origin: start, size: CGSize(width: 30, height: 40)))
+        draw()
+        await window.waitForContrastForTesting()
+        XCTAssertEqual(reads.withLock { $0 }, 4)
+    }
+
+    @MainActor
+    func testClearingSelectionCancelsPendingContrastRead() async throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let window = try makeOverlayWindowForTesting(initialGlobalRect: screen.frame.insetBy(dx: 100, dy: 100))
+        let image = NSImage(size: NSSize(width: 100, height: 100))
+        image.lockFocus()
+        window.drawSelectionForTesting { _ in
+            XCTFail("A cleared selection should not start a screen read")
+            return nil
+        }
+        image.unlockFocus()
+        window.clearSelection()
+        await Task.yield()
+        XCTAssertNil(window.activeSelection)
+        XCTAssertEqual(window.redrawBoundsForTesting.size, screen.frame.size)
+    }
+
+    @MainActor
+    func testSmallDragPreviewsImmediatelyWithoutReplacingTheWindowOnJitter() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let bounds = CGRect(x: screen.frame.minX + 40, y: screen.frame.minY + 40, width: 200, height: 120)
+        let candidate = WindowCandidate(id: 42, ownerProcessID: 100, bounds: bounds)
+        let window = try makeOverlayWindowForTesting(initialWindowCandidate: candidate)
+        let start = screen.frame.center
+        let jitter = CGPoint(x: start.x + 3, y: start.y + 2)
+        window.mouseDownForTesting(atGlobalPoint: start)
+        window.mouseDraggedForTesting(toGlobalPoint: jitter)
+        XCTAssertEqual(window.dragPreviewForTesting?.size, CGSize(width: 3, height: 2))
+        XCTAssertNil(window.activeSelection)
+        XCTAssertTrue(window.sizeHUDIsHiddenForTesting())
+        XCTAssertFalse(window.placeholderIsVisibleForTesting())
+        window.mouseUpForTesting(atGlobalPoint: jitter)
+        XCTAssertNil(window.dragPreviewForTesting)
+        XCTAssertEqual(window.activeSelection?.kind, .window(id: 42))
+        XCTAssertFalse(window.sizeHUDIsHiddenForTesting())
+
+        window.mouseDownForTesting(atGlobalPoint: start)
+        window.mouseDraggedForTesting(toGlobalPoint: CGPoint(x: start.x + 12, y: start.y + 6))
+        XCTAssertNil(window.activeSelection)
+        XCTAssertFalse(window.placeholderIsVisibleForTesting())
+        XCTAssertEqual(window.dragPreviewForTesting?.size, CGSize(width: 12, height: 6))
+        let end = CGPoint(x: start.x + 16, y: start.y + 8)
+        window.mouseDraggedForTesting(toGlobalPoint: end)
+        XCTAssertNil(window.dragPreviewForTesting)
+        XCTAssertFalse(window.sizeHUDIsHiddenForTesting())
+        window.mouseUpForTesting(atGlobalPoint: end)
+        XCTAssertEqual(window.selectedGlobalRect, CGRect(origin: start, size: CGSize(width: 16, height: 8)))
     }
 
     @MainActor
@@ -1179,6 +1272,102 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         controller.cancelSelection()
 
         XCTAssertTrue(didResetCursor)
+    }
+
+    @MainActor
+    func testFirstDragOnInactiveDisplayReplacesRememberedSelection() throws {
+        try verifyDisplayDrag(moving: false)
+    }
+
+    @MainActor
+    func testMoveRegionToAnotherDisplayPreservesGrabOffset() throws {
+        let indices = NSScreen.screens.indices
+        guard indices.count > 1 else { throw XCTSkip("Requires two displays") }
+        for a in indices {
+            for b in indices where a != b {
+                try verifyDisplayDrag(moving: true, from: a, to: b)
+            }
+        }
+    }
+
+    @MainActor
+    func testMoveRegionAcrossDisplaysAndBackWithoutReleasing() throws {
+        try verifyDisplayDrag(moving: true, via: 1, to: 0)
+    }
+
+    @MainActor
+    func testMoveCrossesDisplayBoundaryOnMouseUp() throws {
+        try verifyDisplayDrag(moving: true, crossesOnRelease: true)
+    }
+
+    @MainActor
+    func testMoveThroughThreeDisplaysAndClampAtDestinationEdge() throws {
+        guard NSScreen.screens.count >= 3 else { throw XCTSkip("Requires three displays") }
+        try verifyDisplayDrag(moving: true, via: 1, to: 2, atEdge: true)
+    }
+
+    @MainActor
+    private func verifyDisplayDrag(
+        moving: Bool, from origin: Int = 0, via intermediate: Int? = nil, to endScreen: Int = 1,
+        atEdge: Bool = false, crossesOnRelease: Bool = false
+    ) throws {
+        let app = NSApplication.shared
+        let screens = NSScreen.screens
+        guard screens.count >= 2 else { throw XCTSkip("Requires two displays") }
+        let original = CGRect(x: screens[origin].frame.minX + 40, y: screens[origin].frame.minY + 40, width: 240, height: 160)
+        let controller = SelectionOverlayController(
+            rememberedSelectionProvider: { RememberedSelection(selection: SelectionCapture(rect: original, kind: .region), recordedAt: $0) },
+            persistRememberedSelection: { _ in }
+        )
+        let existing = Set(app.windows.map(ObjectIdentifier.init))
+        let result = CompletionBox()
+        controller.startSelection { result.completion = $0 }
+        defer { controller.cancelSelection() }
+        func overlay(_ frame: CGRect) throws -> NSWindow {
+            try XCTUnwrap(app.windows.first {
+                $0.isVisible && $0.level == .screenSaver && !existing.contains(ObjectIdentifier($0)) && $0.frame == frame
+            })
+        }
+        let source = try overlay(screens[origin].frame)
+        let destination = try overlay(screens[endScreen].frame)
+        if source !== destination { XCTAssertFalse(destination.isKeyWindow) }
+        let window = moving ? source : destination
+        func mouse(_ type: NSEvent.EventType, _ location: CGPoint) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: location, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1
+            ))
+        }
+        let start = CGPoint(x: 90, y: 100)
+        let drop = atEdge ? CGPoint(x: 3, y: 4) : CGPoint(x: 270, y: 200)
+        let end = window.convertPoint(fromScreen: destination.convertPoint(toScreen: drop))
+        let target = try XCTUnwrap(window.contentView?.hitTest(start))
+        let down = try mouse(.leftMouseDown, start)
+        XCTAssertTrue(target.acceptsFirstMouse(for: down))
+        window.sendEvent(down)
+        if moving {
+            window.sendEvent(try mouse(.leftMouseDragged, CGPoint(x: 120, y: 120)))
+        }
+        if let intermediate {
+            let middle = try overlay(screens[intermediate].frame)
+            let point = window.convertPoint(fromScreen: middle.convertPoint(toScreen: CGPoint(x: 320, y: 300)))
+            window.sendEvent(try mouse(.leftMouseDragged, point))
+        }
+        if !crossesOnRelease {
+            window.sendEvent(try mouse(.leftMouseDragged, end))
+        }
+        window.sendEvent(try mouse(.leftMouseUp, end))
+        let finalWindow = destination
+        let finalView = try XCTUnwrap(finalWindow.contentView)
+        finalView.keyDown(with: try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: drop, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: finalWindow.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
+            isARepeat: false, keyCode: 36
+        )))
+        guard case let .capture(selection) = result.completion else { return XCTFail("Expected a region on the drop display") }
+        let local = moving ? CGRect(x: atEdge ? 0 : 220, y: atEdge ? 0 : 140, width: 240, height: 160)
+                           : CGRect(x: 90, y: 100, width: 180, height: 100)
+        XCTAssertEqual(selection, SelectionCapture(rect: finalWindow.convertToScreen(local), kind: .region))
     }
 
     @MainActor

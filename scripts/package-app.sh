@@ -189,8 +189,13 @@ sentry_manifest="$BUILD_DIR/Sentry.framework/Resources/PrivacyInfo.xcprivacy"
 mkdir -p "$RESOURCES_DIR/Sentry.bundle/Contents/Resources"
 cp "$sentry_manifest" "$RESOURCES_DIR/Sentry.bundle/Contents/Resources/"
 telemetry_root="${FRAME_TELEMETRY_ROOT:-$ROOT_DIR/.local/telemetry}"
-if [[ -d "$telemetry_root" || "${FRAME_REQUIRE_TELEMETRY:-0}" == 1 ]]; then
-    python3 "$ROOT_DIR/scripts/package-telemetry.py" "$telemetry_root" "$RESOURCES_DIR" "$APP_VARIANT"
+telemetry_variant="$APP_VARIANT"
+if [[ "$APP_VARIANT" == production && "$WEBSITE_UPDATES" == true && -n "$SPARKLE_PUBLIC_KEY" ]]; then
+    telemetry_variant=website
+    plutil -insert FrameWebsiteDistribution -bool true "$app_info"
+fi
+if [[ "$telemetry_variant" == website || -d "$telemetry_root" || "${FRAME_REQUIRE_TELEMETRY:-0}" == 1 ]]; then
+    python3 "$ROOT_DIR/scripts/package-telemetry.py" "$telemetry_root" "$RESOURCES_DIR" "$telemetry_variant"
 fi
 mkdir -p "$RESOURCES_DIR/menubar"
 cp "$APP_RESOURCES_DIR"/menubar/FrameStatusIcon*.png "$RESOURCES_DIR/menubar/"

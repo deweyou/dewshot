@@ -1,5 +1,20 @@
 # Overlay Interactions
 
+A first drag on another display starts a new region without an activation
+click. A single click or movement below the drag threshold keeps the previous
+selection.
+
+Drag inside a fixed selection to move it between displays. The overlay under
+the pointer takes over the region, toolbar and aspect lock. The region keeps
+its size in points and the pointer offset, clamping to the display edges.
+If the destination cannot fit it, the region stays on the last display that
+can. Moving a fixed window selection turns it into a region. Creation and
+resizing stay on the starting display. A capture always fits one display.
+
+A continuous move uses one `selection_drag` sample with `drag_kind=move`,
+including when the pointer crosses several displays. No display identifier
+or separate display-switch event is needed.
+
 ```mermaid
 flowchart TD
     Start["Overlay starts"] --> Restored["Valid remembered selection: restore"]
@@ -39,6 +54,12 @@ clicks. Cursor shape and drag behavior must stay aligned.
   clicks to fix it as the active window selection. Move and resize cursors apply
   only after a selection is fixed or manually drawn.
 - Outside the selection uses the crosshair cursor and starts a new region.
+  A small drag previews the rectangle immediately. Releasing before either
+  dimension reaches 8 points preserves the click behavior. Both dimensions
+  must reach 8 points before the size controls appear or capture is available.
+- Dragging reuses the corner colors and redraws the old and new selection and
+  toolbar bounds. Changes to the empty-state dimming still redraw the display.
+  Corner contrast updates in the background once the selection settles.
 - Inside a non-fullscreen selection uses the move cursor and drags the selected
   region. Fullscreen selections keep crosshair behavior inside so users can draw
   a smaller region again.
@@ -57,4 +78,4 @@ clicks. Cursor shape and drag behavior must stay aligned.
 - [Sources/FrameApp/HUDSizeControl.swift](../Sources/FrameApp/HUDSizeControl.swift) owns size HUD buttons, ratio menu state, and tooltip hover callbacks.
 
 ---
-*Last updated: 2026-07-10 | Reason: document persistent region and window selection restoration*
+*Last updated 2026-12-14 for cross-display selection and movement.*

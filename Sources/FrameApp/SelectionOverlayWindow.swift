@@ -20,6 +20,7 @@ final class SelectionOverlayWindow {
         hasKeyboardHintsPermission: @escaping @MainActor () -> Bool = { InputMonitoringPermission.hasAccess },
         showKeyboardHintsPermissionHelp: @escaping @MainActor (AppStrings, NSWindow?) -> Bool = InputMonitoringPermission.confirmOpeningSettings,
         selectionKindOnAnotherDisplay: @escaping () -> SelectionCaptureKind? = { nil },
+        moveDestination: @escaping (CGPoint) -> SelectionOverlayWindow? = { _ in nil },
         onInteraction: @escaping () -> Void,
         onWindowSelectionRequested: @escaping (CGPoint, Int?) -> WindowCandidate?,
         onStartRecording: @escaping (SelectionCapture, RecordingOptions) -> Void = { _, _ in },
@@ -44,6 +45,7 @@ final class SelectionOverlayWindow {
             onComplete: onComplete
         )
 
+        overlayView.moveDestination = { moveDestination($0)?.overlayView }
         window = SelectionOverlayNativeWindow(
             contentRect: screen.frame,
             styleMask: [.borderless],
@@ -74,8 +76,8 @@ final class SelectionOverlayWindow {
     }
 
     func makeKey() {
-        window.makeKeyAndOrderFront(nil)
-        window.makeFirstResponder(overlayView)
+        if !window.isKeyWindow { window.makeKeyAndOrderFront(nil) }
+        if window.firstResponder !== overlayView { window.makeFirstResponder(overlayView) }
     }
 
     var hasSelection: Bool {
@@ -190,6 +192,14 @@ final class SelectionOverlayWindow {
         overlayView.mouseUpForTesting(atLocalPoint: localPoint(fromGlobalPoint: globalPoint))
     }
 
+    var dragPreviewForTesting: CGRect? { overlayView.dragPreview }
+    var redrawBoundsForTesting: CGRect { overlayView.redrawBounds }
+    func waitForContrastForTesting() async { await overlayView.contrastTask?.value }
+
+    func drawSelectionForTesting(sample: @escaping @Sendable (CGRect) -> CGFloat?) {
+        overlayView.drawSelection(sample: sample)
+    }
+
     func cursorNameForTesting(atGlobalPoint globalPoint: CGPoint) -> String {
         overlayView.cursorNameForTesting(atLocalPoint: localPoint(fromGlobalPoint: globalPoint))
     }
@@ -286,10 +296,12 @@ final class SelectionOverlayWindow {
     }
 
     func orderOut(_ sender: Any?) {
+        overlayView.cancelContrast()
         window.orderOut(sender)
     }
 
     func close() {
+        overlayView.cancelContrast()
         window.close()
     }
 }
@@ -368,6 +380,15 @@ private final class SelectionOverlayView: NSView {
     private var isScreenSelected = false
     private var pendingScreenClick = false
     private var pointerDidDrag = false
+    private var dragLatency = SelectionDragLatency()
+    var moveDestination: (CGPoint) -> SelectionOverlayView? = { _ in nil }
+    // AppKit keeps sending the gesture to the view where the mouse went down.
+    private weak var moveRecipient: SelectionOverlayView?
+    private var cornerLuminances: [CGFloat?] = []
+    private var contrastRect: CGRect?
+    private(set) var contrastTask: Task<Void, Never>?
+    private(set) var dragPreview: CGRect?
+
     private var windowCandidate: WindowCandidate?
     private var pendingAutoWindowClickCandidate: WindowCandidate?
     private var isWindowHoverPreselectionEnabled = false
@@ -448,6 +469,11 @@ private final class SelectionOverlayView: NSView {
         nil
     }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        // A drag can start on any display while another overlay is key.
+        !isDelayCountdownActive && !isActiveRecordingHUD
+    }
+
     override var acceptsFirstResponder: Bool {
         true
     }
@@ -469,6 +495,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     var activeSelection: SelectionCapture? {
+        guard dragPreview == nil else { return nil }
         if let windowCandidate {
             return SelectionCapture(rect: windowCandidate.bounds, kind: .window(id: windowCandidate.id))
         }
@@ -480,17 +507,40 @@ private final class SelectionOverlayView: NSView {
         return SelectionCapture(rect: selectedGlobalRect, kind: .region)
     }
 
+    var redrawBounds: CGRect {
+        // Entering or leaving the empty state changes the opacity of the entire scrim.
+        guard let selection = dragPreview ?? displayedLocalRect else { return bounds }
+        let controls = hudPresentationView.isHidden ? CGRect.null : hudPresentationView.frame
+        return selection.union(controls).insetBy(dx: -6, dy: -6).intersection(bounds)
+    }
+
+    private func invalidateTransition(from oldBounds: CGRect) {
+        let damage = oldBounds.union(redrawBounds)
+        if !damage.isEmpty { setNeedsDisplay(damage) }
+    }
+
+    func cancelContrast() {
+        contrastTask?.cancel()
+        contrastTask = nil
+        contrastRect = nil
+    }
+
     func clearSelection() {
+        guard selectionRect != nil || windowCandidate != nil || dragOperation != nil || pendingScreenClick else { return }
+        cancelContrast()
+        dragPreview = nil
         selectionRect = nil
         windowCandidate = nil
         pendingAutoWindowClickCandidate = nil
         pendingScreenClick = false
+        dragLatency = SelectionDragLatency()
         dragOperation = nil
         updateMetrics()
         needsDisplay = true
     }
 
     func setShowsCenteredHUDWhenEmpty(_ showsCenteredHUDWhenEmpty: Bool) {
+        guard self.showsCenteredHUDWhenEmpty != showsCenteredHUDWhenEmpty else { return }
         self.showsCenteredHUDWhenEmpty = showsCenteredHUDWhenEmpty
         updateMetrics()
         needsDisplay = true
@@ -548,6 +598,8 @@ private final class SelectionOverlayView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        moveRecipient = nil
+        dragLatency = SelectionDragLatency()
         handleMouseDown(
             at: clampedPoint(event.locationInWindow),
             clickCount: event.clickCount,
@@ -560,11 +612,77 @@ private final class SelectionOverlayView: NSView {
     }
 
     override func mouseDragged(with event: NSEvent) {
-        handleMouseDragged(at: clampedPoint(event.locationInWindow))
+        let recipient = moveRecipient ?? self
+        if AppTelemetry.canMeasureDrag, recipient.dragOperation != nil {
+            recipient.dragLatency.enqueue(event.timestamp)
+        }
+        routeDrag(at: event.locationInWindow)
+    }
+
+    private func routeDrag(at location: CGPoint) {
+        var recipient = moveRecipient ?? self
+        if recipient === self, bounds.contains(location) {
+            handleMouseDragged(at: location)
+            return
+        }
+        let point = globalPoint(fromLocalPoint: location)
+        if case let .move(rect, grab) = recipient.dragOperation,
+           !recipient.screenFrame.contains(point),
+           let next = moveDestination(point), next !== recipient,
+           next.bounds.width >= rect.width, next.bounds.height >= rect.height,
+           !next.isDelayCountdownActive, !next.isActiveRecordingHUD {
+            next.receiveMove(from: recipient, rect: rect, grab: grab)
+            recipient = next
+            moveRecipient = next === self ? nil : next
+        }
+        let local = CGPoint(x: point.x - recipient.screenFrame.minX, y: point.y - recipient.screenFrame.minY)
+        recipient.handleMouseDragged(at: recipient.clampedPoint(local))
+    }
+
+    private func receiveMove(from previous: SelectionOverlayView, rect: CGRect, grab: CGPoint) {
+        // Copy the gesture before onInteraction clears the previous overlay.
+        cancelContrast()
+        dragLatency = previous.dragLatency
+        dragOperation = .move(startRect: rect, startPoint: grab)
+        pointerDidDrag = false
+        sizingMode = previous.sizingMode
+        isShiftTemporarilyLocking = previous.isShiftTemporarilyLocking
+        if previous.recordingHUDMode == .setup {
+            currentRecordingOptions = previous.currentRecordingOptions
+            enterRecordingSetupMode()
+        } else if recordingHUDMode == .setup {
+            recordingHUDMode = .screenshot
+            installModeButtons(makeScreenshotModeButtons())
+            applyHUDTheme(hudTheme)
+        }
     }
 
     override func mouseUp(with event: NSEvent) {
+        let current = moveRecipient ?? self
+        // A quick release may cross the display boundary after the last drag event.
+        if current.pointerDidDrag, case .move = current.dragOperation,
+           !current.screenFrame.contains(globalPoint(fromLocalPoint: event.locationInWindow)) {
+            routeDrag(at: event.locationInWindow)
+        }
+        let recipient = moveRecipient ?? self
+        moveRecipient = nil
+        recipient.finishDrag()
+    }
+
+    private func finishDrag() {
+        let operation = dragOperation
         handleMouseUp()
+        guard pointerDidDrag, displayedLocalRect != nil, let operation else {
+            dragLatency = SelectionDragLatency()
+            return
+        }
+        reportDrag(dragLatency.finish(kind: operation.kind))
+    }
+
+    private func reportDrag(_ sample: SelectionDragLatency.Sample?) {
+        if let sample {
+            AppTelemetry.selectionDrag(kind: sample.kind, peakMilliseconds: sample.peakMilliseconds)
+        }
     }
 
     private func handleMouseDown(
@@ -580,6 +698,10 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
+        let oldBounds = redrawBounds
+        defer { invalidateTransition(from: oldBounds) }
+        cancelContrast()
+        dragPreview = nil
         pendingScreenClick = false
         pointerDidDrag = false
         if clickCount == 2 {
@@ -597,7 +719,6 @@ private final class SelectionOverlayView: NSView {
             isShiftTemporarilyLocking = modifiers.contains(.shift)
             dragOperation = .create(startPoint: point, ratio: ratioForCreateDrag(modifiers: modifiers))
             updateMetrics()
-            needsDisplay = true
             return
         }
 
@@ -610,7 +731,6 @@ private final class SelectionOverlayView: NSView {
         isShiftTemporarilyLocking = modifiers.contains(.shift)
         dragOperation = dragOperation(startingAt: point, modifiers: modifiers)
         updateMetrics()
-        needsDisplay = true
     }
 
     private func handleMouseMoved(at point: CGPoint) {
@@ -642,10 +762,15 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
+        let oldBounds = redrawBounds
+        defer { invalidateTransition(from: oldBounds) }
         if !pointerDidDrag {
             if case .create(let startPoint, _) = dragOperation {
                 let movement = SelectionGeometry.normalizedRect(from: startPoint, to: point)
-                guard max(movement.width, movement.height) >= SelectionGeometry.minimumSelectionSize else {
+                // Show movement immediately, but keep the previous selection until this is a drag.
+                if max(movement.width, movement.height) < SelectionGeometry.minimumSelectionSize {
+                    dragPreview = movement.isEmpty ? nil : movement
+                    updateMetrics()
                     return
                 }
             }
@@ -657,11 +782,18 @@ private final class SelectionOverlayView: NSView {
         isWindowHoverPreselectionEnabled = false
         windowCandidate = nil
         updateSelection(for: dragOperation, currentPoint: point)
+        dragPreview = nil
+        if case .create = dragOperation, let selectionRect, !selectionRect.isEmpty,
+           !SelectionGeometry.isValidSelection(selectionRect) {
+            dragPreview = selectionRect
+        }
         updateMetrics()
-        needsDisplay = true
     }
 
     private func handleMouseUp() {
+        let oldBounds = redrawBounds
+        defer { invalidateTransition(from: oldBounds) }
+        dragPreview = nil
         if let pendingAutoWindowClickCandidate {
             self.pendingAutoWindowClickCandidate = nil
             dragOperation = nil
@@ -669,7 +801,6 @@ private final class SelectionOverlayView: NSView {
             windowCandidate = pendingAutoWindowClickCandidate
             selectionRect = localRect(fromGlobalRect: pendingAutoWindowClickCandidate.bounds)
             updateMetrics()
-            needsDisplay = true
             return
         }
 
@@ -737,8 +868,21 @@ private final class SelectionOverlayView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
+        drawSelection(sample: ScreenLuminanceSampler.readQuartzLuminance(in:))
+        if dragLatency.awaitingDraw {
+            reportDrag(dragLatency.didDraw(at: ProcessInfo.processInfo.systemUptime))
+        }
+    }
 
+    func drawSelection(sample: @escaping @Sendable (CGRect) -> CGFloat?) {
+        if let dragPreview {
+            drawDimmedBackdrop(excluding: dragPreview)
+            NSColor.white.withAlphaComponent(0.9).setStroke()
+            NSBezierPath(rect: dragPreview).stroke()
+            return
+        }
         guard let displayedLocalRect else {
+            cancelContrast()
             drawDimmedBackdrop(excluding: nil)
             return
         }
@@ -748,7 +892,7 @@ private final class SelectionOverlayView: NSView {
             scale: window?.backingScaleFactor ?? 1
         )
         drawDimmedBackdrop(excluding: drawingSelectionRect)
-        drawSelectionChrome(drawingSelectionRect)
+        drawSelectionHandles(in: drawingSelectionRect, sample: sample)
     }
 
     private func configureHUD() {
@@ -1239,14 +1383,25 @@ private final class SelectionOverlayView: NSView {
         return placeholderView.isHidden ? [] : [placeholderView]
     }
 
-    private func drawSelectionChrome(_ selectionRect: CGRect) {
-        drawSelectionHandles(in: selectionRect)
-    }
-
-    private func drawSelectionHandles(in selectionRect: CGRect) {
+    private func drawSelectionHandles(in selectionRect: CGRect, sample: @escaping @Sendable (CGRect) -> CGFloat?) {
         let lineWidth: CGFloat = 2.5
+        let corners = selectionChromeCornerPaths(in: selectionRect, lineWidth: lineWidth)
+        if dragOperation == nil, contrastRect != selectionRect {
+            cancelContrast()
+            contrastRect = selectionRect
+            let regions = corners.map { $0.bounds.insetBy(dx: -6, dy: -6) }
+            let quartzRects = regions.map { region in
+                ScreenLuminanceSampler.quartzCaptureRect(for: globalRect(fromLocalRect: region))
+            }
+            contrastTask = Task { [weak self] in
+                let values = await CornerSampler.shared.read(quartzRects, sample: sample)
+                guard !Task.isCancelled, let self, self.contrastRect == selectionRect else { return }
+                self.cornerLuminances = values
+                for region in regions { self.setNeedsDisplay(region) }
+            }
+        }
 
-        for cornerPath in selectionChromeCornerPaths(in: selectionRect, lineWidth: lineWidth) {
+        for (index, cornerPath) in corners.enumerated() {
             let path = NSBezierPath()
             path.lineWidth = lineWidth
             path.lineCapStyle = .round
@@ -1261,7 +1416,7 @@ private final class SelectionOverlayView: NSView {
             }
 
             let strokeStyle = selectionChromeStrokeStyle(
-                backgroundLuminance: averageLuminance(under: cornerPath),
+                backgroundLuminance: index < cornerLuminances.count ? cornerLuminances[index] : nil,
                 foregroundLineWidth: lineWidth
             )
             path.lineWidth = strokeStyle.lineWidth
@@ -1271,11 +1426,6 @@ private final class SelectionOverlayView: NSView {
             path.stroke()
             NSGraphicsContext.restoreGraphicsState()
         }
-    }
-
-    private func averageLuminance(under cornerPath: SelectionChromeCornerPath) -> CGFloat? {
-        let sampleRect = globalRect(fromLocalRect: cornerPath.bounds.insetBy(dx: -6, dy: -6))
-        return ScreenLuminanceSampler.averageLuminance(in: sampleRect)
     }
 
     private func setHUDTooltip(_ text: String?, anchorView: NSView?) {
@@ -1670,11 +1820,12 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
+        let oldBounds = redrawBounds
         windowCandidate = candidate
         pendingAutoWindowClickCandidate = nil
         selectionRect = localRect(fromGlobalRect: candidate.bounds)
         updateMetrics()
-        needsDisplay = true
+        invalidateTransition(from: oldBounds)
     }
 
     private func clearAutoWindowPreselectionBeforeManualInteraction() {
@@ -1689,7 +1840,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     private func updateMetrics() {
-        if isDelayCountdownActive {
+        if isDelayCountdownActive || dragPreview != nil {
             hudPresentationView.isHidden = true
             modeView.isHidden = true
             sizeView.isHidden = true
@@ -1782,8 +1933,11 @@ private final class SelectionOverlayView: NSView {
 
     private func setHUDFrame(_ frame: CGRect) {
         guard hudPresentationView.frame != frame else { return }
+        let oldFrame = hudPresentationView.frame
         hudPresentationView.frame = frame
-        needsDisplay = true
+        if !hudPresentationView.isHidden {
+            setNeedsDisplay(oldFrame.union(frame).insetBy(dx: -3, dy: -3))
+        }
     }
 
     private func positionPlaceholder() {
@@ -2345,7 +2499,51 @@ private let escapeKeyCode: UInt16 = 53
 private let returnKeyCode: UInt16 = 36
 private let keypadEnterKeyCode: UInt16 = 76
 
+struct SelectionDragLatency {
+    struct Sample: Equatable {
+        let kind: String
+        let peakMilliseconds: Int64
+    }
+
+    private var pending: TimeInterval?
+    private var peak: Int64?
+    private var finishedKind: String?
+    var awaitingDraw: Bool { pending != nil }
+
+    // Several mouse events can share one AppKit draw. Time the oldest outstanding update.
+    mutating func enqueue(_ timestamp: TimeInterval) {
+        if pending == nil, timestamp > 0 { pending = timestamp }
+    }
+
+    mutating func didDraw(at uptime: TimeInterval) -> Sample? {
+        guard let pending else { return nil }
+        self.pending = nil
+        if uptime >= pending {
+            peak = max(peak ?? 0, Int64((uptime - pending) * 1000))
+        }
+        guard let finishedKind else { return nil }
+        return finish(kind: finishedKind)
+    }
+
+    mutating func finish(kind: String) -> Sample? {
+        if awaitingDraw {
+            finishedKind = kind
+            return nil
+        }
+        defer { self = SelectionDragLatency() }
+        return peak.map { Sample(kind: kind, peakMilliseconds: $0) }
+    }
+}
+
 private enum SelectionDragOperation {
+    var kind: String {
+        switch self {
+        case .create: "create"
+        case .move: "move"
+        case .resize: "resize"
+        }
+    }
+
     case create(startPoint: CGPoint, ratio: SelectionAspectRatio?)
     case move(startRect: CGRect, startPoint: CGPoint)
     case resize(handle: SelectionHandle, startRect: CGRect, ratio: SelectionAspectRatio?)
@@ -2899,13 +3097,22 @@ private final class HUDTooltipView: NSView {
     }
 }
 
-enum ScreenLuminanceSampler {
-    static func averageLuminance(in cocoaRect: CGRect) -> CGFloat? {
-        guard SelectionGeometry.isValidSelection(cocoaRect) else {
-            return nil
-        }
+// Keep synchronous Core Graphics reads off the main actor, with at most one in flight.
+private actor CornerSampler {
+    static let shared = CornerSampler()
 
-        let sampleRect = quartzCaptureRect(for: cocoaRect)
+    func read(_ rects: [CGRect], sample: @Sendable (CGRect) -> CGFloat?) -> [CGFloat?] {
+        var values: [CGFloat?] = []
+        for rect in rects {
+            guard !Task.isCancelled else { break }
+            values.append(sample(rect))
+        }
+        return values
+    }
+}
+
+enum ScreenLuminanceSampler {
+    static func readQuartzLuminance(in sampleRect: CGRect) -> CGFloat? {
         guard !sampleRect.isEmpty,
               let image = CGWindowListCreateImage(
                 sampleRect,
@@ -2959,7 +3166,7 @@ enum ScreenLuminanceSampler {
         false
     }
 
-    private static func quartzCaptureRect(for cocoaRect: CGRect) -> CGRect {
+    fileprivate static func quartzCaptureRect(for cocoaRect: CGRect) -> CGRect {
         guard let screen = screen(for: cocoaRect),
               let displayNumber = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
             return cocoaRect

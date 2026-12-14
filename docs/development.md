@@ -232,9 +232,12 @@ confirmed stale Dev entry, see [Reset Permission](permissions.md#reset-permissio
 The optional sharing switch controls Firebase Analytics and Sentry. Local Dev
 uses GA4 property 565657202 and Sentry project `dewshot-macos-dev`. TestFlight
 uses a separate Apple stream in that GA4 property and the same Sentry project.
-App Store installations use property 565664100 and `dewshot-macos`. The
-production bundle verifies its StoreKit app transaction before selecting a
-destination. An unknown distribution environment leaves telemetry disabled.
+Website and App Store installations use property 565664100 and `dewshot-macos`.
+Website releases carry the signed `FrameWebsiteDistribution` flag and production
+resources only. Store builds verify the StoreKit transaction before routing.
+Both paths respect the saved sharing preference. Unidentified bundles stay off.
+For `selection_drag`, compare peak input-to-draw latency per gesture by
+`drag_kind` and `build_number`. This excludes display presentation time.
 
 Keep the three Firebase client plists in `.local/telemetry/` as
 `GoogleService-development.plist`, `GoogleService-testflight.plist`, and

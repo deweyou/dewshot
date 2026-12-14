@@ -1,6 +1,7 @@
 import FirebaseAnalytics
 import FirebaseCore
 import Foundation
+import FrameCore
 import Sentry
 import SwiftUI
 import StoreKit
@@ -15,7 +16,20 @@ enum AppTelemetry {
     private static var pendingEvents: [() -> Void] = []
     private static let cache = URL.cachesDirectory.appending(path: "DewShotDiagnostics")
 
+    enum Route: Equatable { case development, website, store, disabled }
+
+    static func route(bundleID: String?, website: Bool) -> Route {
+        switch bundleID {
+        case "dev.deweyou.dewshot.dev": .development
+        case "dev.deweyou.dewshot": website ? .website : .store
+        default: .disabled
+        }
+    }
+
+    static var canMeasureDrag: Bool { active || resolving != nil }
+
     enum Stage: String {
+        case selectionDrag = "selection_drag"
         case overlayReady = "overlay_ready"
         case screenshotPreview = "screenshot_preview_ready"
         case scrollFinalize = "scroll_finalize"
@@ -62,9 +76,12 @@ enum AppTelemetry {
         }
         guard !active, resolving == nil else { return }
         let id = Bundle.main.bundleIdentifier
-        if id == "dev.deweyou.dewshot.dev" {
-            start(channel: "development")
-        } else if id == "dev.deweyou.dewshot" {
+        let website = Bundle.main.object(forInfoDictionaryKey: "FrameWebsiteDistribution") as? Bool == true
+        switch route(bundleID: id, website: website) {
+        case .disabled: return
+        case .development: start(channel: "development")
+        case .website: start(channel: "production")
+        case .store:
             resolving = Task {
                 let transaction = try? await AppTransaction.shared
                 guard !Task.isCancelled else { return }
@@ -167,15 +184,29 @@ enum AppTelemetry {
                start: start, failed: !success, operation: action.rawValue, error: error)
     }
 
-    private static func result(_ event: String, fields: [String: String], start: ContinuousClock.Instant?, failed: Bool, operation: String, error: Error? = nil) {
+    static func selectionDrag(kind: String, peakMilliseconds: Int64) {
+        let stage = Stage.selectionDrag.rawValue
+        result("capture_step", fields: ["stage": stage, "drag_kind": kind], start: nil,
+               failed: false, operation: stage, measuredMilliseconds: peakMilliseconds)
+    }
+
+    static func durationBucket(_ ms: Int64, drag: Bool) -> String {
+        let limits: [Int64] = drag ? [8, 16, 33, 50, 100, 300, 1000] : [100, 300, 1000, 3000, 10000]
+        return limits.first(where: { ms < $0 }).map { "lt_\($0)" } ?? (drag ? "ge_1000" : "ge_10000")
+    }
+
+    private static func result(_ event: String, fields: [String: String], start: ContinuousClock.Instant?, failed: Bool, operation: String, error: Error? = nil, measuredMilliseconds: Int64? = nil) {
         guard active || resolving != nil else { return }
         var parameters: [String: Any] = fields
         parameters["outcome"] = failed ? "failure" : "success"
-        if let start {
-            let elapsed = start.duration(to: .now).components
-            let ms = elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000
+        parameters["build_number"] = FrameVersion.build
+        let milliseconds = measuredMilliseconds ?? start.map {
+            let elapsed = $0.duration(to: .now).components
+            return elapsed.seconds * 1000 + elapsed.attoseconds / 1_000_000_000_000_000
+        }
+        if let ms = milliseconds {
             parameters["duration_ms"] = ms
-            parameters["duration_bucket"] = [100, 300, 1000, 3000, 10000].first(where: { ms < $0 }).map { "lt_\($0)" } ?? "ge_10000"
+            parameters["duration_bucket"] = durationBucket(ms, drag: operation == Stage.selectionDrag.rawValue)
         }
         if failed {
             var underlying = error
