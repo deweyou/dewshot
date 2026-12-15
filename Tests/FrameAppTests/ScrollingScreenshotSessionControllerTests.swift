@@ -5,6 +5,33 @@ import XCTest
 
 @MainActor
 final class ScrollingScreenshotSessionControllerTests: XCTestCase {
+    func testInsetToggleIsExcludedAndLeavesThreeExternalControls() throws {
+        let frame = try XCTUnwrap(NSScreen.main).frame
+        let rect = CGRect(x: frame.midX - 110, y: frame.midY, width: 220, height: 160)
+        let controller = ScrollingScreenshotSessionController(
+            showsButtonLabels: { true },
+            captureRegion: { rect in self.makeCapturedScreenshot(size: rect.size, rect: rect) },
+            scrollRegion: { _ in }, scheduleStep: { _, _ in }
+        )
+        controller.start(selection: SelectionCapture(rect: rect, kind: .region),
+                         strings: AppStrings(language: .zhHans), onComplete: { _ in },
+                         onCancel: {}, onFailure: { _ in XCTFail() })
+        controller.beginScrolling()
+        controller.toggleAutoScroll()
+        let panel = try XCTUnwrap(controller.scrollPanelForTesting)
+        XCTAssertTrue(rect.contains(panel.frame))
+        XCTAssertEqual(panel.frame.midX, rect.midX, accuracy: 0.5)
+        XCTAssertEqual(panel.sharingType, .none)
+        XCTAssertEqual(controller.hudCaptionsForTesting, ["完成", "向下", "取消"])
+        let pause = try XCTUnwrap(controller.pauseButtonForTesting)
+        XCTAssertTrue(pause.window === panel)
+        XCTAssertTrue(controller.isAutoScrollingEnabledForTesting())
+        pause.performClick(nil)
+        XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
+        controller.cancel()
+        XCTAssertNil(controller.scrollPanelForTesting)
+    }
+
     func testStartShowsBoundaryOverlayAroundSelection() throws {
         let screenFrame = try XCTUnwrap(NSScreen.screens.first?.frame)
         let selectionRect = CGRect(
@@ -369,7 +396,7 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
             ScrollingScreenshotSessionController.scrollWheelDeltaForTesting(
                 rect: CGRect(x: 0, y: 0, width: 320, height: 1_000)
             ),
-            220
+            20
         )
         XCTAssertEqual(
             ScrollingScreenshotSessionController.scrollWheelDeltaForTesting(

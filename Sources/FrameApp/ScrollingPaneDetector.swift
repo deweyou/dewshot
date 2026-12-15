@@ -19,6 +19,19 @@ enum ScrollingPaneDetector {
         return visible
     }
 
+    // Some web views expose a scroll area around a list and its fixed header.
+    // Prefer the first tall group directly enclosing a full-width row.
+    static func listViewport(groups: [CGRect], in area: CGRect) -> CGRect? {
+        for (row, list) in zip(groups, groups.dropFirst()) {
+            guard list.height >= max(160, area.height * 0.5), list.height <= area.height,
+                  list.width >= area.width * 0.6, area.insetBy(dx: -1, dy: -1).contains(list),
+                  row.height >= 16, row.height <= list.height * 0.33,
+                  abs(row.minX - list.minX) <= 2, abs(row.maxX - list.maxX) <= 2 else { continue }
+            return list
+        }
+        return nil
+    }
+
     // Keep IPC off the main thread and serialize requests to slow applications.
     private actor Probe {
         static let shared = Probe()
@@ -30,16 +43,29 @@ enum ScrollingPaneDetector {
             guard AXUIElementCopyElementAtPosition(app, Float(point.x), Float(point.y), &hit) == .success,
                   var node = hit else { return nil }
             let deadline = ContinuousClock.now + .milliseconds(140)
-            for _ in 0..<16 {
+            var groups: [CGRect] = []
+            var webArea = false
+            for _ in 0..<24 {
                 guard !Task.isCancelled, ContinuousClock.now < deadline else { return nil }
                 AXUIElementSetMessagingTimeout(node, 0.04)
                 let role = value(node, kAXRoleAttribute) as? String
                 if role == kAXWindowRole || role == kAXApplicationRole { break }
+                if role == "AXWebArea" { webArea = true }
+                if role == kAXGroupRole, !webArea, let frame = bounds(node), frame.contains(point) {
+                    groups.append(frame)
+                }
+                if role == kAXScrollAreaRole, webArea,
+                   let area = bounds(node), let viewport = ScrollingPaneDetector.listViewport(groups: groups, in: area) {
+                    return viewport
+                }
                 if let bar = value(node, kAXVerticalScrollBarAttribute),
-                   CFGetTypeID(bar) == AXUIElementGetTypeID(),
-                   (value(bar as! AXUIElement, kAXEnabledAttribute) as? Bool) != false,
-                   let frame = bounds(node), frame.contains(point) {
-                    return frame
+                   CFGetTypeID(bar) == AXUIElementGetTypeID() {
+                    let scrollbar = bar as! AXUIElement
+                    AXUIElementSetMessagingTimeout(scrollbar, 0.04)
+                    if (value(scrollbar, kAXEnabledAttribute) as? Bool) != false,
+                       let frame = bounds(node), frame.contains(point) {
+                        return frame
+                    }
                 }
                 guard let parent = value(node, kAXParentAttribute),
                       CFGetTypeID(parent) == AXUIElementGetTypeID() else { break }

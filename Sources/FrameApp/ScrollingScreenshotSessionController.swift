@@ -51,7 +51,7 @@ extension ScrollingScreenshotSessionControlling {
 final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionControlling {
     typealias CaptureRegion = (CGRect) throws -> CapturedScreenshot
     typealias ScrollRegion = @MainActor (CGRect) -> Void
-    typealias ScrollRegionWithFraction = @MainActor (CGRect, CGFloat, CGScrollEventUnit) -> Void
+    typealias DirectedScroll = @MainActor (CGRect, Bool, CGScrollEventUnit) -> Void
     typealias ScheduleStep = @MainActor (TimeInterval, @escaping @MainActor @Sendable () -> Void) -> Void
     typealias PerformStitch = (@escaping () -> Void) -> Void
     typealias IncrementalPipelineFactory = () -> any ScrollingScreenshotIncrementalProcessing
@@ -69,9 +69,14 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     private let maximumConsecutiveIncrementalNoProgressSamples = 3
     private let showsInterface: Bool
     private let captureRegion: CaptureRegion
+    private var targetWindow: WindowCandidate?
+    private var targetPane: CGRect?
+    private let detectPane: @MainActor (CGPoint, WindowCandidate) async -> CGRect?
+    private var targetProbe: Task<Void, Never>?
+    private let windowAtPoint: (@MainActor (CGPoint) -> WindowCandidate?)?
     private let pointerLocation: (@MainActor () -> CGPoint)?
     private let scrollRegion: ScrollRegion
-    private let scrollRegionWithFraction: ScrollRegionWithFraction
+    private let directedScroll: DirectedScroll
     private let stitchScreenshots: ScrollingScreenshotStitch
     private let recoverScreenshots: ScrollingScreenshotStitch
     private let stitchPreview: ScrollingScreenshotPreviewStitch
@@ -87,6 +92,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     private let boundaryOverlayController = RecordingBoundaryOverlayController()
     private var activeSession: ScrollingScreenshotSession?
     private var scheduledStepGeneration = 0
+    private var scrollPanel: NSPanel?
     private var hudPanel: NSPanel?
     private var hudStackView: NSStackView?
     private var hudChromeView: HUDGlassCapsule?
@@ -109,9 +115,11 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         stepDelay: TimeInterval = 0.30,
         showsButtonLabels: @escaping @MainActor () -> Bool = { false },
         automaticScrolling: @escaping @MainActor () -> Bool = { false },
-        directedScroll: ScrollRegionWithFraction? = nil,
+        directedScroll: DirectedScroll? = nil,
         pointerLocation: (@MainActor () -> CGPoint)? = nil,
-        maximumScrollSteps: Int = 200,
+        windowAtPoint: (@MainActor (CGPoint) -> WindowCandidate?)? = nil,
+        detectPane: @escaping @MainActor (CGPoint, WindowCandidate) async -> CGRect? = ScrollingPaneDetector.detect,
+        maximumScrollSteps: Int = 2000,
         showsInterface: Bool = true,
         captureRegion: @escaping CaptureRegion,
         scrollRegion: ScrollRegion? = nil,
@@ -130,17 +138,19 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         self.automaticScrolling = automaticScrolling
         self.stepDelay = stepDelay
         self.pointerLocation = pointerLocation
+        self.windowAtPoint = windowAtPoint
+        self.detectPane = detectPane
         self.maximumScrollSteps = maximumScrollSteps
         self.showsInterface = showsInterface
         self.captureRegion = captureRegion
         if let scrollRegion {
             self.scrollRegion = scrollRegion
-            self.scrollRegionWithFraction = { rect, _, _ in scrollRegion(rect) }
+            self.directedScroll = { rect, _, _ in scrollRegion(rect) }
         } else {
             self.scrollRegion = { rect in
-                ScrollingScreenshotSessionController.defaultScroll(rect, scrollFraction: 0.22, unit: .pixel)
+                ScrollingScreenshotSessionController.defaultScroll(rect, up: false, unit: .pixel)
             }
-            self.scrollRegionWithFraction = directedScroll ?? ScrollingScreenshotSessionController.defaultScroll
+            self.directedScroll = directedScroll ?? ScrollingScreenshotSessionController.defaultScroll
         }
         self.stitchScreenshots = stitch ?? Self.defaultStitch
         self.recoverScreenshots = recoverStitch ?? Self.defaultRecoveringStitch
@@ -163,6 +173,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             showsButtonLabels: { SettingsStore.captureToolbar().showsLabels },
             automaticScrolling: { SettingsStore.automaticScrolling() },
             pointerLocation: { NSEvent.mouseLocation },
+            windowAtPoint: { WindowCandidateProvider().candidate(at: $0) },
             captureRegion: { rect in
                 try captureService.captureScrollingFrame(rect: rect)
             },
@@ -204,6 +215,17 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             onFailure: onFailure
         )
 
+        targetProbe?.cancel()
+        targetPane = nil
+        let center = CGPoint(x: selection.rect.midX, y: selection.rect.midY)
+        targetWindow = windowAtPoint?(center)
+        if let targetWindow, let id = activeSession?.id {
+            targetProbe = Task { [weak self, detectPane] in
+                let pane = await detectPane(center, targetWindow)
+                guard !Task.isCancelled, self?.activeSession?.id == id else { return }
+                self?.targetPane = pane
+            }
+        }
         if incrementalPipeline != nil {
             activeSession?.phase = .running
             let requested = automaticScrolling()
@@ -541,12 +563,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             if progress.state == .appended, session.completedScrollSteps > 0 {
                 session.hasAutoScrollProgress = true
             }
-            let delayed = session.consecutiveAutoScrollNoProgressSamples > 0
             session.consecutiveAutoScrollNoProgressSamples = 0
-            session.reliableSteps = !delayed && progress.confidence >= 0.9 ? session.reliableSteps + 1 : 0
-            session.autoScrollFraction = delayed ? 0.12 : Self.autoScrollFraction(
-                for: progress.confidence, streak: session.reliableSteps
-            )
             activeSession = session
             postIncrementalAutoScrollAndScheduleCapture(sessionID: sessionID)
         case .noProgress:
@@ -557,7 +574,6 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                session.wheelUnit == .pixel,
                session.consecutiveAutoScrollNoProgressSamples == 2 {
                 session.wheelUnit = .line
-                session.autoScrollFraction = 0.12
                 activeSession = session
                 postIncrementalAutoScrollAndScheduleCapture(sessionID: sessionID)
                 return
@@ -599,17 +615,25 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
         if let pointerLocation {
             let point = pointerLocation()
-            // Include the mouse-up edge of a newly drawn region.
-            let inside = session.selection.rect.insetBy(dx: -1, dy: -1).contains(point)
-                && hudPanel?.frame.contains(point) != true
+            // The capture crop can be smaller than the scroll pane. Never send a wheel
+            // to another window or to an identified sibling pane.
+            let overControl = hudPanel?.frame.contains(point) == true || scrollPanel?.frame.contains(point) == true
+            let inside: Bool
+            if overControl {
+                inside = false
+            } else if let targetWindow {
+                inside = (targetPane ?? session.selection.rect.insetBy(dx: -1, dy: -1)).contains(point)
+                    && windowAtPoint?(point) == targetWindow
+            } else {
+                inside = session.selection.rect.insetBy(dx: -1, dy: -1).contains(point)
+            }
             if !inside || session.notice == .pointerOutside {
                 let previous = session.notice
                 session.notice = inside ? nil : .pointerOutside
                 session.consecutiveAutoScrollNoProgressSamples = 0
-                session.reliableSteps = 0
                 activeSession = session
                 if session.notice != previous, let hudPanel {
-                    Self.devLog?.notice("Pointer inside selection=\(inside, privacy: .public)")
+                    Self.devLog?.notice("Pointer inside scroll area=\(inside, privacy: .public)")
                     // Keep the hovered pause button alive during the pointer transition.
                     updateHUDNotice(hudNotice(for: session), relativeTo: hudPanel, selection: session.selection.rect)
                 }
@@ -619,11 +643,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                 }
             }
         }
-        let fraction = session.scrollsUp ? -session.autoScrollFraction : session.autoScrollFraction
         if !session.hasAutoScrollProgress {
             Self.devLog?.notice("Posting wheel in lines=\(session.wheelUnit == .line, privacy: .public)")
         }
-        scrollRegionWithFraction(session.selection.rect, fraction, session.wheelUnit)
+        directedScroll(session.selection.rect, session.scrollsUp, session.wheelUnit)
         session.completedScrollSteps += 1
         activeSession = session
         scheduleNextIncrementalSample()
@@ -632,16 +655,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     private func scheduleNextIncrementalSample() {
         scheduledStepGeneration += 1
         let generation = scheduledStepGeneration
-        let delay: TimeInterval
-        if let session = activeSession, session.isAutoScrollingEnabled {
-            if session.consecutiveAutoScrollNoProgressSamples > 0 || session.reliableSteps == 0 {
-                delay = stepDelay * 1.8
-            } else {
-                delay = session.reliableSteps >= 3 ? stepDelay * 0.75 : stepDelay
-            }
-        } else {
-            delay = stepDelay
-        }
+        let delay = activeSession?.isAutoScrollingEnabled == true ? 0.15 : stepDelay
         scheduleStep(delay) { [weak self] in
             guard let self,
                   self.scheduledStepGeneration == generation else {
@@ -740,6 +754,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     }
 
     private func finishSession() {
+        targetProbe?.cancel()
+        targetProbe = nil
         scheduledStepGeneration += 1
         previewRenderGeneration += 1
         isPreviewRendering = false
@@ -995,6 +1011,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     }
 
     private func closeInterface() {
+        scrollPanel?.close()
+        scrollPanel = nil
         boundaryOverlayController.close()
         hudPanel?.orderOut(nil)
         hudPanel?.close()
@@ -1034,13 +1052,16 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         let strings = session.strings
         let waiting = session.phase == .waiting
         let chinese = strings.language == .zhHans
+        let rect = session.selection.rect
+        let insetControl = !waiting && session.notice != .captureFailure && !session.showsAutoScrollPermissionHelp
+            && rect.width >= 144 && rect.height >= 120
         let size: CGSize
         if session.showsLabels {
             let layout = CaptureToolbarLayout.regular
-            let width = layout.buttonWidth * (waiting ? 2 : 4) + 2 * layout.horizontalPadding
+            let width = layout.buttonWidth * (waiting ? 2 : (insetControl ? 3 : 4)) + 2 * layout.horizontalPadding
             size = CGSize(width: width, height: layout.height)
         } else {
-            size = waiting ? Self.waitingHUDPanelSize : Self.runningHUDPanelSize
+            size = waiting ? Self.waitingHUDPanelSize : CGSize(width: insetControl ? 122 : 162, height: 42)
         }
         hudChromeView?.setCornerRadius(size.height / 2)
         panel.setFrame(positionedHUDFrame(near: session.selection.rect, size: size), display: true)
@@ -1079,7 +1100,13 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                 )
             }
             toggle.isEnabled = enabled
-            stackView.addArrangedSubview(toggle)
+            if insetControl {
+                showScrollPanel(button: toggle, in: rect, height: size.height)
+            } else {
+                scrollPanel?.close()
+                scrollPanel = nil
+                stackView.addArrangedSubview(toggle)
+            }
             let direction = makeHUDButton(
                 title: strings.language == .zhHans ? "滚动方向" : "Scroll Direction",
                 symbolName: session.scrollsUp ? "arrow.up" : "arrow.down",
@@ -1099,6 +1126,35 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             button.captionView?.textColor = tint
         }
         updateHUDNotice(hudNotice(for: session), relativeTo: panel, selection: session.selection.rect)
+    }
+
+    private func showScrollPanel(button: NSButton, in rect: CGRect, height: CGFloat) {
+        let panel = scrollPanel ?? NSPanel(
+            contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
+        )
+        panel.isReleasedWhenClosed = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.sharingType = .none
+        panel.level = RecordingBoundaryOverlayController.controlsLevel
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .transient]
+        let chrome = HUDGlassCapsule(cornerRadius: height / 2)
+        panel.contentView = chrome
+        chrome.controls.addSubview(button)
+        NSLayoutConstraint.activate([
+            button.centerXAnchor.constraint(equalTo: chrome.controls.centerXAnchor),
+            button.centerYAnchor.constraint(equalTo: chrome.controls.centerYAnchor)
+        ])
+        if let icon = button as? HUDIconButton {
+            let tint = button.isEnabled ? NSColor.labelColor : .disabledControlTextColor
+            icon.iconView?.contentTintColor = tint
+            icon.captionView?.textColor = tint
+        }
+        panel.setFrame(CGRect(x: (rect.midX - height / 2).rounded(), y: rect.minY + 12,
+                              width: height, height: height), display: true)
+        scrollPanel = panel
+        panel.orderFrontRegardless()
     }
 
     private func updateHUDNotice(_ message: String?, relativeTo panel: NSPanel, selection: CGRect) {
@@ -1149,8 +1205,6 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
               session.notice != .captureLimit, session.notice != .automaticLimit,
               session.notice != .captureFailure else { return }
         session.scrollsUp = up
-        session.reliableSteps = 0
-        session.autoScrollFraction = 0.16
         session.consecutiveAutoScrollNoProgressSamples = 0
         activeSession = session
         if session.isAutoScrollingEnabled {
@@ -1458,43 +1512,26 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         return downsampledImage
     }
 
-    private static func defaultScroll(_ rect: CGRect, scrollFraction: CGFloat, unit: CGScrollEventUnit) {
-        scrollEvent(for: rect, scrollFraction: scrollFraction, unit: unit)?.post(tap: .cghidEventTap)
+    private static func defaultScroll(_ rect: CGRect, up: Bool, unit: CGScrollEventUnit) {
+        scrollEvent(for: rect, up: up, unit: unit)?.post(tap: .cghidEventTap)
     }
 
-    static func scrollEvent(
-        for rect: CGRect, scrollFraction: CGFloat, unit: CGScrollEventUnit = .pixel
-    ) -> CGEvent? {
-        let pixels = scrollWheelDelta(for: rect, scrollFraction: scrollFraction)
-        // Keep the probe small. Apps choose their own distance per wheel notch.
-        let lines = min(3, max(1, abs(pixels) / 100)) * pixels.signum()
-        // A global wheel event also positions the pointer. Keep its native location.
+    static func scrollEvent(for rect: CGRect, up: Bool, unit: CGScrollEventUnit = .pixel) -> CGEvent? {
+        // Use a private event source and preserve the real pointer position.
+        guard let source = CGEventSource(stateID: .privateState) else { return nil }
+        let distance: Int32 = unit == .line ? 1 : scrollWheelDelta(for: rect)
         return CGEvent(
-            scrollWheelEvent2Source: nil,
+            scrollWheelEvent2Source: source,
             units: unit,
-            wheelCount: 1,
-            wheel1: unit == .line ? -lines : -pixels,
+            wheelCount: 2,
+            wheel1: up ? distance : -distance,
             wheel2: 0,
             wheel3: 0
         )
     }
 
-    private static func scrollWheelDelta(
-        for rect: CGRect,
-        scrollFraction: CGFloat = 0.22
-    ) -> Int32 {
-        let distance = Int32(max(1, rect.height * min(max(abs(scrollFraction), 0.08), 0.40)))
-        return scrollFraction < 0 ? -distance : distance
-    }
-
-    private static func autoScrollFraction(for confidence: Double, streak: Int) -> CGFloat {
-        if confidence >= 0.9 {
-            return streak >= 3 ? 0.36 : 0.22
-        }
-        if confidence >= 0.7 {
-            return 0.16
-        }
-        return 0.1
+    private static func scrollWheelDelta(for rect: CGRect) -> Int32 {
+        Int32(max(1, min(20, rect.height * 0.22)))
     }
 
     private static func defaultScheduleStep(after delay: TimeInterval, _ step: @escaping @MainActor @Sendable () -> Void) {
@@ -1551,8 +1588,11 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         hudStackView?.arrangedSubviews.compactMap { ($0 as? HUDIconButton)?.captionView?.stringValue } ?? []
     }
 
+    var scrollPanelForTesting: NSPanel? { scrollPanel }
+
     var pauseButtonForTesting: NSButton? {
-        hudStackView?.arrangedSubviews.compactMap { $0 as? NSButton }
+        let controls = (scrollPanel?.contentView as? HUDGlassCapsule)?.controls.subviews ?? hudStackView?.arrangedSubviews ?? []
+        return controls.compactMap { $0 as? NSButton }
             .first { $0.identifier?.rawValue == "pause.fill" }
     }
 
@@ -1582,7 +1622,6 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     }
 
     private static let waitingHUDPanelSize = CGSize(width: 118, height: 42)
-    private static let runningHUDPanelSize = CGSize(width: 162, height: 42)
     private nonisolated static let previewMaximumPixelWidth = 440
 }
 
@@ -1637,7 +1676,6 @@ private struct ScrollingScreenshotSession {
     var samples: [CapturedScreenshot] = []
     var latestPreview: CapturedScreenshot?
     var needsFinalSample = false
-    var reliableSteps = 0
     var scrollsUp = false
     var processedSampleCount = 0
     var didPauseAutoScroll = false
@@ -1646,7 +1684,6 @@ private struct ScrollingScreenshotSession {
     var completedScrollSteps = 0
     var isAutoScrollingEnabled = false
     var consecutiveAutoScrollNoProgressSamples = 0
-    var autoScrollFraction: CGFloat = 0.16
     var notice: ScrollingScreenshotNotice?
     var showsAutoScrollPermissionHelp = false
 }
@@ -1666,7 +1703,7 @@ private enum ScrollingScreenshotNotice {
     func message(strings: AppStrings) -> String {
         switch (strings.language, self) {
         case (.zhHans, .manualHint): "请缓慢滚动"
-        case (.zhHans, .pointerOutside): "将鼠标移入选区即可自动滚动"
+        case (.zhHans, .pointerOutside): "将鼠标移回滚动区域即可继续"
         case (.zhHans, .startupStalled): "页面没有移动，请在选区内手动滚动"
         case (.zhHans, .noNewContent): "未发现新内容，可以完成"
         case (.zhHans, .earlierContent): "已回到截过的位置，可继续滚动或完成"
@@ -1677,7 +1714,7 @@ private enum ScrollingScreenshotNotice {
         case (.zhHans, .captureLimit): "已达到长截图上限。点「完成」保留已捕获部分。"
         case (.zhHans, .automaticLimit): "已达到自动滚动上限。可手动继续或点「完成」。"
         case (.en, .manualHint): "Scroll slowly"
-        case (.en, .pointerOutside): "Move the pointer inside the selection to auto-scroll."
+        case (.en, .pointerOutside): "Move the pointer back over the scroll area to continue."
         case (.en, .startupStalled): "Page didn’t move. Scroll manually inside the selection."
         case (.en, .noNewContent): "No new content. You can finish."
         case (.en, .earlierContent): "Already captured. Keep scrolling or choose Finish."

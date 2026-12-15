@@ -2,13 +2,13 @@
 
 ## Unreleased
 
-- Click a highlighted scroll area to start a scrolling screenshot in apps that expose vertical scrollbars to macOS. Manual region selection remains available.
+- Click a highlighted scroll area to capture a detected list. The pointer can move beyond the crop within the same detected pane. Manual region selection remains available.
 
 - Retry auto-scroll with a standard mouse wheel step when a list does not respond to pixel scrolling.
 
 - Show labels below scrolling screenshot controls when Show Button Labels is enabled in Capture Toolbar settings.
 
-- Use a checkmark for Finish in the scrolling toolbar. Play and Pause control auto-scroll, and a separate arrow shows the current direction.
+- Use a checkmark for Finish in the scrolling toolbar. Place Play and Pause inside the selection when space allows, keeping them out of the saved image. A separate arrow shows the current direction.
 
 - Keep the pointer free during scrolling screenshots. Auto-scroll waits while you move to the toolbar and resumes on return unless you pressed Pause.
 
@@ -26,7 +26,7 @@
 
 - Reduce peak memory while scrolling in either direction and exporting long screenshots as PNG.
 
-- Start scrolling captures directly after selection. Auto-scroll adapts its pace and supports both directions. Turn it off in Capture Toolbar settings to start manually.
+- Start scrolling captures directly after selection. Auto-scroll takes small steps in either direction and waits for each frame to finish processing. Turn it off in Capture Toolbar settings to start manually.
 - Ignore small local animations on stationary lists, target the selected display and region, capture the last visible content on Finish, and keep previous progress available after a capture error.
 - Match scrolling controls to the capture toolbar, separate guidance from controls, and show the whole stitched image without a dark backdrop.
 
