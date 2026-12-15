@@ -179,6 +179,8 @@ final class FirstRunSetupTests: XCTestCase {
         XCTAssertLessThan(left.maxX, right.minX)
         XCTAssertEqual(left.midY, right.midY, accuracy: 1)
         XCTAssertFalse(view.canStartCapture)
+        XCTAssertTrue(recording.showsKeycaps)
+        XCTAssertFalse(recorder.showsKeycaps, "Leave room for the conflict indicator")
         XCTAssertEqual(recorder.toolTip, status.messages[.screenshot])
         XCTAssertEqual(recorder.accessibilityHelp(), recorder.toolTip)
         func press(_ letter: String, code: UInt16) throws {

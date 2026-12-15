@@ -905,6 +905,7 @@ struct ShortcutRecorderControl: NSViewRepresentable {
     let accessibilityLabel: String
     let shortcut: ScreenshotShortcut?
     var validationMessage: String?
+    var showsKeycaps = false
     let allowsEmptyShortcut: Bool
     let reservedShortcuts: Set<ScreenshotShortcut>
     let duplicateShortcut: ScreenshotShortcut?
@@ -936,6 +937,7 @@ struct ShortcutRecorderControl: NSViewRepresentable {
     }
 
     private func configure(_ button: ShortcutRecorderButton, context: Context) {
+        button.showsKeycaps = showsKeycaps && validationMessage == nil
         button.toolTip = validationMessage
         button.setAccessibilityHelp(validationMessage)
         button.update(
@@ -974,6 +976,9 @@ struct ShortcutRecorderControl: NSViewRepresentable {
 }
 
 final class ShortcutRecorderButton: NSButton {
+    var showsKeycaps = false
+    private var displaysKeycaps: Bool { showsKeycaps && !isRecording && shortcut != nil }
+
     private var strings = AppStrings(language: .system)
     private var shortcutAccessibilityLabel = ""
     private var shortcut: ScreenshotShortcut?
@@ -1166,6 +1171,36 @@ final class ShortcutRecorderButton: NSButton {
         setAccessibilityLabel("\(shortcutAccessibilityLabel), \(title)")
     }
 
+    override func draw(_ dirtyRect: NSRect) {
+        guard displaysKeycaps, let shortcut else {
+            super.draw(dirtyRect)
+            return
+        }
+        let keys = Array(shortcut.displayName)
+        let gap: CGFloat = 4
+        let width = min(30, (bounds.width + gap) / CGFloat(keys.count) - gap)
+        let start = bounds.midX - (CGFloat(keys.count) * (width + gap) - gap) / 2
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 14, weight: .medium),
+            .foregroundColor: NSColor.labelColor
+        ]
+        for (index, key) in keys.enumerated() {
+            let rect = CGRect(x: start + CGFloat(index) * (width + gap), y: bounds.midY - 13, width: width, height: 26)
+            let face = NSBezierPath(roundedRect: rect, xRadius: 6, yRadius: 6)
+            NSColor.labelColor.withAlphaComponent(0.16).setFill()
+            NSBezierPath(roundedRect: rect.offsetBy(dx: 0, dy: 1), xRadius: 6, yRadius: 6).fill()
+            NSColor.controlBackgroundColor.setFill()
+            face.fill()
+            NSColor.labelColor.withAlphaComponent(0.1).setStroke()
+            face.lineWidth = 0.5
+            face.stroke()
+            let label = String(key) as NSString
+            let size = label.size(withAttributes: attributes)
+            label.draw(at: CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2),
+                       withAttributes: attributes)
+        }
+    }
+
     private func updateAppearance() {
         focusRingType = isRecording ? .none : .default
         let hasShortcut = isRecording || shortcut != nil
@@ -1173,6 +1208,11 @@ final class ShortcutRecorderButton: NSButton {
         contentTintColor = hasShortcut ? .labelColor : .secondaryLabelColor
         wantsLayer = true
         layer?.cornerRadius = SettingsShortcutRecorderMetrics.cornerRadius
+        needsDisplay = true
+        if displaysKeycaps {
+            layer?.backgroundColor = nil
+            return
+        }
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = isRecording
                 ? NSColor.controlAccentColor.withAlphaComponent(0.12).cgColor

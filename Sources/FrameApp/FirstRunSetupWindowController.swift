@@ -290,22 +290,23 @@ struct FirstRunSetupView: View {
     }
 
     private var shortcutHints: some View {
-        HStack(spacing: 12) {
-            shortcutEditor(.screenshot, title: strings.firstRunScreenshot)
-            shortcutEditor(.recording, title: strings.firstRunRecording)
+        HStack(spacing: 18) {
+            shortcutEditor(.screenshot, title: chinese ? "截图快捷键" : strings.firstRunScreenshot)
+            Divider().frame(height: 22)
+            shortcutEditor(.recording, title: chinese ? "录屏快捷键" : strings.firstRunRecording)
         }
+        .frame(minHeight: 54)
     }
 
     private func shortcutEditor(_ kind: HotKeyController.HotKeyKind, title: String) -> some View {
         let isScreenshot = kind == .screenshot
         let current = isScreenshot ? screenshotShortcut : recordingShortcut
         let message = shortcutErrors[kind] ?? shortcutControls.status.messages[kind]
-        return HStack(spacing: 6) {
-            Text(title).font(.system(size: 13, weight: .medium))
-            Spacer(minLength: 0)
+        return HStack(spacing: 4) {
+            Text(title).font(.system(size: 14, weight: .medium))
             ShortcutRecorderControl(
                 strings: strings, accessibilityLabel: title, shortcut: current,
-                validationMessage: message,
+                validationMessage: message, showsKeycaps: true,
                 allowsEmptyShortcut: !isScreenshot, reservedShortcuts: [],
                 duplicateShortcut: isScreenshot ? recordingShortcut : screenshotShortcut,
                 onShortcutChange: { value in
@@ -340,9 +341,6 @@ struct FirstRunSetupView: View {
                 }
             }
         }
-        .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity, minHeight: 54)
-        .background(cardBackground)
     }
 
     private var permissions: some View {
