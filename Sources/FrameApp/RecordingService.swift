@@ -1,4 +1,5 @@
 import AppKit
+import VideoToolbox
 import ApplicationServices
 import CoreMedia
 import FrameCore
@@ -29,12 +30,17 @@ enum RecordingSessionState: Equatable, Sendable {
 
 protocol RecordingSessionControlling: AnyObject, Sendable {
     var state: RecordingSessionState { get }
+    var previewFrame: CGImage? { get }
 
     func pause() async throws
     func resume() async throws
     func stop() async throws -> CapturedRecording
     func cancel() async
     func recordKeyboardHint(_ label: String)
+}
+
+extension RecordingSessionControlling {
+    var previewFrame: CGImage? { nil }
 }
 
 protocol RecordingServicing: Sendable {
@@ -152,6 +158,8 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
     private var overlayEventMonitors: [Any] = []
     private var keyboardEventTap: RecordingKeyboardEventTap?
     private var liveOverlayController: RecordingLiveOverlayController!
+    private var thumbnail: CGImage?
+    var previewFrame: CGImage? { stateLock.withLock { thumbnail } }
     private var startedAt: TimeInterval?
     private var pausedAt: TimeInterval?
     private var resumedAt: TimeInterval?
@@ -356,7 +364,9 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
         stateLock.withLock {
             guard currentState == .recording || currentState == .paused else { return }
             failedAt = now
-            currentState = .failed(error.localizedDescription)
+            let diskFull = (error as? CocoaError)?.code == .fileWriteOutOfSpace ||
+                (error as? POSIXError)?.code == .ENOSPC
+            currentState = .failed(diskFull ? AppStrings.current().recordingDiskFull : error.localizedDescription)
         }
     }
 
@@ -712,12 +722,31 @@ extension ScreenCaptureRecordingSession: SCStreamOutput, SCStreamDelegate {
         do {
             encoder.pausedDuration = offset
             try encoder.append(sampleBuffer, overlayRenderer: overlayRenderer)
-            if encoder.hasFrames {
-                stateLock.withLock { if startedAt == nil { startedAt = time } }
+            if encoder.hasFrames, stateLock.withLock({ startedAt == nil }) {
+                let preview = makeThumbnail(sampleBuffer)
+                stateLock.withLock {
+                    thumbnail = preview
+                    startedAt = time
+                }
             }
         } catch {
             fail(error)
         }
+    }
+
+    private func makeThumbnail(_ sample: CMSampleBuffer) -> CGImage? {
+        guard let pixels = CMSampleBufferGetImageBuffer(sample) else { return nil }
+        var source: CGImage?
+        VTCreateCGImageFromCVPixelBuffer(pixels, options: nil, imageOut: &source)
+        guard let source else { return nil }
+        let scale = min(1, 400.0 / Double(max(source.width, source.height)))
+        let width = max(1, Int(Double(source.width) * scale))
+        let height = max(1, Int(Double(source.height) * scale))
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+            bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return nil }
+        context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
+        return context.makeImage()
     }
 
     func stream(_ stream: SCStream, didStopWithError error: Error) {

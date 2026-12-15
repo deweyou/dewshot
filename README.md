@@ -55,7 +55,7 @@ and a letter or number. DewShot checks for known conflicts before saving.
 
 - Record a selected area as MP4 or GIF.
 - Choose whether to show the cursor, clicks, and pressed keys.
-- Stop, restart, or discard a recording. Play it from the corner preview.
+- Pause or resume from the toolbar or menu bar. Restart and discard both ask for confirmation. Play it from the corner preview.
 
 ### Preview, Copy, and Save
 

@@ -126,6 +126,17 @@ struct AppStrings {
         captureHistoryTitle
     }
 
+    var pauseRecording: String { language == .zhHans ? "暂停录制" : "Pause Recording" }
+    var resumeRecording: String { language == .zhHans ? "继续录制" : "Resume Recording" }
+    var restartRecording: String { language == .zhHans ? "重新开始" : "Restart Recording" }
+    var discardRecording: String { language == .zhHans ? "删除录制" : "Discard Recording" }
+    var confirmRestart: String { language == .zhHans ? "确认重录" : "Restart?" }
+    var confirmDiscard: String { language == .zhHans ? "确认删除" : "Discard?" }
+    var processingRecording: String { language == .zhHans ? "正在处理录制…" : "Finishing recording…" }
+    var interruptedRecording: String { language == .zhHans ? "录屏已中断" : "Recording interrupted" }
+    var keepPartialRecording: String { language == .zhHans ? "保留已录内容" : "Keep Recording" }
+    var recordingDiskFull: String { language == .zhHans ? "磁盘空间不足，请腾出空间后再试。" : "Free up disk space and try again." }
+
     var menuStopRecording: String {
         switch language {
         case .zhHans: "停止录制"

@@ -5,7 +5,7 @@ import XCTest
 @MainActor
 final class ActiveRecordingHUDPanelControllerTests: XCTestCase {
     func testActiveRecordingHUDShowsCompactControlsAndElapsedTime() {
-        let controller = ActiveRecordingHUDPanelController()
+        let controller = ActiveRecordingHUDPanelController(strings: AppStrings(language: .zhHans))
         defer {
             controller.close()
         }
@@ -19,22 +19,22 @@ final class ActiveRecordingHUDPanelControllerTests: XCTestCase {
             delete: {}
         )
 
-        XCTAssertEqual(controller.buttonLabelsForTesting(), ["停止录制", "重新开始", "删除录制"])
+        XCTAssertEqual(controller.buttonLabelsForTesting(), ["暂停录制", "停止录制", "重新开始", "删除录制"])
         XCTAssertEqual(controller.elapsedTextForTesting(), "00:24")
-        XCTAssertEqual(controller.panelSizeForTesting(), CGSize(width: 190, height: 44))
-        XCTAssertEqual(controller.rootViewFrameForTesting(), CGRect(origin: .zero, size: CGSize(width: 190, height: 44)))
-        XCTAssertEqual(controller.chromeViewFrameForTesting(), CGRect(origin: .zero, size: CGSize(width: 190, height: 44)))
-        XCTAssertEqual(controller.panelSizeLimitsForTesting().minSize, CGSize(width: 190, height: 44))
-        XCTAssertEqual(controller.panelSizeLimitsForTesting().maxSize, CGSize(width: 190, height: 44))
-        XCTAssertEqual(controller.panelSizeLimitsForTesting().contentMinSize, CGSize(width: 190, height: 44))
-        XCTAssertEqual(controller.panelSizeLimitsForTesting().contentMaxSize, CGSize(width: 190, height: 44))
+        XCTAssertEqual(controller.panelSizeForTesting(), CGSize(width: 230, height: 44))
+        XCTAssertEqual(controller.rootViewFrameForTesting(), CGRect(origin: .zero, size: CGSize(width: 230, height: 44)))
+        XCTAssertEqual(controller.chromeViewFrameForTesting(), CGRect(origin: .zero, size: CGSize(width: 230, height: 44)))
+        XCTAssertEqual(controller.panelSizeLimitsForTesting().minSize, CGSize(width: 230, height: 44))
+        XCTAssertEqual(controller.panelSizeLimitsForTesting().maxSize, CGSize(width: 230, height: 44))
+        XCTAssertEqual(controller.panelSizeLimitsForTesting().contentMinSize, CGSize(width: 230, height: 44))
+        XCTAssertEqual(controller.panelSizeLimitsForTesting().contentMaxSize, CGSize(width: 230, height: 44))
         XCTAssertEqual(controller.horizontalPaddingForTesting(), 2)
         XCTAssertFalse(controller.panelHasSystemShadowForTesting())
         XCTAssertEqual(controller.elapsedTextColorForTesting(), ActiveRecordingHUDPanelController.recordingAccentColor)
         if #available(macOS 26.0, *) {
             XCTAssertTrue(controller.usesRegularGlassForTesting())
         }
-        XCTAssertEqual(controller.buttonFramesForTesting(), [2, 42, 82].map {
+        XCTAssertEqual(controller.buttonFramesForTesting(), [2, 42, 82, 122].map {
             CGRect(x: $0, y: 0, width: 40, height: 44)
         })
         controller.setAppearanceForTesting(NSAppearance(named: .aqua)!)
@@ -55,7 +55,7 @@ final class ActiveRecordingHUDPanelControllerTests: XCTestCase {
     }
 
     func testPausedRecordingHUDKeepsRecoveryActions() {
-        let controller = ActiveRecordingHUDPanelController()
+        let controller = ActiveRecordingHUDPanelController(strings: AppStrings(language: .zhHans))
         defer {
             controller.close()
         }
@@ -69,11 +69,11 @@ final class ActiveRecordingHUDPanelControllerTests: XCTestCase {
             delete: {}
         )
 
-        XCTAssertEqual(controller.buttonLabelsForTesting(), ["停止录制", "重新开始", "删除录制"])
+        XCTAssertEqual(controller.buttonLabelsForTesting(), ["继续录制", "停止录制", "重新开始", "删除录制"])
     }
 
     func testShowReclaimsStaleOversizedPanelFrame() {
-        let controller = ActiveRecordingHUDPanelController()
+        let controller = ActiveRecordingHUDPanelController(strings: AppStrings(language: .zhHans))
         defer {
             controller.close()
         }
@@ -88,11 +88,11 @@ final class ActiveRecordingHUDPanelControllerTests: XCTestCase {
             delete: {}
         )
 
-        XCTAssertEqual(controller.panelSizeForTesting(), CGSize(width: 190, height: 44))
+        XCTAssertEqual(controller.panelSizeForTesting(), CGSize(width: 230, height: 44))
     }
 
     func testElapsedUpdatesDoNotRecreateButtons() {
-        let controller = ActiveRecordingHUDPanelController()
+        let controller = ActiveRecordingHUDPanelController(strings: AppStrings(language: .zhHans))
         defer {
             controller.close()
         }
@@ -115,7 +115,7 @@ final class ActiveRecordingHUDPanelControllerTests: XCTestCase {
     }
 
     func testActiveRecordingHUDInvokesRecoveryActions() {
-        let controller = ActiveRecordingHUDPanelController()
+        let controller = ActiveRecordingHUDPanelController(strings: AppStrings(language: .zhHans))
         defer {
             controller.close()
         }
@@ -133,7 +133,13 @@ final class ActiveRecordingHUDPanelControllerTests: XCTestCase {
         )
 
         XCTAssertTrue(controller.performButtonActionForTesting(accessibilityLabel: "重新开始"))
+        XCTAssertFalse(didRestart)
+        XCTAssertTrue(controller.performButtonActionForTesting(accessibilityLabel: "确认重录"))
+        controller.update(elapsed: 24, isPaused: false)
         XCTAssertTrue(controller.performButtonActionForTesting(accessibilityLabel: "删除录制"))
+        XCTAssertFalse(didDelete)
+        XCTAssertTrue(controller.performButtonActionForTesting(accessibilityLabel: "确认删除"))
+        controller.update(elapsed: 24, isPaused: false)
         XCTAssertTrue(controller.performButtonActionForTesting(accessibilityLabel: "停止录制"))
         XCTAssertFalse(controller.performButtonActionForTesting(accessibilityLabel: "正在停止"))
         XCTAssertFalse(controller.performButtonActionForTesting(accessibilityLabel: "重新开始"))
@@ -143,8 +149,22 @@ final class ActiveRecordingHUDPanelControllerTests: XCTestCase {
         XCTAssertTrue(didDelete)
     }
 
-    func testDeleteInvokesImmediately() {
-        let controller = ActiveRecordingHUDPanelController()
+    func testConfirmationOnlyResumesPreviouslyRunningSession() {
+        let controller = ActiveRecordingHUDPanelController(strings: AppStrings(language: .en))
+        defer { controller.close() }
+        var transitions: [Bool] = []
+        for paused in [false, true] {
+            controller.show(near: CGRect(x: 40, y: 40, width: 400, height: 320), elapsed: 2,
+                            isPaused: paused, pauseChange: { transitions.append($0) },
+                            stop: {}, restart: {}, delete: {})
+            XCTAssertTrue(controller.performButtonActionForTesting(accessibilityLabel: "Restart Recording"))
+            XCTAssertTrue(controller.performButtonActionForTesting(accessibilityLabel: "Cancel"))
+            XCTAssertEqual(transitions, [true, false])
+        }
+    }
+
+    func testCancelDiscardRestoresControls() {
+        let controller = ActiveRecordingHUDPanelController(strings: AppStrings(language: .zhHans))
         defer {
             controller.close()
         }
@@ -160,8 +180,9 @@ final class ActiveRecordingHUDPanelControllerTests: XCTestCase {
         )
 
         XCTAssertTrue(controller.performButtonActionForTesting(accessibilityLabel: "删除录制"))
-        XCTAssertTrue(didDelete)
-        XCTAssertEqual(controller.buttonLabelsForTesting(), ["停止录制", "重新开始", "删除录制"])
+        XCTAssertTrue(controller.performButtonActionForTesting(accessibilityLabel: "取消"))
+        XCTAssertFalse(didDelete)
+        XCTAssertEqual(controller.buttonLabelsForTesting(), ["暂停录制", "停止录制", "重新开始", "删除录制"])
     }
 }
 

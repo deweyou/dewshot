@@ -17,6 +17,7 @@ final class StatusItemController: NSObject {
     private let onOpenClipboardImageAction: (() -> Void)?
     private let onHistoryAction: () -> Void
     private let onSettingsAction: () -> Void
+    private let onToggleRecordingAction: () -> Void
     private let onStopRecordingAction: () -> Void
     private var strings: AppStrings
     private var screenshotShortcut: ScreenshotShortcut?
@@ -35,6 +36,7 @@ final class StatusItemController: NSObject {
         onRecord: @escaping () -> Void = {},
         onHistory: @escaping () -> Void,
         onSettings: @escaping () -> Void,
+        onToggleRecording: @escaping () -> Void = {},
         onStopRecording: @escaping () -> Void = {},
         onOpenImage: (() -> Void)? = nil,
         onOpenClipboardImage: (() -> Void)? = nil
@@ -49,6 +51,7 @@ final class StatusItemController: NSObject {
         self.onRecordAction = onRecord
         self.onHistoryAction = onHistory
         self.onSettingsAction = onSettings
+        self.onToggleRecordingAction = onToggleRecording
         self.onStopRecordingAction = onStopRecording
         self.onOpenImageAction = onOpenImage
         self.onOpenClipboardImageAction = onOpenClipboardImage
@@ -95,6 +98,8 @@ final class StatusItemController: NSObject {
         let menu = NSMenu()
         if recordingState != .idle {
             menu.addItem(menuItem(title: strings.menuStopRecording, action: #selector(onStopRecording(_:))))
+            menu.addItem(menuItem(title: recordingState == .paused ? strings.resumeRecording : strings.pauseRecording,
+                                  action: #selector(toggleRecording)))
             menu.addItem(.separator())
         }
         menu.addItem(menuItem(
@@ -179,7 +184,7 @@ final class StatusItemController: NSObject {
         let size = NSSize(width: 18, height: 18)
         let image = NSImage(size: size)
         image.lockFocus()
-        NSColor.systemRed.setFill()
+        (recordingState == .paused ? NSColor.systemOrange : .systemRed).setFill()
         NSBezierPath(ovalIn: CGRect(x: 4, y: 4, width: 10, height: 10)).fill()
         image.unlockFocus()
         image.isTemplate = false
@@ -193,6 +198,8 @@ final class StatusItemController: NSObject {
     @objc private func onRecord(_ sender: NSMenuItem) {
         onRecordAction()
     }
+
+    @objc private func toggleRecording() { onToggleRecordingAction() }
 
     @objc private func onStopRecording(_ sender: NSMenuItem) {
         onStopRecordingAction()

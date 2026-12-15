@@ -176,8 +176,9 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   are written, giving DewShot time to settle transient HUD state without making
   the user wait through a visible countdown.
 - Active recording freezes the selected rectangle and replaces size editing
-  with elapsed recording time. The action group contains stop, restart, and
-  delete. Keep these actions icon-only. Use the same untinted Regular Liquid
+  with elapsed recording time. The action group contains pause/resume, stop, restart, and
+  delete. Pause turns the timer orange. Restart and delete pause while
+  awaiting inline confirmation. Cancel restores the prior running state. Keep these actions icon-only. Use the same untinted Regular Liquid
   Glass capsule as recording setup, with a 44 pt height, 40 pt circular
   highlights, and 2 pt leading inset. Keep the stop icon and elapsed time
   red. Adapt restart and delete icons to the current appearance.
@@ -189,8 +190,9 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   For full-screen selections it may sit inside the screen so controls remain
   reachable, but DewShot-owned HUDs, recording boundaries, and keyboard hint
   overlays must not be recorded into the output.
-- Stop actions acknowledge immediately: disable the stop affordance, show a
-  stopping state, and keep the app responsive while finalization runs.
+- Stop actions acknowledge immediately: close the HUD and mask, then show a disabled
+  Quick Access preview until the file is ready. Interruptions stop the clock
+  and offer to finish the accepted frames, restart or discard.
 - Do not add a stop-recording keyboard shortcut in this version. The HUD and
   red menu bar recording state are the stop surfaces.
 

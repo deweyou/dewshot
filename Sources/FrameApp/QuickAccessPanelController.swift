@@ -96,6 +96,31 @@ final class QuickAccessPanelController: NSObject {
         panel.orderFrontRegardless()
     }
 
+    func showRecordingProgress(frame: CGImage?, rect: CGRect, anchor: CGRect?, strings: AppStrings) -> CapturedScreenshot {
+        let image = frame.map { NSImage(cgImage: $0, size: CGSize(width: $0.width, height: $0.height)) }
+            ?? NSImage(size: previewSize)
+        let preview = CapturedScreenshot(pngData: Data(), image: image, rect: rect)
+        show(for: preview, preferredAnchor: anchor, strings: strings, isPending: true,
+             copy: { false }, save: { false }, recognizeText: { false }, openExternally: { false },
+             pin: { false }, close: {})
+        if let item = previewItems.last, let content = item.panel.contentView {
+            item.panel.ignoresMouseEvents = true
+            item.pendingProgressIndicator?.setAccessibilityLabel(strings.processingRecording)
+            item.screenshotImageView?.alphaValue = 0.45
+            let label = NSTextField(labelWithString: strings.processingRecording)
+            label.font = .systemFont(ofSize: 12, weight: .medium)
+            label.translatesAutoresizingMaskIntoConstraints = false
+            label.drawsBackground = true
+            label.backgroundColor = .windowBackgroundColor
+            content.addSubview(label)
+            NSLayoutConstraint.activate([
+                label.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+                label.topAnchor.constraint(equalTo: content.centerYAnchor, constant: 14)
+            ])
+        }
+        return preview
+    }
+
     func show(
         for recording: CapturedRecording,
         preferredAnchor: CGRect?,
@@ -873,6 +898,10 @@ final class QuickAccessPanelController: NSObject {
         previewItems.first { $0.screenshotID == screenshot.id }?
             .screenshotImageView?
             .pngDataForTesting()
+    }
+
+    func hasPendingRecordingForTesting() -> Bool {
+        previewItems.contains { $0.panel.ignoresMouseEvents && $0.pendingProgressIndicator?.isHidden == false }
     }
 
     func recordingCountForTesting() -> Int {

@@ -425,8 +425,10 @@ final class AppDelegateRecordingTests: XCTestCase {
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("FrameTests.\(UUID())"))
         let clipboardWriter = ClipboardWriter(pasteboard: pasteboard)
         try clipboardWriter.write(text: "previous value")
+        let quickAccess = QuickAccessPanelController()
         let delegate = AppDelegate(
             recordingService: recordingService,
+            quickAccessPanelController: quickAccess,
             captureHistoryStore: CaptureHistoryStore(rootDirectory: makeTemporaryDirectory()),
             clipboardWriter: clipboardWriter,
             automaticallyCopiesCaptures: { true }
@@ -451,8 +453,10 @@ final class AppDelegateRecordingTests: XCTestCase {
         delegate.stopActiveRecordingForTesting()
 
         XCTAssertFalse(delegate.activeRecordingElapsedTimerIsValidForTesting())
+        XCTAssertTrue(quickAccess.hasPendingRecordingForTesting())
         try await waitUntil { delegate.quickAccessRecordingCountForTesting() == 1 }
 
+        XCTAssertFalse(quickAccess.hasPendingRecordingForTesting())
         let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]
         let copiedURL = try XCTUnwrap(urls?.first)
         XCTAssertEqual(try Data(contentsOf: copiedURL), try Data(contentsOf: recordingURL))

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pause or resume from the recording controls or menu bar. Confirm before restarting or discarding. See a preview while the file finishes and keep usable footage after interruptions.
+
 - Copy recordings to history in the background and preserve existing files when save names collide.
 
 - Stream GIF frames at up to 15 fps, combine unchanged images, and reuse recording overlay buffers.
