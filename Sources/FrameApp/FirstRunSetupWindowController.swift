@@ -404,19 +404,44 @@ struct FirstRunSetupView: View {
 
     private var primaryButton: some View {
         let tutorial = state.showingTutorial
-        return Button(tutorial ? strings.firstRunStartCapture : (chinese ? "继续" : "Continue")) {
+        let button = Button {
             if tutorial {
                 if canStartCapture { onStartCapture() }
             } else {
                 state.refresh()
                 state.showingTutorial = state.phase == .ready
             }
+        } label: {
+            Text(tutorial ? strings.firstRunStartCapture : (chinese ? "继续" : "Continue"))
+                .font(.system(size: 14, weight: .medium))
+                .frame(minWidth: 54)
+        }
+        return Group {
+            if #available(macOS 26, *) {
+                button.buttonStyle(WelcomeGlassButtonStyle())
+            } else {
+                button.buttonStyle(.borderedProminent)
+            }
         }
         .controlSize(.large)
-        .buttonStyle(.borderedProminent)
         .buttonBorderShape(.capsule)
         .keyboardShortcut(.defaultAction)
         .disabled(tutorial ? !canStartCapture : state.phase != .ready)
         .help(permissionMessage)
+    }
+}
+
+@available(macOS 26, *)
+private struct WelcomeGlassButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 13)
+            .frame(height: 30)
+            .foregroundStyle(isEnabled ? Color.white : Color.secondary)
+            .contentShape(Capsule())
+            .glassEffect(.regular.tint(isEnabled ? Color.accentColor : nil).interactive(isEnabled), in: Capsule())
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
     }
 }
