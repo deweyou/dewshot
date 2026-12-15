@@ -1,3 +1,4 @@
+import Accelerate
 import CoreGraphics
 import Foundation
 
@@ -106,7 +107,7 @@ public final class ScrollingScreenshotAccumulator {
         }
 
         let fingerprint = PixelFrameFingerprint(pixelFrame)
-        if historicalFingerprints.dropLast().contains(where: { $0.matches(fingerprint) }) {
+        if historicalFingerprints.dropLast().contains(fingerprint) {
             return progress(state: .historicalRepeat, confidence: 1)
         }
 
@@ -115,7 +116,7 @@ public final class ScrollingScreenshotAccumulator {
             previousAcceptedFrame.commonTopRowCount(with: pixelFrame),
             maximumStaticTopRows
         )
-        let maximumStaticBottomRows = max(1, pixelFrame.height / 4)
+        let maximumStaticBottomRows = max(1, pixelFrame.height / 3)
         let fixedBottomRows = min(
             previousAcceptedFrame.commonBottomRowCount(with: pixelFrame),
             maximumStaticBottomRows
@@ -221,6 +222,33 @@ public final class ScrollingScreenshotAccumulator {
         }
 
         return progress(state: .unreliableOverlap)
+    }
+
+    // Scale the accepted pixels directly. No second overlap decision or full-size copy.
+    public func makePreview(maximumWidth: Int, maximumHeight: Int) throws -> CGImage {
+        guard outputWidth > 0, totalPixelHeight > 0 else {
+            throw ScrollingScreenshotStitchingError.insufficientFrames
+        }
+        let scale = min(1, Double(maximumWidth) / Double(outputWidth),
+                        Double(maximumHeight) / Double(totalPixelHeight))
+        let width = max(1, Int((Double(outputWidth) * scale).rounded()))
+        let height = max(1, Int((Double(totalPixelHeight) * scale).rounded()))
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { throw ScrollingScreenshotStitchingError.outputEncodingFailed }
+
+        var target = vImage_Buffer(data: context.data, height: vImagePixelCount(height),
+                                   width: vImagePixelCount(width), rowBytes: context.bytesPerRow)
+        let result = outputPixels.withUnsafeMutableBytes { bytes in
+            var source = vImage_Buffer(data: bytes.baseAddress, height: vImagePixelCount(totalPixelHeight),
+                                       width: vImagePixelCount(outputWidth), rowBytes: outputWidth * 4)
+            return vImageScale_ARGB8888(&source, &target, nil, vImage_Flags(kvImageNoFlags))
+        }
+        guard result == kvImageNoError, let image = context.makeImage() else {
+            throw ScrollingScreenshotStitchingError.outputEncodingFailed
+        }
+        return image
     }
 
     public func makeImage() throws -> CGImage {
@@ -991,6 +1019,10 @@ private struct PixelFrame {
             return .infinity
         }
 
+        if firstPixels[startOffset..<(startOffset + byteCount)]
+            .elementsEqual(secondPixels[otherStartOffset..<(otherStartOffset + byteCount)]) {
+            return 0
+        }
         var totalDifference = 0
         for offset in 0..<byteCount {
             totalDifference += abs(Int(firstPixels[startOffset + offset]) - Int(secondPixels[otherStartOffset + offset]))
@@ -1107,75 +1139,16 @@ private struct PixelFrame {
     private static let maximumDetailedOverlapCandidates = 8
 }
 
-private struct PixelFrameFingerprint {
-    private static let sampleColumns = 32
-    private static let sampleRows = 32
-    private static let maximumAverageDifference: Double = 3
-    private static let maximumChangedSampleFraction: Double = 0.05
-    private static let meaningfulDifference = 12
-
+// A regular sampling grid can land entirely between lines of text.
+// Hash every row for history, leaving near-duplicate checks to recentRows.
+private struct PixelFrameFingerprint: Equatable {
     let width: Int
-    let height: Int
-    let samples: [UInt8]
+    let digest: Int
 
     init(_ frame: PixelFrame) {
         width = frame.width
-        height = frame.height
-        guard frame.width > 0,
-              frame.height > 0 else {
-            samples = []
-            return
-        }
-
-        let columnCount = min(Self.sampleColumns, frame.width)
-        let rowCount = min(Self.sampleRows, frame.height)
-        var samples: [UInt8] = []
-        samples.reserveCapacity(columnCount * rowCount * PixelFrame.bytesPerPixel)
-        for sampleRow in 0..<rowCount {
-            let row = min(frame.height - 1, sampleRow * frame.height / rowCount)
-            for sampleColumn in 0..<columnCount {
-                let column = min(frame.width - 1, sampleColumn * frame.width / columnCount)
-                let offset = (row * frame.width + column) * PixelFrame.bytesPerPixel
-                samples.append(contentsOf: frame.pixels[offset..<(offset + PixelFrame.bytesPerPixel)])
-            }
-        }
-        self.samples = samples
-    }
-
-    func matches(_ other: PixelFrameFingerprint) -> Bool {
-        guard width == other.width,
-              height == other.height,
-              samples.count == other.samples.count,
-              !samples.isEmpty else {
-            return false
-        }
-
-        let maximumTotalDifference = Int(
-            Self.maximumAverageDifference * Double(samples.count)
-        )
-        let samplePixelCount = samples.count / PixelFrame.bytesPerPixel
-        let maximumChangedSampleCount = Int(
-            Double(samplePixelCount) * Self.maximumChangedSampleFraction
-        )
-        var totalDifference = 0
-        var changedSampleCount = 0
-        for offset in stride(from: 0, to: samples.count, by: PixelFrame.bytesPerPixel) {
-            var hasMeaningfulDifference = false
-            for channel in 0..<PixelFrame.bytesPerPixel {
-                let difference = abs(Int(samples[offset + channel]) - Int(other.samples[offset + channel]))
-                totalDifference += difference
-                hasMeaningfulDifference = hasMeaningfulDifference || difference > Self.meaningfulDifference
-            }
-            if totalDifference > maximumTotalDifference {
-                return false
-            }
-            if hasMeaningfulDifference {
-                changedSampleCount += 1
-                if changedSampleCount > maximumChangedSampleCount {
-                    return false
-                }
-            }
-        }
-        return true
+        var hasher = Hasher()
+        frame.pixels.withUnsafeBytes { hasher.combine(bytes: $0) }
+        digest = hasher.finalize()
     }
 }

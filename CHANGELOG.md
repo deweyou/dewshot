@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep scrolling through regularly spaced text, retain fixed headers and taller footers once, and generate the live preview from the same pixels as the final capture.
+
 - Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.
 
 - Name new release branches with the full version, such as `release/1.0.0`. Delete website release branches after verifying the merge and published tag.

@@ -3,6 +3,26 @@ import XCTest
 @testable import FrameCore
 
 final class ScrollingScreenshotAccumulatorTests: XCTestCase {
+    func testTextBetweenFingerprintRowsIsNotMistakenForHistory() throws {
+        let accumulator = ScrollingScreenshotAccumulator()
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 256, height: 512, bitsPerComponent: 8, bytesPerRow: 1024,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 256, height: 512))
+        context.setFillColor(gray: 0, alpha: 1)
+        for line in 0..<64 {
+            context.fill(CGRect(x: 8, y: line * 8 + 2, width: 20 + line * 3, height: 4))
+        }
+        let page = try XCTUnwrap(context.makeImage())
+        for offset in stride(from: 0, through: 224, by: 56) {
+            let image = try XCTUnwrap(page.cropping(to: CGRect(x: 0, y: offset, width: 256, height: 256)))
+            let result = try accumulator.ingest(.init(image: image, scale: 1))
+            XCTAssertEqual(result.totalPixelHeight, 256 + offset)
+        }
+    }
+
     func testInitialFrameCreatesCanvasWithoutReportingScrollProgress() throws {
         let accumulator = ScrollingScreenshotAccumulator()
         let frame = try makeFrame(rows: [.red, .green, .blue, .yellow])
@@ -83,6 +103,18 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
             try rowColors(in: accumulator.makeImage()),
             [.red, .green, .blue, .yellow, .cyan, .magenta]
         )
+    }
+
+    func testPinnedHeaderAndTallFooterStayOnceInEitherDirection() throws {
+        let top = try makeFrame(rows: [.white, .red, .green, .blue, .black, .white])
+        let bottom = try makeFrame(rows: [.white, .green, .blue, .cyan, .black, .white])
+        for frames in [[top, bottom], [bottom, top]] {
+            let accumulator = ScrollingScreenshotAccumulator()
+            for frame in frames { _ = try accumulator.ingest(frame) }
+            let expected: [TestColor] = [.white, .red, .green, .blue, .cyan, .black, .white]
+            XCTAssertEqual(try rowColors(in: accumulator.makeImage()), expected)
+            XCTAssertEqual(try rowColors(in: accumulator.makePreview(maximumWidth: 8, maximumHeight: 8)), expected)
+        }
     }
 
     func testStaticBottomBandIsKeptOnceAndExcludedFromOverlap() throws {
