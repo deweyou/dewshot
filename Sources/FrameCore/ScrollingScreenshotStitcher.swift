@@ -708,6 +708,7 @@ private struct PixelFrame {
         let yStep = max(1, overlap / 256)
         var evidence = 0
         var worstErrorRate = 0.0
+        var totalShifted = 0, totalStationary = 0, totalSamples = 0
         for band in 0..<8 {
             var stationary = 0, shifted = 0, samples = 0
             for y in stride(from: band * overlap / 8, to: (band + 1) * overlap / 8, by: yStep) {
@@ -724,11 +725,21 @@ private struct PixelFrame {
                     samples += 3
                 }
             }
-            guard shifted * 50 <= samples else { return nil }
+            // A small repaint in one band can exceed the normal 2% limit.
+            // Never ignore a large mismatch or a band that clearly stayed fixed.
+            guard shifted * 100 <= samples * 6 else { return nil }
+            if shifted * 50 > samples, shifted > stationary * 2 { return nil }
+            totalShifted += shifted
+            totalStationary += stationary
+            totalSamples += samples
             if stationary * 100 >= samples, stationary > shifted * 5 { evidence += 1 }
             worstErrorRate = max(worstErrorRate, Double(shifted) / Double(samples))
         }
-        guard evidence >= 4 else { return nil }
+        if evidence >= 4, worstErrorRate <= 0.02 { return 1 - worstErrorRate }
+        // Sparse chat text needs positive evidence in multiple bands and a
+        // stronger whole-frame win over the stationary hypothesis.
+        guard evidence >= 2, totalShifted * 100 <= totalSamples,
+              totalStationary > totalShifted * 8 else { return nil }
         return 1 - worstErrorRate
     }
 

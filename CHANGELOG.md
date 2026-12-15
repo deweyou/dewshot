@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Click the direction arrow once to reverse automatic scrolling. Returning through captured content now tolerates small differences in scroll distance on pages with fixed headers and footers.
+- Click the direction arrow once to reverse automatic scrolling. Returning through captured content now tolerates small differences in scroll distance and localized rendering changes in chat text.
 - Hide redundant tooltips on buttons with captions in the capture toolbar, scrolling screenshots and recording setup.
 
 - Show a compact, labeled Auto Scroll, Pause or Resume button inside the scrolling screenshot selection, even when toolbar labels are hidden.

@@ -192,6 +192,42 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
         )
     }
 
+    func testRetraceThroughTextWithLocalizedRenderingChanges() throws {
+        let width = 400, height = 320
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        let accumulator = ScrollingScreenshotAccumulator()
+        func sample(_ top: Int, _ prediction: Int, changed: Bool = false) throws -> ScrollingScreenshotIngestResult {
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            context.setFillColor(gray: 0.1, alpha: 1)
+            for line in 0..<11 {
+                for column in 0..<(8 + line % 5) {
+                    let y = height + top - 18 - line * 39
+                    context.fill(CGRect(x: 26 + column * 16, y: y, width: 6 + line % 3, height: 12))
+                }
+            }
+            if changed {
+                context.setFillColor(gray: 0.5, alpha: 1)
+                context.fill(CGRect(x: 236, y: 174, width: 36, height: 12))
+            }
+            let frame = ScrollingScreenshotFrame(image: try XCTUnwrap(context.makeImage()), scale: 2)
+            return try accumulator.ingest(frame, expectedPixelShift: prediction)
+        }
+        _ = try sample(0, 0)
+        XCTAssertEqual(try sample(20, 20).appendedPixelHeight, 20)
+        XCTAssertEqual(try sample(42, 22).appendedPixelHeight, 22)
+        let back = try sample(18, -24, changed: true)
+        XCTAssertEqual(back.state, .retracing)
+        XCTAssertEqual(back.verticalDisplacement, -24)
+        XCTAssertEqual(back.totalPixelHeight, height + 42)
+        let crossed = try sample(-4, -22)
+        XCTAssertEqual(crossed.appendedPixelHeight, 4)
+        XCTAssertEqual(crossed.totalPixelHeight, height + 46)
+    }
+
     func testAutomaticRetraceAllowsSmallPredictionErrorsAcrossPinnedRows() throws {
         let rows = (0..<52).map { TestColor(r: UInt8($0 * 4), g: UInt8($0 * 47 % 256), b: 100) }
         let accumulator = ScrollingScreenshotAccumulator()
