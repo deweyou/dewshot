@@ -128,9 +128,10 @@ public final class ScrollingScreenshotAccumulator {
         // The compositor may present a snapshot a pulse early or late. Check
         // nearby whole-point offsets before falling back to the full search.
         let point = frame.scale >= 1.5 ? 2 : 1
-        var candidates = [0, -point, point, -2 * point, 2 * point].compactMap { offset -> Int? in
+        let offsets = [0, -1, 1, -2, 2, -3, 3, -4, 4]
+        var candidates = offsets.compactMap { offset -> Int? in
             guard shift != 0, shift.magnitude <= pixelFrame.height / 2 else { return nil }
-            let candidate = shift + offset
+            let candidate = shift + offset * point
             guard candidate.signum() == shift.signum(), (abs(candidate) + 3) / 4 <= abs(shift) else { return nil }
             return candidate
         }
@@ -747,12 +748,14 @@ private struct PixelFrame {
         let gutter = width / 25
         let xStep = max(1, width / 128)
         let yStep = max(1, overlap / 256)
-        var evidence = 0
+        var evidence = 0, faintEvidence = 0
+        var hasStationaryBand = false
         var worstErrorRate = 0.0
         var totalShifted = 0, totalStationary = 0, totalSamples = 0
         var shiftedError = 0, stationaryError = 0
         for band in 0..<8 {
-            var stationary = 0, shifted = 0, samples = 0
+            let priorMoved = shiftedError, priorStill = stationaryError
+            var stationary = 0, shifted = 0, samples = 0, strongMismatch = 0
             for y in stride(from: band * overlap / 8, to: (band + 1) * overlap / 8, by: yStep) {
                 let old = (y + max(0, shift)) * width
                 let new = (y + max(0, -shift)) * width
@@ -766,6 +769,7 @@ private struct PixelFrame {
                         shiftedError += moved
                         stationaryError += still
                         if moved > 24 { shifted += 1 }
+                        if moved > 32 { strongMismatch += 1 }
                         if still > 24 { stationary += 1 }
                     }
                     samples += 3
@@ -774,13 +778,27 @@ private struct PixelFrame {
             // A small repaint in one band can exceed the normal 2% limit.
             // Never ignore a large mismatch or a band that clearly stayed fixed.
             guard shifted * 100 <= samples * 12 else { return nil }
-            if shifted * 50 > samples, shifted > stationary * 2 { return nil }
+            if shifted * 50 > samples, shifted > stationary * 2 {
+                guard strongMismatch * 1000 <= samples else { return nil }
+                hasStationaryBand = true
+            }
             totalShifted += shifted
             totalStationary += stationary
             totalSamples += samples
             if stationary * 100 >= samples, stationary > shifted * 5 { evidence += 1 }
+            // Pale images can move across most bands without any edges
+            // crossing the 24-level threshold. Count only decisive local wins.
+            let stillError = stationaryError - priorStill
+            if stillError * 10 >= samples, stillError > (shiftedError - priorMoved) * 8 {
+                faintEvidence += 1
+            }
             worstErrorRate = max(worstErrorRate, Double(shifted) / Double(samples))
         }
+        // A translucent watermark may stay fixed over moving content.
+        if faintEvidence >= 4, worstErrorRate <= 0.10, shiftedError <= totalSamples,
+           stationaryError * 2 > shiftedError * 3 { return 1 - worstErrorRate }
+
+        guard !hasStationaryBand else { return nil }
         if evidence >= 4, worstErrorRate <= 0.02 { return 1 - worstErrorRate }
         // Sparse chat text needs positive evidence in multiple bands and a
         // stronger whole-frame win over the stationary hypothesis.

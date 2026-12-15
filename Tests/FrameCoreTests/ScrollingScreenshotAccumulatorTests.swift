@@ -4,6 +4,34 @@ import XCTest
 @testable import FrameCore
 
 final class ScrollingScreenshotAccumulatorTests: XCTestCase {
+    func testPaleDetailsInShortViewportSurviveReversalAndUpwardExtension() throws {
+        let width = 1572, height = 214
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        let accumulator = ScrollingScreenshotAccumulator()
+        func capture(_ offset: Int, prediction: Int) throws -> ScrollingScreenshotIngestResult {
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            context.setFillColor(gray: 0.92, alpha: 1)
+            for line in 0..<22 {
+                context.fill(CGRect(x: 160, y: line * 19 - 80 + offset, width: 180 + line * 13, height: 4))
+            }
+            context.setFillColor(gray: 0.90, alpha: 1)
+            context.fill(CGRect(x: 960, y: 85, width: 72, height: 12))
+            let frame = ScrollingScreenshotFrame(image: try XCTUnwrap(context.makeImage()), scale: 2)
+            return try accumulator.ingest(frame, expectedPixelShift: prediction)
+        }
+
+        _ = try capture(0, prediction: 0)
+        XCTAssertEqual(try capture(20, prediction: 20).verticalDisplacement, 20)
+        XCTAssertEqual(try capture(0, prediction: -24).state, .retracing)
+        XCTAssertEqual(try capture(-20, prediction: -26).verticalDisplacement, -20)
+        XCTAssertEqual(try capture(-20, prediction: -20).state, .noProgress)
+        XCTAssertEqual(accumulator.totalPixelHeight, height + 40)
+    }
+
     func testShortListManualScrollAndReturnOnlyAddNewRows() throws {
         let width = 452, height = 288
         let context = try XCTUnwrap(CGContext(

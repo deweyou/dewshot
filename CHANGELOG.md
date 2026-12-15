@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reduce unexpected stops when scrolling back up through faint images in short selections.
+
 - Fix stalls and repeated rows when capturing short lists such as WeChat conversations.
 
 - Click the direction arrow once to reverse automatic scrolling. Returning through captured content now tolerates small differences in scroll distance and localized rendering changes in chat text.
