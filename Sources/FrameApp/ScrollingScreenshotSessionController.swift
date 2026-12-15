@@ -64,6 +64,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     private let maximumConsecutiveIncrementalNoProgressSamples = 3
     private let showsInterface: Bool
     private let captureRegion: CaptureRegion
+    private let pointerLocation: (@MainActor () -> CGPoint)?
     private let scrollRegion: ScrollRegion
     private let scrollRegionWithFraction: ScrollRegionWithFraction
     private let stitchScreenshots: ScrollingScreenshotStitch
@@ -103,6 +104,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         stepDelay: TimeInterval = 0.30,
         automaticScrolling: @escaping @MainActor () -> Bool = { false },
         directedScroll: ScrollRegionWithFraction? = nil,
+        pointerLocation: (@MainActor () -> CGPoint)? = nil,
         maximumScrollSteps: Int = 200,
         showsInterface: Bool = true,
         captureRegion: @escaping CaptureRegion,
@@ -120,6 +122,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     ) {
         self.automaticScrolling = automaticScrolling
         self.stepDelay = stepDelay
+        self.pointerLocation = pointerLocation
         self.maximumScrollSteps = maximumScrollSteps
         self.showsInterface = showsInterface
         self.captureRegion = captureRegion
@@ -151,6 +154,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     convenience init(captureService: CaptureService = CaptureService()) {
         self.init(
             automaticScrolling: { SettingsStore.automaticScrolling() },
+            pointerLocation: { NSEvent.mouseLocation },
             captureRegion: { rect in
                 try captureService.captureScrollingFrame(rect: rect)
             },
@@ -509,6 +513,12 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             return
         }
 
+        // A stationary page while the pointer is over the controls is not the end of the page.
+        if progress.state == .noProgress, session.notice == .pointerOutside {
+            postIncrementalAutoScrollAndScheduleCapture(sessionID: sessionID)
+            return
+        }
+
         switch progress.state {
         case .initialized, .appended:
             if progress.state == .appended { session.awaitingInitialAutoScroll = false }
@@ -567,6 +577,27 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             return
         }
 
+        if let pointerLocation {
+            let point = pointerLocation()
+            // Include the mouse-up edge of a newly drawn region.
+            let inside = session.selection.rect.insetBy(dx: -1, dy: -1).contains(point)
+                && hudPanel?.frame.contains(point) != true
+            if !inside || session.notice == .pointerOutside {
+                let previous = session.notice
+                session.notice = inside ? nil : .pointerOutside
+                session.consecutiveAutoScrollNoProgressSamples = 0
+                session.reliableSteps = 0
+                activeSession = session
+                if session.notice != previous, let hudPanel {
+                    // Keep the hovered pause button alive during the pointer transition.
+                    updateHUDNotice(hudNotice(for: session), relativeTo: hudPanel, selection: session.selection.rect)
+                }
+                if !inside {
+                    scheduleNextIncrementalSample()
+                    return
+                }
+            }
+        }
         scrollRegionWithFraction(session.selection.rect, session.scrollsUp ? -session.autoScrollFraction : session.autoScrollFraction)
         session.completedScrollSteps += 1
         activeSession = session
@@ -1372,20 +1403,15 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     }
 
     static func scrollEvent(for rect: CGRect, scrollFraction: CGFloat) -> CGEvent? {
-        let target = CaptureService.quartzCaptureRect(for: rect)
-        guard let event = CGEvent(
+        // A global wheel event also positions the pointer. Keep its native location.
+        CGEvent(
             scrollWheelEvent2Source: nil,
             units: .pixel,
             wheelCount: 1,
             wheel1: -scrollWheelDelta(for: rect, scrollFraction: scrollFraction),
             wheel2: 0,
             wheel3: 0
-        ) else {
-            return nil
-        }
-
-        event.location = CGPoint(x: target.midX, y: target.midY)
-        return event
+        )
     }
 
     private static func scrollWheelDelta(
@@ -1454,6 +1480,11 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
     func usesIncrementalPipelineForTesting() -> Bool {
         incrementalPipeline != nil
+    }
+
+    var pauseButtonForTesting: NSButton? {
+        hudStackView?.arrangedSubviews.compactMap { $0 as? NSButton }
+            .first { $0.identifier?.rawValue == "pause.fill" }
     }
 
     func clickFinishButtonForTesting() {
@@ -1551,6 +1582,7 @@ private struct ScrollingScreenshotSession {
 private enum ScrollingScreenshotNotice {
     case manualHint
     case noNewContent
+    case pointerOutside
     case startupStalled
     case earlierContent
     case unmatched
@@ -1562,6 +1594,7 @@ private enum ScrollingScreenshotNotice {
     func message(strings: AppStrings) -> String {
         switch (strings.language, self) {
         case (.zhHans, .manualHint): "请缓慢滚动"
+        case (.zhHans, .pointerOutside): "将鼠标移入选区即可自动滚动"
         case (.zhHans, .startupStalled): "页面没有移动，请在选区内手动滚动"
         case (.zhHans, .noNewContent): "未发现新内容，可以完成"
         case (.zhHans, .earlierContent): "已回到截过的位置，可继续滚动或完成"
@@ -1572,6 +1605,7 @@ private enum ScrollingScreenshotNotice {
         case (.zhHans, .captureLimit): "已达到长截图上限。点「完成」保留已捕获部分。"
         case (.zhHans, .automaticLimit): "已达到自动滚动上限。可手动继续或点「完成」。"
         case (.en, .manualHint): "Scroll slowly"
+        case (.en, .pointerOutside): "Move the pointer inside the selection to auto-scroll."
         case (.en, .startupStalled): "Page didn’t move. Scroll manually inside the selection."
         case (.en, .noNewContent): "No new content. You can finish."
         case (.en, .earlierContent): "Already captured. Keep scrolling or choose Finish."

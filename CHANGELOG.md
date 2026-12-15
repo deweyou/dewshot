@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the pointer free during scrolling screenshots. Auto-scroll waits while you move to the toolbar and resumes on return unless you pressed Pause.
+
 - Keep the scrolling preview and toolbar above the dimmed background. Highlight the full Finish button, explain missing auto-scroll permission and retry once if the page does not move at startup.
 
 - Clear click and keyboard hints on pause and report disk space errors during recording.

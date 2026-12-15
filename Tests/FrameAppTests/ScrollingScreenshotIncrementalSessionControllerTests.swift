@@ -55,16 +55,62 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         XCTAssertEqual(target.midY, -450)
     }
 
-    func testWheelTargetsSelectionCenterAndCarriesSignedPixelDelta() throws {
+    func testWheelKeepsNativePointerLocationAndCarriesSignedPixelDelta() throws {
         let screen = try XCTUnwrap(NSScreen.main)
         let rect = CGRect(x: screen.frame.minX + 35, y: screen.frame.minY + 25, width: 300, height: 500)
-        let target = CaptureService.quartzCaptureRect(for: rect)
+
         for fraction: CGFloat in [0.22, -0.22] {
+            let before = try XCTUnwrap(CGEvent(source: nil)).location
             let event = try XCTUnwrap(ScrollingScreenshotSessionController.scrollEvent(for: rect, scrollFraction: fraction))
-            XCTAssertEqual(event.location, CGPoint(x: target.midX, y: target.midY))
+            let after = try XCTUnwrap(CGEvent(source: nil)).location
+            if before == after { XCTAssertEqual(event.location, before) }
             XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1), fraction > 0 ? -110 : 110)
             XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventIsContinuous), 1)
         }
+    }
+
+    func testLeavingSelectionWaitsForPointerAndPausePreventsResume() async throws {
+        let harness = IncrementalControllerHarness()
+        let pipeline = IncrementalPipelineStub(states: [.initialized, .appended] + Array(repeating: .noProgress, count: 7))
+        let inside = CGPoint(x: 14, y: 24)
+        let outside = CGPoint(x: 12, y: 2)
+        harness.pointer = inside
+        let controller = ScrollingScreenshotSessionController(
+            automaticScrolling: { true },
+            directedScroll: { _, fraction in harness.fractions.append(fraction) },
+            pointerLocation: { harness.pointer },
+            showsInterface: true,
+            captureRegion: { try self.makeCapturedFrame(rect: $0) },
+            scheduleStep: { _, step in harness.pendingSteps.append(step) },
+            performStitch: { harness.pendingWork.append($0) },
+            incrementalPipelineFactory: { pipeline }, canAutoScroll: { true }
+        )
+        start(controller)
+        func sample() async {
+            if !harness.pendingSteps.isEmpty { harness.pendingSteps.removeLast()() }
+            harness.pendingWork.removeFirst()()
+            await settleMainActor()
+        }
+        await sample()
+        XCTAssertEqual(harness.fractions.count, 1)
+        harness.pointer = outside
+        let pause = try XCTUnwrap(controller.pauseButtonForTesting)
+        for _ in 0..<5 { await sample() }
+        XCTAssertEqual(harness.fractions.count, 1)
+        XCTAssertEqual(controller.hudNoticeForTesting(), "将鼠标移入选区即可自动滚动")
+        harness.pointer = inside
+        await sample()
+        XCTAssertEqual(harness.fractions.count, 2)
+        XCTAssertNil(controller.hudNoticeForTesting())
+        harness.pointer = outside
+        await sample()
+        XCTAssertTrue(controller.pauseButtonForTesting === pause)
+        pause.performClick(nil)
+        harness.pointer = inside
+        await sample()
+        XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
+        XCTAssertEqual(harness.fractions.count, 2)
+        controller.cancel()
     }
 
     func testAutomaticStartAndUpwardDirectionAdaptToProgress() async {
@@ -381,6 +427,7 @@ private final class IncrementalControllerHarness {
     var pendingSteps: [@MainActor @Sendable () -> Void] = []
     var pendingWork: [() -> Void] = []
     var captures = 0
+    var pointer = CGPoint.zero
     var fractions: [CGFloat] = []
     var delays: [TimeInterval] = []
     var scrolledRects: [CGRect] = []
