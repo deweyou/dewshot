@@ -152,9 +152,15 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
     private var overlayEventMonitors: [Any] = []
     private var keyboardEventTap: RecordingKeyboardEventTap?
     private var liveOverlayController: RecordingLiveOverlayController!
-    private var startedAt = Date()
-    private var isPaused = false
-    private(set) var state: RecordingSessionState = .recording
+    private var startedAt: TimeInterval?
+    private var pausedAt: TimeInterval?
+    private var resumedAt: TimeInterval?
+    private var pausedDuration: TimeInterval = 0
+    private var failedAt: TimeInterval?
+    private var currentState: RecordingSessionState = .recording
+    var state: RecordingSessionState { stateLock.withLock { currentState } }
+
+    private var now: TimeInterval { CMClockGetTime(CMClockGetHostTimeClock()).seconds }
 
     init(request: RecordingRequest, resolvedSelection: RecordingDisplaySelection) async throws {
         self.request = request
@@ -206,6 +212,7 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
             }
 
             let outputURL = makeTemporaryOutputURL(format: request.options.format)
+            self.outputURL = outputURL
             let encoder: RecordingFrameEncoding = switch request.options.format {
             case .mp4:
                 try MP4RecordingFrameEncoder(outputURL: outputURL, pixelSize: pixelSize)
@@ -213,12 +220,13 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
                 try GIFRecordingFrameEncoder(outputURL: outputURL)
             }
 
+            self.encoder = encoder
             let configuration = SCStreamConfiguration()
             configuration.width = Int(pixelSize.width)
             configuration.height = Int(pixelSize.height)
             configuration.sourceRect = sourceRect(for: resolvedSelection)
-            configuration.queueDepth = 6
-            configuration.minimumFrameInterval = CMTime(value: 1, timescale: 30)
+            configuration.queueDepth = 4
+            configuration.minimumFrameInterval = CMTime(value: 1, timescale: request.options.format == .gif ? 15 : 30)
             configuration.showsCursor = request.options.showsCursor
             configuration.capturesAudio = false
             configuration.pixelFormat = kCVPixelFormatType_32BGRA
@@ -232,12 +240,16 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
             let filter = SCContentFilter(display: display, excludingWindows: excludedWindows)
             let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
             try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
-            try await stream.startCapture()
-
             self.stream = stream
-            self.encoder = encoder
-            self.outputURL = outputURL
-            startedAt = Date()
+            try await stream.startCapture()
+            // A running stream is not yet evidence of a writable video.
+            let deadline = now + 5
+            while !stateLock.withLock({ startedAt != nil }) {
+                if case let .failed(reason) = state { throw RecordingServiceError.outputFailed(reason) }
+                guard now < deadline else { throw RecordingServiceError.outputFailed("未收到可写入的录屏画面。") }
+                try await Task.sleep(for: .milliseconds(15))
+            }
+            try Task.checkCancellation()
             if let overlayEventStore {
                 await MainActor.run {
                     installOverlayEventMonitors(
@@ -247,49 +259,64 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
                     )
                 }
             }
-            setState(.recording)
         } catch {
-            await MainActor.run {
-                removeOverlayEventMonitors()
-                liveOverlayController.close()
-            }
-            overlayRenderer = nil
-            self.overlayEventStore = nil
+            await cancel()
             throw error
         }
     }
 
     func pause() async throws {
         stateLock.withLock {
-            isPaused = true
-            state = .paused
+            guard currentState == .recording else { return }
+            pausedAt = now
+            currentState = .paused
         }
     }
 
     func resume() async throws {
         stateLock.withLock {
-            isPaused = false
-            state = .recording
+            guard currentState == .paused, let pausedAt else { return }
+            let time = now
+            pausedDuration += time - pausedAt
+            self.pausedAt = nil
+            resumedAt = time
+            currentState = .recording
         }
     }
 
-    func stop() async throws -> CapturedRecording {
-        setState(.finishing)
+    private func shutDown() async {
         await MainActor.run {
             removeOverlayEventMonitors()
             liveOverlayController.close()
         }
-        if let stream {
-            try await stream.stopCapture()
+        try? await stream?.stopCapture()
+        stream = nil
+        // Drain an append that passed the state check before finish/cancel.
+        await withCheckedContinuation { continuation in
+            sampleQueue.async { continuation.resume() }
         }
+        overlayEventStore = nil
+    }
+
+    func stop() async throws -> CapturedRecording {
+        let duration = stateLock.withLock {
+            currentState = .finishing
+            return max(0, (pausedAt ?? failedAt ?? now) - (startedAt ?? now) - pausedDuration)
+        }
+        await shutDown()
         guard let encoder else {
             throw RecordingServiceError.outputFailed("录屏会话没有可写入的输出。")
         }
-
-        let finalizedURL = try await encoder.finish()
+        encoder.endTime = duration
+        let finalizedURL: URL
+        do {
+            finalizedURL = try await encoder.finish()
+        } catch {
+            discardOutput()
+            throw error
+        }
         let byteSize = (try? FileManager.default.attributesOfItem(atPath: finalizedURL.path)[.size] as? NSNumber)?.intValue ?? 0
-        setState(.finished)
-        overlayEventStore = nil
+        stateLock.withLock { currentState = .finished }
         return CapturedRecording(
             id: UUID(),
             fileURL: finalizedURL,
@@ -297,18 +324,21 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
             rect: request.selection.rect,
             pixelSize: normalizedRecordingPixelSize(for: resolvedSelection.selectionRect),
             byteSize: byteSize,
-            duration: max(0, Date().timeIntervalSince(startedAt))
+            duration: duration
         )
     }
 
     func cancel() async {
-        await MainActor.run {
-            removeOverlayEventMonitors()
-            liveOverlayController.close()
-        }
-        try? await stream?.stopCapture()
-        overlayEventStore = nil
-        setState(.finished)
+        stateLock.withLock { currentState = .finishing }
+        await shutDown()
+        discardOutput()
+        stateLock.withLock { currentState = .finished }
+    }
+
+    private func discardOutput() {
+        encoder?.cancel()
+        encoder = nil
+        if let outputURL { try? FileManager.default.removeItem(at: outputURL) }
     }
 
     func recordKeyboardHint(_ label: String) {
@@ -322,9 +352,11 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
         )
     }
 
-    private func setState(_ state: RecordingSessionState) {
+    private func fail(_ error: Error) {
         stateLock.withLock {
-            self.state = state
+            guard currentState == .recording || currentState == .paused else { return }
+            failedAt = now
+            currentState = .failed(error.localizedDescription)
         }
     }
 
@@ -667,17 +699,24 @@ extension ScreenCaptureRecordingSession: SCStreamOutput, SCStreamDelegate {
             return
         }
 
-        let shouldAppend = stateLock.withLock {
-            !isPaused && state == .recording
+        let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
+        guard time.isFinite else { return }
+        if let attachments = CMSampleBufferGetSampleAttachmentsArray(sampleBuffer, createIfNecessary: false)
+            as? [[SCStreamFrameInfo: Any]], let raw = attachments.first?[.status] as? Int,
+           SCFrameStatus(rawValue: raw) != .complete { return }
+        let offset = stateLock.withLock { () -> Double? in
+            guard currentState == .recording, time >= (resumedAt ?? 0) else { return nil }
+            return pausedDuration
         }
-        guard shouldAppend else {
-            return
-        }
-
+        guard let offset, let encoder else { return }
         do {
-            try encoder?.append(sampleBuffer, overlayRenderer: overlayRenderer)
+            encoder.pausedDuration = offset
+            try encoder.append(sampleBuffer, overlayRenderer: overlayRenderer)
+            if encoder.hasFrames {
+                stateLock.withLock { if startedAt == nil { startedAt = time } }
+            }
         } catch {
-            setState(.failed(error.localizedDescription))
+            fail(error)
         }
     }
 
@@ -686,6 +725,6 @@ extension ScreenCaptureRecordingSession: SCStreamOutput, SCStreamDelegate {
             self?.removeOverlayEventMonitors()
             self?.liveOverlayController.close()
         }
-        setState(.failed(error.localizedDescription))
+        fail(error)
     }
 }

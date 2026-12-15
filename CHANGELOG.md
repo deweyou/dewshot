@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Stream GIF frames at up to 15 fps, combine unchanged images, and reuse recording overlay buffers.
+
 - Reduce peak memory while scrolling in either direction and exporting long screenshots as PNG.
 
 - Start scrolling captures directly after selection. Auto-scroll adapts its pace and supports both directions. Turn it off in Capture Toolbar settings to start manually.

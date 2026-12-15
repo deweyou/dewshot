@@ -48,7 +48,9 @@ final class RecordingLiveOverlayController {
 
         self.panel = panel
         self.overlayView = overlayView
-        startRefreshTimer()
+        eventStore.onActivity = { [weak self] in
+            Task { @MainActor in self?.startRefreshTimer() }
+        }
     }
 
     func close() {
@@ -81,9 +83,17 @@ final class RecordingLiveOverlayController {
     }
 
     private func startRefreshTimer() {
+        guard let overlayView else { return }
+        overlayView.needsDisplay = true
+        guard refreshTimer == nil else { return }
         let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
-                self?.overlayView?.needsDisplay = true
+                guard let self, let overlayView = self.overlayView else { return }
+                overlayView.needsDisplay = true
+                if !overlayView.isAnimating {
+                    self.refreshTimer?.invalidate()
+                    self.refreshTimer = nil
+                }
             }
         }
         refreshTimer = timer
@@ -130,6 +140,11 @@ private final class RecordingLiveOverlayView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         nil
+    }
+
+    var isAnimating: Bool {
+        let snapshot = eventStore.snapshot(at: ProcessInfo.processInfo.systemUptime)
+        return !snapshot.clicks.isEmpty || snapshot.keyHint?.isTransient == true
     }
 
     override func draw(_ dirtyRect: NSRect) {

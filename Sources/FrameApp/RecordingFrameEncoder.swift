@@ -3,15 +3,25 @@ import CoreImage
 import CoreMedia
 import Foundation
 import FrameCore
-import ImageIO
-import UniformTypeIdentifiers
 
 protocol RecordingFrameEncoding: AnyObject {
+    var pausedDuration: TimeInterval { get set }
+    var endTime: TimeInterval? { get set }
+    var hasFrames: Bool { get }
+    func cancel()
     func append(_ sampleBuffer: CMSampleBuffer, overlayRenderer: RecordingOverlayRenderer?) throws
     func finish() async throws -> URL
 }
 
 final class MP4RecordingFrameEncoder: RecordingFrameEncoding {
+    var pausedDuration: TimeInterval = 0
+    var endTime: TimeInterval?
+    private(set) var hasFrames = false
+
+    func cancel() {
+        if writer.status == .writing { writer.cancelWriting() }
+    }
+
     private let outputURL: URL
     private let writer: AVAssetWriter
     private let input: AVAssetWriterInput
@@ -59,15 +69,6 @@ final class MP4RecordingFrameEncoder: RecordingFrameEncoding {
         }
 
         let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-        let outputBuffer = overlayRenderer?.render(pixelBuffer: imageBuffer, at: presentationTime) ?? imageBuffer
-        if firstPresentationTime == nil {
-            firstPresentationTime = presentationTime
-        }
-        let normalizedPresentationTime = CMTimeSubtract(
-            presentationTime,
-            firstPresentationTime ?? presentationTime
-        )
-
         if writer.status == .unknown {
             guard writer.startWriting() else {
                 throw RecordingServiceError.outputFailed(writer.error?.localizedDescription ?? "MP4 写入启动失败。")
@@ -84,96 +85,30 @@ final class MP4RecordingFrameEncoder: RecordingFrameEncoding {
         }
 
         if input.isReadyForMoreMediaData {
+            let adjusted = presentationTime - CMTime(seconds: pausedDuration, preferredTimescale: 60000)
+            if firstPresentationTime == nil { firstPresentationTime = adjusted }
+            let normalizedPresentationTime = adjusted - (firstPresentationTime ?? adjusted)
+            let outputBuffer = overlayRenderer?.render(pixelBuffer: imageBuffer, at: presentationTime) ?? imageBuffer
             guard adaptor.append(outputBuffer, withPresentationTime: normalizedPresentationTime) else {
                 throw RecordingServiceError.outputFailed(writer.error?.localizedDescription ?? "MP4 帧写入失败。")
             }
+            hasFrames = true
         }
     }
 
     func finish() async throws -> URL {
-        guard didStartSession else {
+        guard hasFrames else {
             throw RecordingServiceError.outputFailed("MP4 没有可写入的录屏帧。")
         }
 
+        if let endTime, endTime > 0, writer.status == .writing {
+            writer.endSession(atSourceTime: CMTime(seconds: endTime, preferredTimescale: 60000))
+        }
         input.markAsFinished()
         await writer.finishWriting()
         guard writer.status == .completed else {
             throw RecordingServiceError.outputFailed(writer.error?.localizedDescription ?? "MP4 写入完成失败。")
         }
-        return outputURL
-    }
-}
-
-final class GIFRecordingFrameEncoder: RecordingFrameEncoding {
-    private let outputURL: URL
-    private let context = CIContext()
-    private var frames: [(image: CGImage, delay: TimeInterval)] = []
-    private var lastFrameTime: CMTime?
-
-    init(outputURL: URL) throws {
-        self.outputURL = outputURL
-        if FileManager.default.fileExists(atPath: outputURL.path) {
-            try FileManager.default.removeItem(at: outputURL)
-        }
-    }
-
-    func append(_ sampleBuffer: CMSampleBuffer, overlayRenderer: RecordingOverlayRenderer?) throws {
-        guard let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
-            return
-        }
-
-        let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-        let outputBuffer = overlayRenderer?.render(pixelBuffer: imageBuffer, at: presentationTime) ?? imageBuffer
-        let delay = lastFrameTime.map { max(0.02, presentationTime.seconds - $0.seconds) } ?? 0.08
-        lastFrameTime = presentationTime
-
-        let ciImage = CIImage(cvPixelBuffer: outputBuffer)
-        guard let cgImage = context.createCGImage(ciImage, from: ciImage.extent) else {
-            return
-        }
-
-        frames.append((image: cgImage, delay: delay))
-    }
-
-    func finish() async throws -> URL {
-        guard !frames.isEmpty else {
-            throw RecordingServiceError.outputFailed("GIF 没有可写入的录屏帧。")
-        }
-
-        guard let destination = CGImageDestinationCreateWithURL(
-            outputURL as CFURL,
-            UTType.gif.identifier as CFString,
-            frames.count,
-            nil
-        ) else {
-            throw RecordingServiceError.outputFailed("无法创建 GIF 写入器。")
-        }
-
-        CGImageDestinationSetProperties(
-            destination,
-            [
-                kCGImagePropertyGIFDictionary: [
-                    kCGImagePropertyGIFLoopCount: 0,
-                ],
-            ] as CFDictionary
-        )
-
-        for frame in frames {
-            CGImageDestinationAddImage(
-                destination,
-                frame.image,
-                [
-                    kCGImagePropertyGIFDictionary: [
-                        kCGImagePropertyGIFDelayTime: frame.delay,
-                    ],
-                ] as CFDictionary
-            )
-        }
-
-        guard CGImageDestinationFinalize(destination) else {
-            throw RecordingServiceError.outputFailed("GIF 写入完成失败。")
-        }
-
         return outputURL
     }
 }
