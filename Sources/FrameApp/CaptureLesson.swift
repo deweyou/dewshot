@@ -7,6 +7,11 @@ struct CaptureLesson: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
 
+    init(strings: AppStrings, toolbar: CaptureToolbarConfiguration) {
+        self.strings = strings
+        self.toolbar = CaptureToolbarConfiguration(order: toolbar.order, hidden: toolbar.hidden, showsLabels: false)
+    }
+
     var body: some View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
             let time = context.date.timeIntervalSince(start).truncatingRemainder(dividingBy: 5)

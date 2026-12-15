@@ -4,7 +4,7 @@
 
 - Usage statistics and diagnostics now default to on when you finish setup. To turn them off, open Settings → Privacy & Permissions. Existing choices are preserved.
 
-- Set up permissions first, then preview a selection with your configured capture toolbar and edit shortcuts. Each permission explains what it enables. The navigation buttons use Liquid Glass. The drag guide moves from DewShot to the bottom of System Settings.
+- Set up permissions first, then preview a selection with an icon-only capture toolbar and edit shortcuts. Each permission explains what it enables. The navigation buttons use Liquid Glass. The drag guide moves from DewShot to the bottom of System Settings.
 
 - Keep the scrolling screenshot preview close to the selection as the image grows taller and narrower.
 

@@ -5,6 +5,14 @@ import XCTest
 @testable import FrameApp
 
 final class FirstRunSetupTests: XCTestCase {
+    @MainActor
+    func testLessonUsesIconsOnlyAndKeepsVisibleActionOrder() {
+        let toolbar = CaptureToolbarConfiguration(order: [.recording, .text], hidden: [.delayed], showsLabels: true)
+        let lesson = CaptureLesson(strings: AppStrings(language: .zhHans), toolbar: toolbar)
+        XCTAssertFalse(lesson.toolbar.showsLabels)
+        XCTAssertEqual(lesson.toolbar.visible, toolbar.visible)
+    }
+
     func testGlobalShortcutTestingRequiresExplicitOptInForDev() {
         XCTAssertFalse(AppLaunchMode(bundleID: "dev.deweyou.dewshot.dev", arguments: []).usesGlobalShortcuts)
         XCTAssertTrue(AppLaunchMode(bundleID: "dev.deweyou.dewshot.dev", arguments: ["--hotkeys"]).usesGlobalShortcuts)
