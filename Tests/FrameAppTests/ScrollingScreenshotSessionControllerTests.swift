@@ -32,6 +32,46 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         XCTAssertNil(controller.scrollPanelForTesting)
     }
 
+    func testInsetScrollActionAlwaysShowsOneLineAndTracksClicks() throws {
+        let frame = try XCTUnwrap(NSScreen.main).frame
+        let rect = CGRect(x: frame.midX - 72, y: frame.midY, width: 144, height: 120)
+        for labels in [false, true] {
+            for language: AppLanguage in [.zhHans, .en] {
+                let controller = ScrollingScreenshotSessionController(
+                    showsButtonLabels: { labels },
+                    captureRegion: { rect in self.makeCapturedScreenshot(size: rect.size, rect: rect) },
+                    scrollRegion: { _ in }, scheduleStep: { _, _ in }
+                )
+                defer { controller.cancel() }
+                controller.start(selection: .init(rect: rect, kind: .region), strings: .init(language: language),
+                                 onComplete: { _ in }, onCancel: {}, onFailure: { _ in XCTFail() })
+                controller.beginScrolling()
+                let titles = language == .zhHans
+                    ? ["自动滚动", "暂停滚动", "继续滚动"]
+                    : ["Auto Scroll", "Pause Scroll", "Resume Scroll"]
+                for (index, title) in titles.enumerated() {
+                    let panel = try XCTUnwrap(controller.scrollPanelForTesting)
+                    let chrome = try XCTUnwrap(panel.contentView as? HUDGlassCapsule)
+                    chrome.layoutSubtreeIfNeeded()
+                    let button = try XCTUnwrap(chrome.controls.subviews.first as? HUDIconButton)
+                    let caption = try XCTUnwrap(button.captionView)
+                    XCTAssertEqual(caption.stringValue, title)
+                    XCTAssertEqual(caption.font?.pointSize, 13)
+                    XCTAssertEqual(button.iconPointSize, 12)
+                    XCTAssertEqual(button.symbolName, index == 1 ? "pause.fill" : "play.fill")
+                    XCTAssertEqual(panel.frame.height, 32)
+                    XCTAssertEqual(panel.frame.minY, rect.minY + 12, accuracy: 0.5)
+                    XCTAssertTrue(rect.contains(panel.frame))
+                    XCTAssertEqual(button.hoverFrameForTesting, button.bounds)
+                    XCTAssertEqual(button.frame.size, panel.frame.size)
+                    XCTAssertEqual(controller.hudCaptionsForTesting.count, labels ? 3 : 0)
+                    button.performClick(nil)
+                }
+                XCTAssertTrue(controller.isAutoScrollingEnabledForTesting())
+            }
+        }
+    }
+
     func testStartShowsBoundaryOverlayAroundSelection() throws {
         let screenFrame = try XCTUnwrap(NSScreen.screens.first?.frame)
         let selectionRect = CGRect(

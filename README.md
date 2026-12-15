@@ -27,7 +27,7 @@ Use Settings → About DewShot → Software Updates to check for and install a n
 
 ## Menu bar and previews
 
-In Settings → Capture Toolbar, drag buttons to reorder them, hide actions you rarely use, or show labels below the icons. The label setting also applies to the scrolling screenshot toolbar and to mouse and keyboard hints in recording setup. Menu commands and shortcuts stay available.
+In Settings → Capture Toolbar, drag buttons to reorder them, hide actions you rarely use, or show labels below the icons. The label setting also applies to the scrolling screenshot toolbar and to mouse and keyboard hints in recording setup. The Auto Scroll button inside the selection always shows its label. Menu commands and shortcuts stay available.
 
 On multiple displays, previews follow the active window's display. Moving the pointer alone leaves them in place.
 By default, DewShot also copies the finished screenshot or recording to the clipboard.

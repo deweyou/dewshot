@@ -18,6 +18,7 @@ final class HUDIconButton: NSButton {
     }
     var isFormatToggle = false
     var hoverFrameForTesting: CGRect { hoverLayer.frame }
+    private var inlineCornerRadius: CGFloat?
     private let hoverLayer = CALayer()
     private let primaryLayer = CALayer()
     private let slashLayer = CAShapeLayer()
@@ -59,6 +60,27 @@ final class HUDIconButton: NSButton {
         caption.alignment = .center
         addContent(caption, offset: 10)
         captionView = caption
+    }
+
+    func configureInlineCaption(_ text: String, cornerRadius: CGFloat) {
+        guard let image else { return }
+        inlineCornerRadius = cornerRadius
+        let icon = NSImageView(image: image)
+        icon.symbolConfiguration = symbolConfiguration
+        self.image = nil
+        let label = NSTextField(labelWithString: text)
+        label.font = .systemFont(ofSize: 13, weight: .medium)
+        let row = NSStackView(views: [icon, label])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 6
+        icon.widthAnchor.constraint(equalToConstant: 14).isActive = true
+        icon.setAccessibilityElement(false)
+        label.setAccessibilityElement(false)
+        addContent(row, offset: 0)
+        preferredHUDWidth = ceil(row.fittingSize.width) + 2 * 12
+        iconView = icon
+        captionView = label
     }
 
     func installIcon(offset: CGFloat = 0) {
@@ -142,10 +164,15 @@ final class HUDIconButton: NSButton {
             primaryLayer.cornerCurve = captionView == nil ? .continuous : .circular
             primaryLayer.frame = captionView == nil ? bounds.insetBy(dx: 4, dy: 5) : circle
         }
-        hoverLayer.cornerRadius = diameter / 2
-        hoverLayer.frame = imagePosition == .imageLeading && !title.isEmpty
-            ? bounds.insetBy(dx: 2, dy: (bounds.height - diameter) / 2)
-            : circle
+        if let inlineCornerRadius {
+            hoverLayer.cornerRadius = inlineCornerRadius
+            hoverLayer.frame = bounds
+        } else {
+            hoverLayer.cornerRadius = diameter / 2
+            hoverLayer.frame = imagePosition == .imageLeading && !title.isEmpty
+                ? bounds.insetBy(dx: 2, dy: (bounds.height - diameter) / 2)
+                : circle
+        }
         slashLayer.frame = CGRect(
             x: bounds.midX - 11,
             y: (iconView?.frame.midY ?? bounds.midY) - 11,

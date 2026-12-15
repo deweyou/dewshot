@@ -1305,7 +1305,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             let retry = session.notice == .captureFailure && incrementalPipeline != nil
             let settings = session.showsAutoScrollPermissionHelp
             let enabled = session.notice != .captureLimit && session.notice != .automaticLimit
-            let toggle: NSButton
+            let toggle: HUDIconButton
             if retry {
                 toggle = makeHUDButton(title: strings.language == .zhHans ? "重试" : "Retry",
                                        symbolName: "arrow.clockwise", action: #selector(retrySample))
@@ -1313,6 +1313,25 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                 toggle = makeHUDButton(title: strings.settingsOpenSystemSettings,
                                        symbolName: "gearshape", action: #selector(openAutoScrollSettings),
                                        caption: chinese ? "设置" : "Settings")
+            } else if insetControl {
+                let running = session.isAutoScrollingEnabled
+                let resume = session.completedScrollSteps > 0 || session.didPauseAutoScroll
+                let title: String
+                if running {
+                    title = chinese ? "暂停滚动" : "Pause Scroll"
+                } else if resume {
+                    title = chinese ? "继续滚动" : "Resume Scroll"
+                } else {
+                    title = strings.scrollingScreenshotAutoScroll
+                }
+                let symbol = running ? "pause.fill" : "play.fill"
+                let button = HUDIconButton(symbolName: symbol, accessibilityDescription: title, iconPointSize: 12)
+                button.identifier = NSUserInterfaceItemIdentifier(symbol)
+                button.target = self
+                button.action = #selector(autoScrollButtonClicked)
+                button.hoverColor = HUDTheme(appearance: NSApp.effectiveAppearance).hoverColor
+                button.configureInlineCaption(title, cornerRadius: Self.scrollCornerRadius)
+                toggle = button
             } else {
                 let automatic = session.isAutoScrollingEnabled
                 let caption: String
@@ -1332,7 +1351,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             }
             toggle.isEnabled = enabled
             if insetControl {
-                showScrollPanel(button: toggle, in: rect, height: size.height)
+                showScrollPanel(button: toggle, in: rect)
             } else {
                 scrollPanel?.close()
                 scrollPanel = nil
@@ -1359,7 +1378,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         updateHUDNotice(hudNotice(for: session), relativeTo: panel, selection: session.selection.rect)
     }
 
-    private func showScrollPanel(button: NSButton, in rect: CGRect, height: CGFloat) {
+    private static let scrollCornerRadius: CGFloat = 8
+
+    private func showScrollPanel(button: HUDIconButton, in rect: CGRect) {
+        let height: CGFloat = 32
         let panel = scrollPanel ?? NSPanel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false
         )
@@ -1370,20 +1392,22 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         panel.sharingType = .none
         panel.level = RecordingBoundaryOverlayController.controlsLevel
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .transient]
-        let chrome = HUDGlassCapsule(cornerRadius: height / 2)
+        let chrome = HUDGlassCapsule(cornerRadius: Self.scrollCornerRadius)
         panel.contentView = chrome
         chrome.controls.addSubview(button)
+        button.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            button.centerXAnchor.constraint(equalTo: chrome.controls.centerXAnchor),
-            button.centerYAnchor.constraint(equalTo: chrome.controls.centerYAnchor)
+            button.leadingAnchor.constraint(equalTo: chrome.controls.leadingAnchor),
+            button.trailingAnchor.constraint(equalTo: chrome.controls.trailingAnchor),
+            button.topAnchor.constraint(equalTo: chrome.controls.topAnchor),
+            button.bottomAnchor.constraint(equalTo: chrome.controls.bottomAnchor)
         ])
-        if let icon = button as? HUDIconButton {
-            let tint = button.isEnabled ? NSColor.labelColor : .disabledControlTextColor
-            icon.iconView?.contentTintColor = tint
-            icon.captionView?.textColor = tint
-        }
-        panel.setFrame(CGRect(x: (rect.midX - height / 2).rounded(), y: rect.minY + 12,
-                              width: height, height: height), display: true)
+        let tint = button.isEnabled ? NSColor.labelColor : .disabledControlTextColor
+        button.iconView?.contentTintColor = tint
+        button.captionView?.textColor = tint
+        let width = button.preferredHUDWidth
+        panel.setFrame(CGRect(x: (rect.midX - width / 2).rounded(), y: rect.minY + 12,
+                              width: width, height: height), display: true)
         scrollPanel = panel
         panel.orderFrontRegardless()
     }
@@ -1476,7 +1500,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         action: Selector,
         caption: String? = nil,
         showsTitle: Bool = false
-    ) -> NSButton {
+    ) -> HUDIconButton {
         let button = HUDIconButton(symbolName: symbolName, accessibilityDescription: title, iconPointSize: 15)
         button.identifier = NSUserInterfaceItemIdentifier(symbolName)
         button.target = self
