@@ -16,7 +16,7 @@ final class HUDIconButton: NSButton {
             updatePrimaryAppearance()
         }
     }
-    var isFormatToggle = false
+    private(set) var formatView: NSTextField?
     var hoverFrameForTesting: CGRect { hoverLayer.frame }
     private var inlineCornerRadius: CGFloat?
     private let hoverLayer = CALayer()
@@ -54,7 +54,21 @@ final class HUDIconButton: NSButton {
 
     func configureIcon(caption text: String?, language: ResolvedAppLanguage) {
         installIcon(offset: text == nil ? 0 : -5.5)
-        guard let text else { return }
+        if let text { installCaption(text, language: language) }
+    }
+
+    func configureRecordingFormat(_ format: String, caption: String?, language: ResolvedAppLanguage) {
+        image = nil
+        imagePosition = .noImage
+        let value = NSTextField(labelWithString: format)
+        value.font = .monospacedSystemFont(ofSize: 12, weight: .bold)
+        value.alignment = .center
+        addContent(value, offset: caption == nil ? 0 : -5.5)
+        formatView = value
+        if let caption { installCaption(caption, language: language) }
+    }
+
+    private func installCaption(_ text: String, language: ResolvedAppLanguage) {
         let caption = NSTextField(labelWithString: text)
         caption.font = .systemFont(ofSize: 8, weight: .regular, width: language == .en ? .condensed : .standard)
         caption.alignment = .center
@@ -104,7 +118,7 @@ final class HUDIconButton: NSButton {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let hit = super.hitTest(point) else { return nil }
-        return iconView == nil ? hit : self
+        return iconView == nil && formatView == nil ? hit : self
     }
 
     init(

@@ -142,8 +142,6 @@ final class SelectionOverlayWindow {
 
     var recordingFormatButtonForTesting: HUDIconButton? { overlayView.recordingFormatButtonForTesting }
 
-    func recordingFormatMenuForTesting() -> NSMenu { overlayView.recordingFormatMenu() }
-
     func performHUDActionForTesting(accessibilityLabel: String) -> Bool {
         overlayView.performHUDActionForTesting(accessibilityLabel: accessibilityLabel)
     }
@@ -1193,22 +1191,30 @@ private final class SelectionOverlayView: NSView {
         return button
     }
 
+    private var nextRecordingFormat: RecordingFormat {
+        currentRecordingOptions.format == .mp4 ? .gif : .mp4
+    }
+
+    private var formatSwitchHint: String {
+        strings.switchRecordingFormatHint(to: nextRecordingFormat.rawValue.uppercased())
+    }
+
     private func makeRecordingFormatButton() -> HUDIconButton {
-        let label = currentRecordingOptions.format == .mp4 ? "MP4" : "GIF"
-        let button = HUDIconButton(
-            symbolName: currentRecordingOptions.format == .mp4 ? "film" : "gif",
-            accessibilityDescription: label
-        )
+        let label = currentRecordingOptions.format.rawValue.uppercased()
+        let button = HUDIconButton(symbolName: "film", accessibilityDescription: label)
         button.preferredHUDWidth = hudLayout.buttonWidth
-        button.isFormatToggle = true
-        button.image = nil
-        button.imagePosition = .noImage
-        button.alignment = .center
-        button.title = label
-        button.attributedTitle = formatButtonTitle(label, color: hudTheme.foregroundColor)
+        button.configureRecordingFormat(
+            label, caption: toolbar.showsLabels ? strings.recordingFormatCaption : nil, language: strings.language
+        )
+        button.setAccessibilityHelp(formatSwitchHint)
         button.target = self
         button.action = #selector(recordingFormatButtonClicked)
-        button.contentTintColor = hudTheme.foregroundColor
+        if !toolbar.showsLabels {
+            button.onHoverChange = { [weak self, weak button] hovering in
+                guard let self else { return }
+                self.setHUDTooltip(hovering ? self.formatSwitchHint : nil, anchorView: button)
+            }
+        }
         return button
     }
 
@@ -1352,9 +1358,7 @@ private final class SelectionOverlayView: NSView {
             button.iconView?.contentTintColor = tintColor
             button.slashColor = tintColor
             button.hoverColor = theme.hoverColor
-            if button.isFormatToggle {
-                button.attributedTitle = formatButtonTitle(button.title, color: tintColor)
-            }
+            button.formatView?.textColor = tintColor
         }
         updateRecordingElapsedColor()
         tooltipView.applyTheme(theme)
@@ -1371,16 +1375,6 @@ private final class SelectionOverlayView: NSView {
             return .systemRed
         }
         return theme.foregroundColor
-    }
-
-    private func formatButtonTitle(_ label: String, color: NSColor) -> NSAttributedString {
-        NSAttributedString(
-            string: label,
-            attributes: [
-                .foregroundColor: color,
-                .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .bold),
-            ]
-        )
     }
 
     private func updateRecordingElapsedColor() {
@@ -1595,28 +1589,14 @@ private final class SelectionOverlayView: NSView {
         onStartRecording(activeSelection, options)
     }
 
-    func recordingFormatMenu() -> NSMenu {
-        let menu = NSMenu()
-        for format in RecordingFormat.allCases {
-            let item = NSMenuItem(title: format == .mp4 ? strings.recordingVideoOption : strings.recordingGIFOption,
-                                  action: #selector(selectRecordingFormat), keyEquivalent: "")
-            item.state = format == currentRecordingOptions.format ? .on : .off
-            item.representedObject = format.rawValue
-            item.target = self
-            menu.addItem(item)
-        }
-        return menu
-    }
-
-    @objc private func recordingFormatButtonClicked(_ sender: NSButton) {
-        pendingTooltipTask?.cancel()
-        tooltipView.isHidden = true
-        recordingFormatMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.maxY + 4), in: sender)
-    }
-
-    @objc private func selectRecordingFormat(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String, let format = RecordingFormat(rawValue: raw) else { return }
-        updateRecordingOptions(format: format)
+    @objc private func recordingFormatButtonClicked(_ sender: HUDIconButton) {
+        setHUDTooltip(nil, anchorView: nil)
+        currentRecordingOptions = recordingOptions(format: nextRecordingFormat)
+        SettingsStore.setRecordingOptions(currentRecordingOptions)
+        let label = currentRecordingOptions.format.rawValue.uppercased()
+        sender.formatView?.stringValue = label
+        sender.setAccessibilityLabel(label)
+        sender.setAccessibilityHelp(formatSwitchHint)
     }
 
     @objc private func showMouseClickHighlightsButtonClicked() {
@@ -1656,13 +1636,11 @@ private final class SelectionOverlayView: NSView {
     @objc private func deleteRecordingButtonClicked() {}
 
     private func updateRecordingOptions(
-        format: RecordingFormat? = nil,
         showsCursor: Bool? = nil,
         showsMouseClickHighlights: Bool? = nil,
         showsKeyboardHints: Bool? = nil
     ) {
         currentRecordingOptions = recordingOptions(
-            format: format,
             showsCursor: showsCursor,
             showsMouseClickHighlights: showsMouseClickHighlights,
             showsKeyboardHints: showsKeyboardHints
@@ -2087,7 +2065,7 @@ private final class SelectionOverlayView: NSView {
     func hudButtonVisibleTitlesForTesting() -> [String] {
         modeView.controls.subviews
             .compactMap { $0 as? HUDIconButton }
-            .map { $0.captionView?.stringValue ?? $0.title }
+            .map { $0.formatView?.stringValue ?? $0.captionView?.stringValue ?? $0.title }
             .filter { !$0.isEmpty }
     }
 
@@ -2224,7 +2202,7 @@ private final class SelectionOverlayView: NSView {
 
     var recordingFormatButtonForTesting: HUDIconButton? {
         layoutSubtreeIfNeeded()
-        return modeView.controls.subviews.compactMap { $0 as? HUDIconButton }.first { $0.isFormatToggle }
+        return modeView.controls.subviews.compactMap { $0 as? HUDIconButton }.first { $0.formatView != nil }
     }
 
     private var primaryHUDButton: HUDIconButton? {

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Center MP4 and GIF in the recording toolbar hover highlight and remove the dropdown arrow and redundant tooltip.
+- Click MP4 or GIF in the recording toolbar to switch formats directly. With toolbar labels enabled, the button shows a Format caption. Otherwise, hover to see which format comes next.
 
 - Avoid asking you to scroll back when manual scrolling stops and the same unmatched frame is sampled again. Reduce false matches when jumping between distant rows in a list.
 

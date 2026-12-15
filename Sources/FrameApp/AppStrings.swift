@@ -136,8 +136,11 @@ struct AppStrings {
     var recordingCursor: String { language == .zhHans ? "显示鼠标指针" : "Show cursor" }
     var recordingClicks: String { language == .zhHans ? "高亮鼠标点击" : "Highlight clicks" }
     var recordingGIFSize: String { language == .zhHans ? "GIF 分辨率" : "GIF resolution" }
-    var recordingGIFOption: String { language == .zhHans ? "GIF · 适合短演示" : "GIF · Short demos" }
-    var recordingVideoOption: String { language == .zhHans ? "MP4 · 视频" : "MP4 · Video" }
+    var recordingFormatCaption: String { language == .zhHans ? "格式" : "Format" }
+
+    func switchRecordingFormatHint(to format: String) -> String {
+        language == .zhHans ? "切换为 \(format)" : "Switch to \(format)"
+    }
     func countdownLabel(_ seconds: Int) -> String {
         if seconds == 0 { return language == .zhHans ? "关闭" : "Off" }
         return language == .zhHans ? "\(seconds) 秒" : "\(seconds) seconds"

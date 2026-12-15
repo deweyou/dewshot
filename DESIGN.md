@@ -162,7 +162,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   capture toolbar label preference. Keep MP4/GIF visible in either mode.
 - The screenshot HUD may switch into recording setup without closing the
   selection overlay. Setup controls stay compact and cover start recording,
-  MP4/GIF format, cursor visibility, and keyboard hint visibility. Center MP4 or GIF in a 40 pt text-only button. Clicking it opens the format menu. The mouse button
+  MP4/GIF format, cursor visibility, and keyboard hint visibility. Use a 40 pt button that switches directly between MP4 and GIF. Show the Format caption when labels are enabled. Otherwise center the current format and name the next format on hover. The mouse button
   toggles the last enabled combination of cursor and click highlights.
 - Mouse hint color is a recording output preference in Settings. Keep the
   recording setup HUD focused on showing or hiding mouse hints, while Settings
