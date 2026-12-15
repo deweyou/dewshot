@@ -190,7 +190,25 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
         )
     }
 
-    func testPreviouslyAcceptedFrameReportsHistoricalRepeat() throws {
+    func testManualReturnBeyondThreeViewsThenResumeAutomatically() throws {
+        let rows = (0..<48).map { TestColor(r: UInt8($0 * 5), g: UInt8($0 * 47 % 256), b: 100) }
+        let accumulator = ScrollingScreenshotAccumulator()
+        func frame(_ top: Int) throws -> ScrollingScreenshotFrame {
+            try makeFrame(rows: Array(rows[top..<(top + 8)]))
+        }
+        for top in stride(from: 0, through: 40, by: 4) {
+            _ = try accumulator.ingest(frame(top))
+        }
+        for top in stride(from: 38, through: 2, by: -3) {
+            let sample = try accumulator.ingest(frame(top))
+            XCTAssertEqual(sample.state, .retracing)
+            XCTAssertEqual(sample.totalPixelHeight, 48)
+        }
+        XCTAssertEqual(try accumulator.ingest(frame(4), expectedPixelShift: 2).state, .retracing)
+        XCTAssertEqual(try rowColors(in: accumulator.makeImage()), rows)
+    }
+
+    func testManualReturnTracksPositionWithoutDuplicatingRows() throws {
         let accumulator = ScrollingScreenshotAccumulator()
         let first = try makeFrame(rows: [.red, .green, .blue, .yellow])
         _ = try accumulator.ingest(first)
@@ -198,7 +216,10 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
 
         let progress = try accumulator.ingest(first)
 
-        XCTAssertEqual(progress.state, .historicalRepeat)
+        XCTAssertEqual(progress.state, .retracing)
+        XCTAssertEqual(progress.verticalDisplacement, -2)
+        let partial = try makeFrame(rows: [.green, .blue, .yellow, .cyan])
+        XCTAssertEqual(try accumulator.ingest(partial, expectedPixelShift: 1).state, .retracing)
         XCTAssertEqual(progress.totalPixelHeight, 6)
         XCTAssertEqual(
             try rowColors(in: accumulator.makeImage()),

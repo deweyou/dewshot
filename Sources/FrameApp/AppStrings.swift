@@ -416,8 +416,8 @@ struct AppStrings {
 
     var autoScrollPermissionMessage: String {
         switch language {
-        case .zhHans: "点齿轮开启辅助功能权限以自动滚动，或手动滚动。"
-        case .en: "Click the gear to allow Accessibility for auto-scroll, or scroll manually."
+        case .zhHans: "开启辅助功能权限以自动滚动"
+        case .en: "Allow Accessibility to auto-scroll."
         }
     }
 

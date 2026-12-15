@@ -178,19 +178,29 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         await sample()
         await sample()
         XCTAssertEqual(harness.directions.count, 2)
-        harness.front = WindowCandidate(id: 2, ownerProcessID: 42, bounds: bounds)
+        let blocker = WindowCandidate(id: 2, ownerProcessID: 42, bounds: bounds)
+        harness.front = blocker
         harness.pendingSteps.popLast()?()
         XCTAssertTrue(harness.pendingWork.isEmpty)
+        XCTAssertTrue(controller.isAutoScrollingEnabledForTesting())
+        XCTAssertNil(controller.hudNoticeForTesting())
+        harness.front = original
+        await sample()
+        XCTAssertEqual(harness.directions.count, 3)
+        harness.front = blocker
+        for _ in 0..<4 { harness.pendingSteps.removeLast()() }
+        XCTAssertTrue(harness.pendingWork.isEmpty)
         XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
-        XCTAssertEqual(harness.directions.count, 2)
+        XCTAssertEqual(controller.hudNoticeForTesting(), "请恢复原窗口后继续")
+        XCTAssertEqual(harness.directions.count, 3)
         harness.front = original
         controller.toggleAutoScroll()
-        XCTAssertEqual(harness.directions.count, 3)
+        XCTAssertEqual(harness.directions.count, 4)
         let pause = try XCTUnwrap(controller.pauseButtonForTesting)
         pause.performClick(nil)
         await sample()
         XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
-        XCTAssertEqual(harness.directions.count, 3)
+        XCTAssertEqual(harness.directions.count, 4)
     }
 
     func testAutomaticStartAndUpwardDirectionUseBoundedCadence() async {
@@ -222,6 +232,73 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         controller.cancel()
     }
 
+    func testSamplingRetriesStayOnSameStepAndOfferRetryAfterExhaustion() async {
+        let harness = IncrementalControllerHarness()
+        let pipeline = IncrementalPipelineStub(states: [.initialized, .appended])
+        let controller = ScrollingScreenshotSessionController(
+            automaticScrolling: { true }, showsInterface: false,
+            captureRegion: { rect in
+                harness.captures += 1
+                if (2...5).contains(harness.captures) { throw ScrollingScreenshotStitchingError.outputEncodingFailed }
+                return try self.makeCapturedFrame(rect: rect)
+            },
+            scrollRegion: { harness.scrolledRects.append($0) },
+            scheduleStep: { delay, step in harness.delays.append(delay); harness.pendingSteps.append(step) },
+            performStitch: { harness.pendingWork.append($0) },
+            incrementalPipelineFactory: { pipeline }
+        )
+        start(controller)
+        defer { controller.cancel() }
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        for _ in 0..<3 {
+            harness.pendingSteps.removeLast()()
+            XCTAssertNil(controller.hudNoticeForTesting())
+        }
+        XCTAssertEqual(harness.delays, [0.15, 0.1, 0.3, 0.5])
+        harness.pendingSteps.removeLast()()
+        XCTAssertEqual(harness.scrolledRects.count, 1)
+        XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
+        XCTAssertEqual(controller.hudNoticeForTesting(), "截图中断，请重试")
+        controller.retrySample()
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        XCTAssertNil(controller.hudNoticeForTesting())
+        XCTAssertEqual(controller.scrollingDiagnostics["interruption"], "recovered")
+    }
+
+    func testAlternateWheelPointRequiresMatchingPane() async {
+        for same in [true, false] {
+            let harness = IncrementalControllerHarness()
+            let rect = CGRect(x: 10, y: 10, width: 160, height: 200)
+            let window = WindowCandidate(id: 1, ownerProcessID: 42, bounds: rect)
+            let pipeline = IncrementalPipelineStub(states: [.initialized, .noProgress, .noProgress, .noProgress])
+            let controller = ScrollingScreenshotSessionController(
+                automaticScrolling: { true }, directedScroll: { _, _, unit in harness.units.append(unit) },
+                windowAtPoint: { _ in window },
+                detectPane: { point, _ in
+                    point.y == rect.midY || same ? rect : rect.offsetBy(dx: 200, dy: 0)
+                },
+                showsInterface: false, captureRegion: { try self.makeCapturedFrame(rect: $0) },
+                scheduleStep: { _, step in harness.pendingSteps.append(step) },
+                performStitch: { harness.pendingWork.append($0) },
+                incrementalPipelineFactory: { pipeline }, canAutoScroll: { true }
+            )
+            controller.start(selection: .init(rect: rect, kind: .region), strings: .init(language: .zhHans),
+                             onComplete: { _ in }, onCancel: {}, onFailure: { XCTFail(String(describing: $0)) })
+            for i in 0...3 {
+                if i > 0 { harness.pendingSteps.removeLast()() }
+                harness.pendingWork.removeFirst()()
+                await settleMainActor()
+            }
+            await settleMainActor()
+            XCTAssertEqual(harness.units, same ? [.pixel, .line, .pixel] : [.pixel, .line])
+            XCTAssertEqual(controller.isAutoScrollingEnabledForTesting(), same)
+            XCTAssertEqual(controller.hudNoticeForTesting(), same ? nil : "请尝试手动滚动")
+            controller.cancel()
+        }
+    }
+
     func testMissingPermissionAndTransientCaptureErrorPreserveCanvas() async {
         let harness = IncrementalControllerHarness()
         let pipeline = IncrementalPipelineStub(states: [.initialized, .appended])
@@ -245,12 +322,12 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         await settleMainActor()
         harness.pendingSteps.removeLast()()
         XCTAssertTrue(controller.isActive)
-        XCTAssertEqual(controller.hudNoticeForTesting(), "捕获中断，可重试或完成")
-        controller.retrySample()
+        XCTAssertEqual(controller.hudNoticeForTesting(), "开启辅助功能权限以自动滚动")
+        harness.pendingSteps.removeLast()()
         harness.pendingWork.removeFirst()()
         await settleMainActor()
         XCTAssertNil(controller.hudNoticeForTesting())
-        XCTAssertEqual(controller.scrollingDiagnostics["interruption"], "recovered")
+        XCTAssertEqual(controller.scrollingDiagnostics["interruption"], "none")
         controller.finish()
         harness.pendingSteps.removeLast()()
         harness.pendingWork.removeFirst()()
@@ -310,7 +387,7 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         }
         XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
         XCTAssertEqual(harness.units, [.pixel, .line])
-        XCTAssertEqual(controller.hudNoticeForTesting(), "页面没有移动，请在选区内手动滚动")
+        XCTAssertEqual(controller.hudNoticeForTesting(), "请尝试手动滚动")
         controller.cancel()
     }
 
@@ -362,6 +439,7 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
 
         XCTAssertEqual(harness.scrolledRects.count, 2)
         XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
+        XCTAssertNil(controller.hudNoticeForTesting())
         XCTAssertTrue(controller.isActive)
         controller.cancel()
     }
@@ -474,6 +552,7 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
                 XCTAssertEqual(harness.scrolledRects.count, 1)
             }
             XCTAssertTrue(controller.isActive)
+            XCTAssertEqual(controller.hudNoticeForTesting(), state == .historicalRepeat ? nil : "请往回滚一点")
             controller.cancel()
         }
     }

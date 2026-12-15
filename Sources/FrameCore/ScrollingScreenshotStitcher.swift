@@ -119,7 +119,7 @@ public final class ScrollingScreenshotAccumulator {
         let historical = historicalFingerprints.dropLast().contains(fingerprint)
         let shift = expectedPixelShift ?? 0
         let covered = shift < 0 ? viewportTop : totalPixelHeight - pixelFrame.height - viewportTop
-        if historical && (shift == 0 || covered <= 0) {
+        if historical && shift != 0 && covered <= 0 {
             return progress(state: .historicalRepeat, confidence: 1)
         }
 
@@ -165,21 +165,36 @@ public final class ScrollingScreenshotAccumulator {
                                    confidence: 1)
             }
         }
-        if historical { return progress(state: .historicalRepeat, confidence: 1) }
+        if historical && shift != 0 { return progress(state: .historicalRepeat, confidence: 1) }
 
         let outputContentHeight = totalPixelHeight - fixedBottomRows
         let end = outputContentHeight * bytesPerRow
-        // Match the same three-frame history as recentRows, then reuse the buffer for the head.
+        // Follow a manual return through the canvas, even far from the tail.
+        // Reuse the tail read when it already covers the neighbouring viewports.
         let tailHeight = min(outputContentHeight, contentFrame.height * 3)
-        try rows.read((end - tailHeight * bytesPerRow)..<end, into: &window)
-
-        if PixelFrame.recentRows(
-            in: window,
-            width: outputWidth,
-            height: tailHeight,
-            contain: contentFrame
+        let tailStart = outputContentHeight - tailHeight
+        let searchStart = shift == 0
+            ? min(tailStart, max(0, viewportTop + fixedTopRows - contentFrame.height))
+            : tailStart
+        try rows.read((searchStart * bytesPerRow)..<((searchStart + tailHeight) * bytesPerRow), into: &window)
+        if let row = PixelFrame.containedRow(
+            in: window, width: outputWidth, height: tailHeight, matching: contentFrame
         ) {
+            let top = searchStart + row - fixedTopRows
+            if shift == 0, top >= 0, top + pixelFrame.height <= totalPixelHeight, top != viewportTop {
+                let movement = top - viewportTop
+                viewportTop = top
+                self.previousAcceptedFrame = pixelFrame
+                return progress(state: .retracing, verticalDisplacement: movement, confidence: 1)
+            }
             return progress(state: .historicalRepeat, confidence: 1)
+        }
+        if historical { return progress(state: .historicalRepeat, confidence: 1) }
+        if searchStart != tailStart {
+            try rows.read((tailStart * bytesPerRow)..<end, into: &window)
+            if PixelFrame.containedRow(in: window, width: outputWidth, height: tailHeight, matching: contentFrame) != nil {
+                return progress(state: .historicalRepeat, confidence: 1)
+            }
         }
 
         let preferredOverlap = expectedPixelShift.map { max(1, contentFrame.height - Int(clamping: $0.magnitude)) }
@@ -498,7 +513,7 @@ public final class ScrollingScreenshotStitcher {
 
             let fixedTopRows = previousResolvedFrame.commonTopRowCount(with: originalFrame)
             let frame = originalFrame.droppingTopRows(fixedTopRows)
-            if PixelFrame.recentRows(in: outputPixels, width: outputWidth, height: outputHeight, contain: frame) {
+            if PixelFrame.containedRow(in: outputPixels, width: outputWidth, height: outputHeight, matching: frame) != nil {
                 previousResolvedFrame = originalFrame
                 resolvedSourceIndexes.insert(acceptedFrame.sourceIndex)
                 continue
@@ -1057,22 +1072,22 @@ private struct PixelFrame {
         )
     }
 
-    static func recentRows(
+    static func containedRow(
         in previousPixels: [UInt8],
         width: Int,
         height: Int,
-        contain otherFrame: PixelFrame
-    ) -> Bool {
+        matching otherFrame: PixelFrame
+    ) -> Int? {
         guard width == otherFrame.width,
               otherFrame.height <= height else {
-            return false
+            return nil
         }
 
         let searchHeight = min(height, otherFrame.height * 3)
         let firstSearchRow = height - searchHeight
         let maximumStartRow = height - otherFrame.height
         guard firstSearchRow <= maximumStartRow else {
-            return false
+            return nil
         }
 
         for startRow in firstSearchRow...maximumStartRow {
@@ -1111,11 +1126,11 @@ private struct PixelFrame {
                 maximumAverageDifference: Self.maximumAverageContainedChannelDifference,
                 maximumChangedPixelFraction: Self.maximumContainedFrameChangedPixelFraction
             ) {
-                return true
+                return startRow
             }
         }
 
-        return false
+        return nil
     }
 
     func pixels(fromRow firstRow: Int) -> [UInt8] {
@@ -1314,7 +1329,7 @@ private struct PixelFrame {
 }
 
 // A regular sampling grid can land entirely between lines of text.
-// Hash every row for history, leaving near-duplicate checks to recentRows.
+// Hash every row for history, leaving near-duplicate checks to containedRow.
 private struct PixelFrameFingerprint: Equatable {
     let width: Int
     let digest: Int

@@ -1029,7 +1029,7 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         XCTAssertEqual(scrolledCount, 4)
         pendingStep?()
         XCTAssertEqual(scrolledCount, 4)
-        XCTAssertEqual(controller.hudNoticeForTesting(), "未发现新内容，可以完成")
+        XCTAssertNil(controller.hudNoticeForTesting())
         XCTAssertTrue(controller.isActive)
         controller.cancel()
     }
