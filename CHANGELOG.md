@@ -4,7 +4,7 @@
 
 - Usage statistics and diagnostics now default to on when you finish setup. To turn them off, open Settings → Privacy & Permissions. Existing choices are preserved.
 
-- Set up permissions, then review screenshot and recording shortcuts below an animated screenshot demo. Select Get Started to try your first capture. The compact welcome window pairs the DewShot wordmark with system fonts and Liquid Glass buttons. The drag guide moves from DewShot to the bottom of System Settings.
+- Set up permissions and shortcuts together, then watch a selection demo and choose Get Started to take your first screenshot. The compact welcome window pairs the DewShot wordmark with system fonts and Liquid Glass buttons. The drag guide moves from DewShot to the bottom of System Settings.
 
 - Keep the scrolling screenshot preview close to the selection as the image grows taller and narrower.
 

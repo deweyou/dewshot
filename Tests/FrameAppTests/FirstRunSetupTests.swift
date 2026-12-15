@@ -161,7 +161,6 @@ final class FirstRunSetupTests: XCTestCase {
                 return nil
             }), onStartCapture: {}
         )
-        view.state.showingTutorial = true
         let host = NSHostingView(rootView: view)
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
                               styleMask: [.titled], backing: .buffered, defer: false)
@@ -175,10 +174,11 @@ final class FirstRunSetupTests: XCTestCase {
         XCTAssertEqual(buttons.count, 2)
         let recorder = try XCTUnwrap(buttons.first { $0.title == ScreenshotShortcut.default.displayName })
         let recording = try XCTUnwrap(buttons.first { $0.title == ScreenshotShortcut.defaultRecording.displayName })
-        let top = recorder.convert(recorder.bounds, to: nil)
-        let bottom = recording.convert(recording.bounds, to: nil)
-        XCTAssertGreaterThanOrEqual(top.minY, bottom.maxY)
-        XCTAssertEqual(top.minX, bottom.minX, accuracy: 1)
+        let left = recorder.convert(recorder.bounds, to: nil)
+        let right = recording.convert(recording.bounds, to: nil)
+        XCTAssertLessThan(left.maxX, right.minX)
+        XCTAssertEqual(left.midY, right.midY, accuracy: 1)
+        XCTAssertFalse(view.canStartCapture)
         XCTAssertEqual(recorder.toolTip, status.messages[.screenshot])
         XCTAssertEqual(recorder.accessibilityHelp(), recorder.toolTip)
         func press(_ letter: String, code: UInt16) throws {
@@ -232,7 +232,6 @@ final class FirstRunSetupTests: XCTestCase {
             state: FirstRunSetupState(hasAccess: { true }, requestAccess: {}, openSettings: {}),
             onStartCapture: {}
         )
-        view.state.showingTutorial = true
         let host = NSHostingView(rootView: view)
 
         XCTAssertEqual(host.fittingSize.width, 580)

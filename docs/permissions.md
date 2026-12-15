@@ -4,9 +4,9 @@ DewShot needs macOS Screen Recording permission because it captures pixels direc
 
 The first page requires Screen Recording and offers optional Accessibility and
 Input Monitoring setup. Each opens its System Settings page with a drag guide.
-Continue opens a selection demo and, when global shortcuts are enabled, both
-shortcut editors. Screen Recording access and two available shortcuts enable
-Get Started, which begins the first screenshot.
+When global shortcuts are enabled, both editors appear below the permissions.
+Continue requires Screen Recording and, in shortcut mode, two available shortcuts.
+The second page previews a selection. Get Started begins the first screenshot.
 Until the user selects it, DewShot has no menu bar item or active global
 shortcuts. Closing the welcome window quits the app. The next launch resumes
 setup, including after a permission-related relaunch.

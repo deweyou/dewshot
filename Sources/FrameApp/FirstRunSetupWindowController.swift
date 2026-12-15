@@ -110,6 +110,7 @@ final class FirstRunSetupWindowController: NSObject, NSWindowDelegate {
             shortcutControls: shortcutControls,
             onStartCapture: { [weak self] in
                 guard canFinish() else {
+                    state.showingTutorial = false
                     state.refresh()
                     return
                 }
@@ -194,17 +195,18 @@ struct FirstRunSetupView: View {
         VStack(spacing: 0) {
             if state.showingTutorial {
                 CaptureLesson(strings: strings, toolbar: SettingsStore.captureToolbar())
-                if requiresShortcuts {
-                    shortcutHints.frame(maxHeight: .infinity)
-                } else {
-                    captureHint.frame(maxHeight: .infinity)
-                }
+                Text(chinese ? "截图，就这么简单。" : "Screenshots made simple.")
+                    .font(.system(size: 24, weight: .semibold))
+                    .frame(maxHeight: .infinity)
             } else {
                 hero.fixedSize(horizontal: false, vertical: true)
                 ScrollView {
-                    permissions
-                        .padding(.top, 28)
-                        .padding(.bottom, 20)
+                    VStack(spacing: 18) {
+                        permissions
+                        if requiresShortcuts { shortcutHints }
+                    }
+                    .padding(.horizontal, 48)
+                    .padding(.vertical, 20)
                 }
                 .scrollBounceBehavior(.basedOnSize)
             }
@@ -218,13 +220,12 @@ struct FirstRunSetupView: View {
                             .frame(width: 30, height: 30)
                             .contentShape(Circle())
                         if #available(macOS 26, *) {
-                            arrow.glassEffect(.regular.interactive(!editingShortcut), in: Circle())
+                            arrow.glassEffect(.regular.interactive(), in: Circle())
                         } else {
                             arrow.background(.primary.opacity(0.08), in: Circle())
                         }
                     }
                     .buttonStyle(.plain)
-                    .disabled(editingShortcut)
                     .accessibilityLabel(chinese ? "返回" : "Back")
                 }
                 Spacer()
@@ -262,9 +263,9 @@ struct FirstRunSetupView: View {
         .flatMap { NSImage(contentsOf: $0) }
 
     private var hero: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 7) {
             Image(nsImage: Self.settingsIcon)
-                .resizable().frame(width: 76, height: 76)
+                .resizable().frame(width: 62, height: 62)
                 .accessibilityHidden(true)
             HStack(alignment: .center, spacing: 8) {
                 Text(chinese ? "准备好使用" : "Get ready to use")
@@ -285,34 +286,23 @@ struct FirstRunSetupView: View {
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
         }
-        .padding(.top, 34)
-    }
-
-    private var captureHint: some View {
-        Text(chinese ? "下一步，试试框选截图" : "Next, try selecting an area to capture")
-            .font(.callout)
-            .foregroundStyle(.secondary)
+        .padding(.top, 22)
     }
 
     private var shortcutHints: some View {
-        VStack(spacing: 14) {
+        HStack(spacing: 12) {
             shortcutEditor(.screenshot, title: strings.firstRunScreenshot)
             shortcutEditor(.recording, title: strings.firstRunRecording)
         }
-        .frame(width: 234)
     }
 
     private func shortcutEditor(_ kind: HotKeyController.HotKeyKind, title: String) -> some View {
         let isScreenshot = kind == .screenshot
         let current = isScreenshot ? screenshotShortcut : recordingShortcut
         let message = shortcutErrors[kind] ?? shortcutControls.status.messages[kind]
-        return HStack(spacing: 8) {
-            Image(systemName: isScreenshot ? "camera.viewfinder" : "video")
-                .font(.system(size: 16, weight: .medium))
-                .frame(width: 22)
-                .accessibilityHidden(true)
-            Text(title).font(.system(size: 14, weight: .medium))
-            Spacer(minLength: 8)
+        return HStack(spacing: 6) {
+            Text(title).font(.system(size: 13, weight: .medium))
+            Spacer(minLength: 0)
             ShortcutRecorderControl(
                 strings: strings, accessibilityLabel: title, shortcut: current,
                 validationMessage: message,
@@ -350,10 +340,13 @@ struct FirstRunSetupView: View {
                 }
             }
         }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 54)
+        .background(cardBackground)
     }
 
     private var permissions: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             permissionRow(
                 .screenRecording, title: chinese ? "屏幕录制" : "Screen Recording",
                 purpose: chinese ? "允许 DewShot 截图和录制屏幕。" : "Let DewShot take screenshots and record your screen.",
@@ -370,7 +363,6 @@ struct FirstRunSetupView: View {
                 icon: "keyboard"
             )
         }
-        .padding(.horizontal, 48)
     }
 
     private func permissionRow(
@@ -433,13 +425,15 @@ struct FirstRunSetupView: View {
             }
         }
         .padding(.horizontal, 20)
-        .frame(height: 76)
-        .background {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.white.opacity(colorScheme == .dark ? 0.09 : 0.82))
-                .shadow(color: .black.opacity(0.10), radius: 10, y: 3)
-                .shadow(color: .black.opacity(0.06), radius: 2)
-        }
+        .frame(minHeight: 66)
+        .background(cardBackground)
+    }
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+            .fill(.white.opacity(colorScheme == .dark ? 0.09 : 0.82))
+            .shadow(color: .black.opacity(0.09), radius: 8, y: 3)
+            .shadow(color: .black.opacity(0.05), radius: 2)
     }
 
     var canStartCapture: Bool {
@@ -465,7 +459,7 @@ struct FirstRunSetupView: View {
                 if canStartCapture { onStartCapture() }
             } else {
                 state.refresh()
-                state.showingTutorial = state.phase == .ready
+                state.showingTutorial = canStartCapture
             }
         } label: {
             Text(tutorial ? strings.firstRunStartCapture : (chinese ? "继续" : "Continue"))
@@ -482,7 +476,7 @@ struct FirstRunSetupView: View {
         .controlSize(.large)
         .buttonBorderShape(.capsule)
         .keyboardShortcut(.defaultAction)
-        .disabled(tutorial ? !canStartCapture : state.phase != .ready)
+        .disabled(!canStartCapture)
         .help(permissionMessage)
     }
 }
