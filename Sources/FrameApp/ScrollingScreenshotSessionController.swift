@@ -106,7 +106,6 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     private var hudPanel: NSPanel?
     private var hudStackView: NSStackView?
     private var hudChromeView: HUDGlassCapsule?
-    private var hudNoticeLabel: NSTextField?
     private var noticePanel: NSPanel?
     private var previewRenderGeneration = 0
     private var isPreviewRendering = false
@@ -1269,15 +1268,9 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         notice.sharingType = .none
         notice.collectionBehavior = panel.collectionBehavior
         notice.level = panel.level
-        let bubble = HUDGlassCapsule(cornerRadius: 14)
-        notice.contentView = bubble
-        let label = NSTextField(wrappingLabelWithString: "")
-        label.font = .systemFont(ofSize: 12, weight: .medium)
-        label.alignment = .center
-        label.textColor = .labelColor
-        bubble.controls.addSubview(label)
+        notice.contentView = ScrollingCaptureToast()
+        notice.hasShadow = false
         noticePanel = notice
-        hudNoticeLabel = label
         hudChromeView = chrome
         self.hudPanel = panel
         self.hudStackView = stackView
@@ -1294,7 +1287,6 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         hudPanel = nil
         hudStackView = nil
         hudChromeView = nil
-        hudNoticeLabel = nil
         noticePanel?.orderOut(nil)
         noticePanel?.close()
         noticePanel = nil
@@ -1419,7 +1411,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             button.iconView?.contentTintColor = tint
             button.captionView?.textColor = tint
         }
-        updateHUDNotice(hudNotice(for: session), relativeTo: panel, selection: session.selection.rect)
+        updateHUDNotice(for: session, relativeTo: panel)
     }
 
     private static let scrollCornerRadius: CGFloat = 8
@@ -1456,26 +1448,22 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         panel.orderFrontRegardless()
     }
 
-    private func updateHUDNotice(_ message: String?, relativeTo panel: NSPanel, selection: CGRect) {
-        guard let label = hudNoticeLabel, let noticePanel else { return }
-        label.stringValue = message ?? ""
-        guard message != nil else {
-            noticePanel.orderOut(nil)
+    private func updateHUDNotice(for session: ScrollingScreenshotSession, relativeTo panel: NSPanel) {
+        guard let noticePanel, let toast = noticePanel.contentView as? ScrollingCaptureToast else { return }
+        guard let message = hudNotice(for: session) else {
+            toast.dismiss { [weak noticePanel] in noticePanel?.orderOut(nil) }
             return
         }
-        let font = label.font ?? NSFont.systemFont(ofSize: 12)
-        let textWidth = (label.stringValue as NSString).size(withAttributes: [.font: font]).width
-        let width = min(320, ceil(textWidth) + 28)
-        let textBounds = CGRect(x: 0, y: 0, width: width - 24, height: 200)
-        let height = ceil(label.cell?.cellSize(forBounds: textBounds).height ?? 16) + 14
-        let screen = panel.screen?.frame ?? NSScreen.main?.frame ?? selection
-        let x = min(max(panel.frame.midX - width / 2, screen.minX + 8), screen.maxX - width - 8)
-        let below = panel.frame.minY - height - 6
-        let above = panel.frame.maxY + 6
-        let useBelow = (panel.frame.midY < selection.midY && below >= screen.minY) || above + height > screen.maxY
-        noticePanel.setFrame(CGRect(x: x, y: useBelow ? below : above, width: width, height: height), display: true)
-        label.frame = CGRect(x: 12, y: 7, width: width - 24, height: height - 14)
+        let symbol = session.showsAutoScrollPermissionHelp ? "lock.circle" : session.notice?.symbol
+        let size = toast.configure(message, symbol: symbol ?? "info.circle")
+        let selection = session.selection.rect
+        let screen = panel.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? selection
+        let frame = ScrollingCaptureToast.placement(
+            size: size, selection: selection, screen: screen, toolbar: panel.frame
+        )
+        noticePanel.setFrame(frame, display: true)
         noticePanel.orderFrontRegardless()
+        toast.show()
     }
 
     @objc private func toggleScrollDirection() {
@@ -2116,6 +2104,15 @@ private enum ScrollingScreenshotNotice {
     case captureFailure
     case captureLimit
     case automaticLimit
+
+    var symbol: String {
+        switch self {
+        case .manualHint, .startupStalled: "hand.draw"
+        case .unmatched: "arrow.uturn.backward.circle"
+        case .captureFailure, .missingTarget: "exclamationmark.triangle"
+        case .captureLimit, .automaticLimit: "info.circle"
+        }
+    }
 
     func message(strings: AppStrings) -> String {
         switch (strings.language, self) {

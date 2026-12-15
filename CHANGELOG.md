@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show scrolling capture guidance in a dark toast centered above the selection, clear of the toolbar.
+
 - Reduce unexpected stops when scrolling back up through faint images in short selections.
 
 - Fix stalls and repeated rows when capturing short lists such as WeChat conversations.

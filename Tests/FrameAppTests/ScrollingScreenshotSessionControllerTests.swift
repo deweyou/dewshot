@@ -5,6 +5,40 @@ import XCTest
 
 @MainActor
 final class ScrollingScreenshotSessionControllerTests: XCTestCase {
+    func testScrollingToastStaysCenteredAboveSelectionAndClearsToolbarAtEdges() {
+        let screen = CGRect(x: -1200, y: 45, width: 1200, height: 750)
+        let selection = CGRect(x: -950, y: 400, width: 420, height: 107)
+        let size = CGSize(width: 190, height: 38)
+        let toolbar = CGRect(x: -820, y: 348, width: 160, height: 42)
+        let frame = ScrollingCaptureToast.placement(
+            size: size, selection: selection, screen: screen, toolbar: toolbar
+        )
+        XCTAssertEqual(frame.midX, selection.midX)
+        XCTAssertEqual(frame.minY, selection.maxY + 16)
+        for area in [screen, CGRect(x: -85, y: 710, width: 80, height: 80),
+                     CGRect(x: -1195, y: 46, width: 90, height: 80)] {
+            let bar = CGRect(x: area.midX - 80, y: area.minY < 100 ? area.maxY + 10 : area.minY - 52,
+                             width: 160, height: 42)
+            let toast = ScrollingCaptureToast.placement(size: size, selection: area, screen: screen, toolbar: bar)
+            XCTAssertTrue(screen.insetBy(dx: 12, dy: 12).contains(toast))
+            XCTAssertFalse(toast.intersects(bar))
+            if area != screen { XCTAssertFalse(toast.intersects(area)) }
+        }
+    }
+
+    func testScrollingToastWrapsLongMessagesAndIgnoresMouseEvents() {
+        let toast = ScrollingCaptureToast()
+        let short = toast.configure("请往回滚一点", symbol: "arrow.uturn.backward.circle")
+        let long = toast.configure("Auto-scroll limit reached. Scroll manually to continue.", symbol: "info.circle")
+        XCTAssertEqual(short.height, 38)
+        XCTAssertGreaterThan(long.height, short.height)
+        toast.frame = CGRect(origin: .zero, size: long)
+        toast.show()
+        XCTAssertNil(toast.hitTest(CGPoint(x: 16, y: 16)))
+        toast.dismiss(animated: false)
+        XCTAssertTrue(toast.isHidden)
+    }
+
     func testInsetToggleIsExcludedAndLeavesThreeExternalControls() throws {
         let frame = try XCTUnwrap(NSScreen.main).frame
         let rect = CGRect(x: frame.midX - 110, y: frame.midY, width: 220, height: 160)

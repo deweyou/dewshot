@@ -370,6 +370,8 @@ private final class SelectionOverlayView: NSView {
     private let showKeyboardHintsPermissionHelp: @MainActor (AppStrings, NSWindow?) -> Bool
     private let countdownView = CountdownView()
     private static let minimumScrollingHeight: CGFloat = 80
+    private let heightToast = ScrollingCaptureToast()
+    private var heightToastExpiry: Task<Void, Never>?
     private let tooltipView = HUDTooltipView()
     private var pendingTooltipTask: Task<Void, Never>?
     private var pendingDelayWorkItems: [DispatchWorkItem] = []
@@ -963,6 +965,7 @@ private final class SelectionOverlayView: NSView {
         configureCountdownLabel()
         tooltipView.isHidden = true
         addSubview(tooltipView)
+        addSubview(heightToast)
 
         let modeViewWidthConstraint = modeView.widthAnchor.constraint(equalToConstant: modeViewWidth)
         let sizeViewWidthConstraint = sizeView.widthAnchor.constraint(equalToConstant: currentSizeViewWidth)
@@ -1741,12 +1744,18 @@ private final class SelectionOverlayView: NSView {
                 let message = strings.language == .zhHans
                     ? "请将选区拉高至至少 \(height) pt"
                     : "Select an area at least \(height) pt tall"
-                pendingTooltipTask?.cancel()
-                showHUDTooltip(message, anchorView: sizeView)
-                pendingTooltipTask = Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(2))
-                    guard !Task.isCancelled else { return }
-                    self?.tooltipView.isHidden = true
+                setHUDTooltip(nil, anchorView: nil)
+                let size = heightToast.configure(message, symbol: "arrow.up.and.down")
+                let visible = window?.screen.flatMap { localRect(fromGlobalRect: $0.visibleFrame) } ?? bounds
+                heightToast.frame = ScrollingCaptureToast.placement(
+                    size: size, selection: displayedLocalRect ?? bounds,
+                    screen: visible, toolbar: hudPresentationView.frame
+                )
+                heightToast.show()
+                heightToastExpiry?.cancel()
+                heightToastExpiry = Task { [weak self] in
+                    do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                    self?.heightToast.dismiss()
                 }
                 return
             }
@@ -1944,7 +1953,11 @@ private final class SelectionOverlayView: NSView {
     }
 
     private func updateMetrics() {
-        if dragOperation != nil { setHUDTooltip(nil, anchorView: nil) }
+        if heightToastExpiry != nil {
+            heightToastExpiry?.cancel()
+            heightToastExpiry = nil
+            heightToast.dismiss(animated: false)
+        }
         if isDelayCountdownActive || dragPreview != nil {
             hudPresentationView.isHidden = true
             modeView.isHidden = true
