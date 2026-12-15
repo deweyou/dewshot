@@ -193,9 +193,9 @@ struct FirstRunSetupView: View {
     var body: some View {
         VStack(spacing: 0) {
             if state.showingTutorial {
-                CaptureLesson()
+                CaptureLesson(strings: strings, toolbar: SettingsStore.captureToolbar())
                 Text(chinese ? "拖动框选，截取屏幕" : "Drag to capture an area")
-                    .font(.system(size: 23, weight: .bold))
+                    .font(welcomeFont(size: 23))
                     .padding(.top, 24)
                 if requiresShortcuts {
                     shortcutHints.padding(.top, 16)
@@ -255,14 +255,32 @@ struct FirstRunSetupView: View {
         return workspace.icon(forFile: url.path)
     }()
 
+    private static let wordmark = Bundle.main.url(forResource: "dewshot-wordmark", withExtension: "svg")
+        .flatMap { NSImage(contentsOf: $0) }
+
+    private func welcomeFont(size: CGFloat) -> Font {
+        chinese ? .custom("STSongti-SC-Bold", size: size) : .system(size: size, weight: .semibold, design: .serif)
+    }
+
     private var hero: some View {
         VStack(spacing: 10) {
             Image(nsImage: Self.settingsIcon)
                 .resizable().frame(width: 76, height: 76)
                 .accessibilityHidden(true)
-            Text(chinese ? "准备好使用 DewShot" : "Get ready to use DewShot")
-                .font(.system(size: 27, weight: .bold))
-                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .center, spacing: 8) {
+                Text(chinese ? "准备好使用" : "Get ready to use")
+                if let wordmark = Self.wordmark {
+                    Image(nsImage: wordmark)
+                        .renderingMode(.template)
+                        .resizable().scaledToFit().frame(height: 24)
+                } else {
+                    Text(verbatim: "DewShot").font(.system(size: 27, weight: .bold, design: .serif))
+                }
+            }
+            .font(welcomeFont(size: 27))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(chinese ? "准备好使用 DewShot" : "Get ready to use DewShot")
+            .accessibilityAddTraits(.isHeader)
             Text(chinese ? "在系统设置中开启以下权限，充分体验 DewShot。" :
                 "Enable these permissions in System Settings to get the most out of DewShot.")
                 .font(.system(size: 14))

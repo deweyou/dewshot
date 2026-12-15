@@ -1,6 +1,9 @@
 import SwiftUI
 
 struct CaptureLesson: View {
+    let strings: AppStrings
+    let toolbar: CaptureToolbarConfiguration
+    private let region = CGRect(x: 128, y: 62, width: 324, height: 184)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
 
@@ -9,7 +12,7 @@ struct CaptureLesson: View {
             let time = context.date.timeIntervalSince(start).truncatingRemainder(dividingBy: 5)
             let t = reduceMotion ? 1 : min(1, max(0, (time - 0.5) / 1.4))
             let progress = t * t * (3 - 2 * t)
-            let selection = CGRect(x: 128, y: 62, width: 324 * progress, height: 184 * progress)
+            let selection = CGRect(origin: region.origin, size: CGSize(width: region.width * progress, height: region.height * progress))
             ZStack(alignment: .topLeading) {
                 landscape
                 ZStack(alignment: .topLeading) {
@@ -18,27 +21,21 @@ struct CaptureLesson: View {
                         path.addRect(selection)
                     }
                     .fill(.black.opacity(0.32), style: FillStyle(eoFill: true))
-                    if progress > 0 {
-                        Rectangle().stroke(.white, lineWidth: 1.5)
-                            .frame(width: selection.width, height: selection.height)
-                            .position(x: selection.midX, y: selection.midY)
-                        ForEach(0..<4) { i in
-                            Circle().fill(.white).frame(width: 8)
-                                .position(x: i.isMultiple(of: 2) ? selection.minX : selection.maxX,
-                                          y: i < 2 ? selection.minY : selection.maxY)
+                    if progress > 0 && progress < 1 {
+                        Path(selection).stroke(.white.opacity(0.9))
+                    } else if progress == 1 {
+                        Path { path in
+                            for corner in selectionChromeCornerPaths(in: region, lineWidth: 2.5) {
+                                path.addLines(corner.points)
+                            }
                         }
+                        .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                        .shadow(radius: 2)
+                        LessonToolbar(strings: strings, toolbar: toolbar, region: region)
+                            .fixedSize()
+                            .allowsHitTesting(false)
+                            .position(x: region.midX, y: region.maxY + 10 + toolbar.layout.height / 2)
                     }
-                    HStack(spacing: 20) {
-                        ForEach(["pencil.tip", "arrow.up.right", "character.textbox", "square.on.square", "checkmark"], id: \.self) {
-                            Image(systemName: $0)
-                        }
-                    }
-                    .font(.system(size: 16, weight: .medium))
-                    .padding(.horizontal, 20).frame(height: 42)
-                    .background(.regularMaterial, in: Capsule())
-                    .shadow(radius: 10, y: 4)
-                    .position(x: 290, y: 282)
-                    .opacity(reduceMotion ? 1 : min(1, max(0, (time - 1.9) * 5)))
                     Image(systemName: "cursorarrow")
                         .font(.system(size: 25)).foregroundStyle(.white)
                         .shadow(radius: 2)
@@ -71,5 +68,47 @@ struct CaptureLesson: View {
                 .fill(Color(red: 0.16, green: 0.12, blue: 0.43).opacity(0.32 + Double(i) * 0.18))
             }
         }
+    }
+}
+
+private struct LessonToolbar: NSViewRepresentable {
+    let strings: AppStrings
+    let toolbar: CaptureToolbarConfiguration
+    let region: CGRect
+
+    func makeNSView(context: Context) -> NSStackView {
+        let stack = NSStackView()
+        stack.orientation = .horizontal
+        stack.spacing = 7
+        let buttons = CaptureToolbarSample.make(configuration: toolbar, strings: strings)
+        let size = HUDSizeControl(strings: strings)
+        size.update(width: Int(region.width), height: Int(region.height), maximumWidth: 580,
+                    maximumHeight: 340, isLocked: false, foregroundColor: .labelColor)
+        stack.addArrangedSubview(capsule(buttons, width: buttons.fittingSize.width + toolbar.layout.horizontalPadding * 2))
+        stack.addArrangedSubview(capsule(size, width: HUDSizeControl.preferredWidth))
+        return stack
+    }
+
+    private func capsule(_ content: NSView, width: CGFloat) -> HUDGlassCapsule {
+        let height = toolbar.layout.height
+        let capsule = HUDGlassCapsule(cornerRadius: height / 2)
+        capsule.controls.addSubview(content)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        let inset = content is HUDSizeControl ? 0 : toolbar.layout.horizontalPadding
+        NSLayoutConstraint.activate([
+            capsule.widthAnchor.constraint(equalToConstant: width),
+            capsule.heightAnchor.constraint(equalToConstant: height),
+            content.leadingAnchor.constraint(equalTo: capsule.controls.leadingAnchor, constant: inset),
+            content.trailingAnchor.constraint(equalTo: capsule.controls.trailingAnchor, constant: -inset),
+            content.topAnchor.constraint(equalTo: capsule.controls.topAnchor),
+            content.bottomAnchor.constraint(equalTo: capsule.controls.bottomAnchor)
+        ])
+        return capsule
+    }
+
+    func updateNSView(_ view: NSStackView, context: Context) {}
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSStackView, context: Context) -> CGSize? {
+        nsView.fittingSize
     }
 }
