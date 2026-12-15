@@ -704,7 +704,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             id: session.outputID,
             pngData: screenshot.pngData,
             image: screenshot.image,
-            rect: screenshot.rect
+            rect: screenshot.rect,
+            scrollingPreview: screenshot.scrollingPreview
         )
         finishSession()
         session.onComplete(completedScreenshot)

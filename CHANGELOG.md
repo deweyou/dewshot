@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Reduce peak memory when scrolling upward and keep the live preview responsive on long captures.
+- Reduce peak memory while scrolling in either direction and exporting long screenshots as PNG.
 
 - Start scrolling captures directly after selection. Auto-scroll adapts its pace and supports both directions. Turn it off in Capture Toolbar settings to start manually.
 - Ignore small local animations on stationary lists, target the selected display and region, capture the last visible content on Finish, and keep previous progress available after a capture error.

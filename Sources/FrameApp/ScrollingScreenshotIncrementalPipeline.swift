@@ -1,5 +1,6 @@
 import AppKit
 import FrameCore
+import ImageIO
 
 struct ScrollingScreenshotProcessingFrame: @unchecked Sendable {
     let image: CGImage
@@ -19,8 +20,10 @@ protocol ScrollingScreenshotIncrementalProcessing: AnyObject, Sendable {
 
 final class ScrollingScreenshotIncrementalPipeline: ScrollingScreenshotIncrementalProcessing, @unchecked Sendable {
     private let previewMaximumPixelWidth: Int
+    private let previewMaximumPixelHeight = 640
     private let fullResolutionAccumulator: ScrollingScreenshotAccumulator
     private var firstFrameScale: CGFloat?
+    private var lastPreview: NSImage?
     private var selectionRect: CGRect?
 
     init(
@@ -47,13 +50,11 @@ final class ScrollingScreenshotIncrementalPipeline: ScrollingScreenshotIncrement
         }
 
         let previewImage = try? fullResolutionAccumulator.makePreview(
-            maximumWidth: previewMaximumPixelWidth, maximumHeight: 640
+            maximumWidth: previewMaximumPixelWidth, maximumHeight: previewMaximumPixelHeight
         )
 
-        return ScrollingScreenshotProcessedSample(
-            progress: progress,
-            previewImage: previewImage.map { NSImage(cgImage: $0, size: CGSize(width: $0.width, height: $0.height)) }
-        )
+        lastPreview = previewImage.map { NSImage(cgImage: $0, size: CGSize(width: $0.width, height: $0.height)) }
+        return ScrollingScreenshotProcessedSample(progress: progress, previewImage: lastPreview)
     }
 
     func finish(outputID: UUID) throws -> CapturedScreenshot {
@@ -62,25 +63,29 @@ final class ScrollingScreenshotIncrementalPipeline: ScrollingScreenshotIncrement
             throw ScrollingScreenshotStitchingError.insufficientFrames
         }
 
-        let stitchedImage = try fullResolutionAccumulator.makeImage()
+        var cardPreview = lastPreview
+        if lastPreview == nil || lastPreview?.size.height == CGFloat(previewMaximumPixelHeight),
+           let card = try? fullResolutionAccumulator.makeCardPreview(maximumWidth: previewMaximumPixelWidth),
+           CGFloat(card.width) > (lastPreview?.size.width ?? 0) {
+            cardPreview = NSImage(cgImage: card, size: CGSize(width: card.width, height: card.height))
+        }
+        let pngData = try fullResolutionAccumulator.makePNGData()
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(pngData as CFData, options),
+              let stitchedImage = CGImageSourceCreateImageAtIndex(source, 0, options) else {
+            throw ScrollingScreenshotStitchingError.outputEncodingFailed
+        }
         let imageSize = CGSize(
             width: CGFloat(stitchedImage.width) / firstFrameScale,
             height: CGFloat(stitchedImage.height) / firstFrameScale
         )
         let image = NSImage(cgImage: stitchedImage, size: imageSize)
-        let bitmapRepresentation = NSBitmapImageRep(cgImage: stitchedImage)
-        guard let pngData = bitmapRepresentation.representation(
-            using: .png,
-            properties: [:]
-        ) else {
-            throw ScrollingScreenshotStitchingError.outputEncodingFailed
-        }
-
         return CapturedScreenshot(
             id: outputID,
             pngData: pngData,
             image: image,
-            rect: CGRect(origin: selectionRect.origin, size: imageSize)
+            rect: CGRect(origin: selectionRect.origin, size: imageSize),
+            scrollingPreview: cardPreview
         )
     }
 }

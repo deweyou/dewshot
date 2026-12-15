@@ -9,14 +9,17 @@ struct CapturedScreenshot {
     let pngData: Data
     let image: NSImage
     let rect: CGRect
+    let scrollingPreview: NSImage?
+    var previewImage: NSImage { scrollingPreview ?? image }
 
     init(id: UUID = UUID(), exportFilename: String = ScreenshotNaming().filename(),
-         pngData: Data, image: NSImage, rect: CGRect) {
+         pngData: Data, image: NSImage, rect: CGRect, scrollingPreview: NSImage? = nil) {
         self.id = id
         self.exportFilename = exportFilename
         self.pngData = pngData
         self.image = image
         self.rect = rect
+        self.scrollingPreview = scrollingPreview
     }
 }
 

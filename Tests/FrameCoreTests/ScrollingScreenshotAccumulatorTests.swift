@@ -1,4 +1,5 @@
 import CoreGraphics
+import ImageIO
 import XCTest
 @testable import FrameCore
 
@@ -135,6 +136,10 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
             for frame in frames { _ = try accumulator.ingest(frame) }
             let expected: [TestColor] = [.white, .red, .green, .blue, .cyan, .black, .white]
             XCTAssertEqual(try rowColors(in: accumulator.makeImage()), expected)
+            let png = try accumulator.makePNGData()
+            let source = try XCTUnwrap(CGImageSourceCreateWithData(png as CFData, nil))
+            let decoded = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+            XCTAssertEqual(try rowColors(in: decoded), expected)
             XCTAssertEqual(try rowColors(in: accumulator.makePreview(maximumWidth: 8, maximumHeight: 8)), expected)
         }
     }

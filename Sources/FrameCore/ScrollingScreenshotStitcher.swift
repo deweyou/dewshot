@@ -65,7 +65,8 @@ public struct ScrollingScreenshotIngestResult: Equatable {
 
 public final class ScrollingScreenshotAccumulator {
     private let configuration: ScrollingScreenshotAccumulatorConfiguration
-    private var outputPixels: [UInt8] = []
+    private let rows = ScrollingRowStore()
+    private var window = [UInt8]()
     private var outputWidth = 0
     private var previewRows = [UInt8]()
     private var cachedHeight = 0
@@ -87,7 +88,7 @@ public final class ScrollingScreenshotAccumulator {
         let pixelFrame = try PixelFrame(frame)
         guard let previousAcceptedFrame else {
             try validateCanvasSize(width: pixelFrame.width, height: pixelFrame.height)
-            outputPixels = pixelFrame.pixels
+            try rows.replace(0..<0, with: pixelFrame.pixels[...])
             outputWidth = pixelFrame.width
             totalPixelHeight = pixelFrame.height
             self.previousAcceptedFrame = pixelFrame
@@ -134,16 +135,16 @@ public final class ScrollingScreenshotAccumulator {
         }
 
         let bytesPerRow = outputWidth * PixelFrame.bytesPerPixel
-        let fixedBottomByteCount = min(
-            fixedBottomRows * bytesPerRow,
-            outputPixels.count
-        )
         let outputContentHeight = totalPixelHeight - fixedBottomRows
+        let end = outputContentHeight * bytesPerRow
+        // Match the same three-frame history as recentRows, then reuse the buffer for the head.
+        let tailHeight = min(outputContentHeight, contentFrame.height * 3)
+        try rows.read((end - tailHeight * bytesPerRow)..<end, into: &window)
 
         if PixelFrame.recentRows(
-            in: outputPixels,
+            in: window,
             width: outputWidth,
-            height: outputContentHeight,
+            height: tailHeight,
             contain: contentFrame
         ) {
             return progress(state: .historicalRepeat, confidence: 1)
@@ -154,16 +155,20 @@ public final class ScrollingScreenshotAccumulator {
             fixedTopRows: fixedTopRows
         )
         let appendCandidate = PixelFrame.verticalOverlap(
-            betweenPreviousPixels: outputPixels,
+            betweenPreviousPixels: window,
             previousWidth: outputWidth,
-            previousHeight: outputContentHeight,
+            previousHeight: tailHeight,
             and: contentFrame,
             preferredOverlap: preferredOverlap
         )
+        let headHeight = min(outputContentHeight, fixedTopRows + contentFrame.height)
+        if tailHeight != outputContentHeight {
+            try rows.read(0..<(headHeight * bytesPerRow), into: &window)
+        }
         let prependCandidate = PixelFrame.verticalPrependOverlap(
-            betweenPreviousPixels: outputPixels,
+            betweenPreviousPixels: window,
             previousWidth: outputWidth,
-            previousHeight: outputContentHeight,
+            previousHeight: headHeight,
             fixedTopRows: fixedTopRows,
             and: contentFrame,
             preferredOverlap: preferredOverlap
@@ -175,16 +180,9 @@ public final class ScrollingScreenshotAccumulator {
             let nextHeight = outputContentHeight + newContentRowCount + fixedBottomRows
             try validateCanvasSize(width: outputWidth, height: nextHeight)
 
-            changedEdge = (false, newContentRowCount + fixedBottomRows)
-            if fixedBottomByteCount > 0 {
-                outputPixels.removeLast(fixedBottomByteCount)
-            }
-            outputPixels.append(contentsOf: contentFrame.pixels(fromRow: appendCandidate.overlap))
-            if fixedBottomRows > 0 {
-                outputPixels.append(
-                    contentsOf: pixelFrame.pixels(fromRow: pixelFrame.height - fixedBottomRows)
-                )
-            }
+            let addedRows = newContentRowCount + fixedBottomRows
+            try rows.replace(end..<rows.count, with: pixelFrame.pixels.suffix(addedRows * bytesPerRow))
+            changedEdge = (false, addedRows)
             accept(
                 pixelFrame,
                 outputHeight: nextHeight,
@@ -202,11 +200,9 @@ public final class ScrollingScreenshotAccumulator {
             let newContentRowCount = contentFrame.height - prependCandidate.overlap
             let nextHeight = totalPixelHeight + newContentRowCount
             try validateCanvasSize(width: outputWidth, height: nextHeight)
-            let prependedPixels = contentFrame.pixels(
-                upToRow: contentFrame.height - prependCandidate.overlap
-            )
+            let offset = fixedTopRows * bytesPerRow
+            try rows.replace(offset..<offset, with: contentFrame.pixels.prefix(newContentRowCount * bytesPerRow))
             changedEdge = (true, newContentRowCount + fixedTopRows)
-            outputPixels.insert(contentsOf: prependedPixels, at: fixedTopRows * bytesPerRow)
             accept(
                 pixelFrame,
                 outputHeight: nextHeight,
@@ -250,7 +246,8 @@ public final class ScrollingScreenshotAccumulator {
                 return vImageScale_ARGB8888(&source, &target, nil, vImage_Flags(kvImageNoFlags))
             }
         } else {
-            result = outputPixels.withUnsafeMutableBytes { bytes in
+            try rows.read(0..<rows.count, into: &window)
+            result = window.withUnsafeMutableBytes { bytes in
                 var source = vImage_Buffer(data: bytes.baseAddress, height: vImagePixelCount(totalPixelHeight),
                                            width: vImagePixelCount(outputWidth), rowBytes: outputWidth * 4)
                 return vImageScale_ARGB8888(&source, &target, nil, vImage_Flags(kvImageNoFlags))
@@ -276,35 +273,56 @@ public final class ScrollingScreenshotAccumulator {
         }
         previewRows.insert(contentsOf: repeatElement(0, count: delta * stride), at: top ? 0 : previewRows.count)
         let sourceStride = outputWidth * PixelFrame.bytesPerPixel
-        let result = outputPixels.withUnsafeMutableBytes { pixels in
-            previewRows.withUnsafeMutableBytes { reduced in
-                var source = vImage_Buffer(
-                    data: pixels.baseAddress?.advanced(by: start * sourceStride), height: vImagePixelCount(count),
-                    width: vImagePixelCount(outputWidth), rowBytes: sourceStride
-                )
-                var target = vImage_Buffer(
-                    data: reduced.baseAddress?.advanced(by: start * stride), height: vImagePixelCount(count),
-                    width: vImagePixelCount(width), rowBytes: stride
-                )
-                return vImageScale_ARGB8888(&source, &target, nil, vImage_Flags(kvImageNoFlags))
+        cachedHeight = 0
+        let blockRows = max(1, 1_048_576 / sourceStride)
+        for row in Swift.stride(from: start, to: start + count, by: blockRows) {
+            let blockHeight = min(blockRows, start + count - row)
+            try rows.read((row * sourceStride)..<((row + blockHeight) * sourceStride), into: &window)
+            let result = window.withUnsafeMutableBytes { pixels in
+                previewRows.withUnsafeMutableBytes { reduced in
+                    var source = vImage_Buffer(
+                        data: pixels.baseAddress, height: vImagePixelCount(blockHeight),
+                        width: vImagePixelCount(outputWidth), rowBytes: sourceStride
+                    )
+                    var target = vImage_Buffer(
+                        data: reduced.baseAddress?.advanced(by: row * stride), height: vImagePixelCount(blockHeight),
+                        width: vImagePixelCount(width), rowBytes: stride
+                    )
+                    return vImageScale_ARGB8888(&source, &target, nil, vImage_Flags(kvImageNoFlags))
+                }
+            }
+            guard result == kvImageNoError else {
+                throw ScrollingScreenshotStitchingError.outputEncodingFailed
             }
         }
-        guard result == kvImageNoError else {
-            cachedHeight = 0
-            throw ScrollingScreenshotStitchingError.outputEncodingFailed
-        }
         cachedHeight = totalPixelHeight
+    }
+
+    // Quick Access center-crops its card. Keep more horizontal detail than the
+    // side preview, without reading the entire original for a taller thumbnail.
+    public func makeCardPreview(maximumWidth: Int) throws -> CGImage {
+        try makePreview(maximumWidth: min(maximumWidth, max(1, outputWidth / 4)), maximumHeight: 8_192)
+    }
+
+    public func makePNGData() throws -> Data {
+        guard totalPixelHeight > 0 else { throw ScrollingScreenshotStitchingError.insufficientFrames }
+        window = []
+        previewRows = []
+        cachedHeight = 0
+        return try ScrollingPNGEncoder.encode(rows, width: outputWidth, height: totalPixelHeight)
     }
 
     public func makeImage() throws -> CGImage {
         guard outputWidth > 0,
               totalPixelHeight > 0,
-              !outputPixels.isEmpty else {
+              rows.count > 0 else {
             throw ScrollingScreenshotStitchingError.insufficientFrames
         }
 
         // The provider owns the snapshot, including while a later retry mutates the canvas.
-        guard let provider = CGDataProvider(data: Data(outputPixels) as CFData),
+        var snapshot = Data(capacity: rows.count)
+        try rows.forEachBlock { snapshot.append(contentsOf: $0) }
+        guard let provider = CGDataProvider(data: snapshot as CFData),
               let image = CGImage(
                 width: outputWidth, height: totalPixelHeight,
                 bitsPerComponent: 8, bitsPerPixel: 32,
@@ -849,24 +867,23 @@ private struct PixelFrame {
         }
 
         let bytesPerRow = width * bytesPerPixel
-        return (0..<rowCount).map { relativeRow in
-            let rowStart = (startRow + relativeRow) * bytesPerRow
-            var red = 0
-            var green = 0
-            var blue = 0
-            var alpha = 0
-            for pixelOffset in stride(from: rowStart, to: rowStart + bytesPerRow, by: bytesPerPixel) {
-                red += Int(pixels[pixelOffset])
-                green += Int(pixels[pixelOffset + 1])
-                blue += Int(pixels[pixelOffset + 2])
-                alpha += Int(pixels[pixelOffset + 3])
+        return pixels.withUnsafeBufferPointer { buffer in
+            (0..<rowCount).map { relativeRow in
+                let rowStart = (startRow + relativeRow) * bytesPerRow
+                var sum = SIMD4<UInt64>.zero
+                // Four independent channel sums. Each is bounded by 255 × image width.
+                for column in 0..<width {
+                    let offset = rowStart + column * bytesPerPixel
+                    sum &+= SIMD4(UInt64(buffer[offset]), UInt64(buffer[offset + 1]),
+                                  UInt64(buffer[offset + 2]), UInt64(buffer[offset + 3]))
+                }
+                return RowSignature(
+                    red: Int(sum.x) / width,
+                    green: Int(sum.y) / width,
+                    blue: Int(sum.z) / width,
+                    alpha: Int(sum.w) / width
+                )
             }
-            return RowSignature(
-                red: red / width,
-                green: green / width,
-                blue: blue / width,
-                alpha: alpha / width
-            )
         }
     }
 

@@ -59,7 +59,7 @@ final class QuickAccessPanelController: NSObject {
         pin: @escaping () -> Bool,
         close: @escaping () -> Void
     ) {
-        let panel = makePanel(for: captured.image)
+        let panel = makePanel(for: captured.previewImage)
         let content = makeContentView(for: captured, strings: strings, isPending: isPending)
         content.view.onOpenRequested = openExternally
         panel.contentView = content.view
@@ -82,7 +82,7 @@ final class QuickAccessPanelController: NSObject {
             downloadRecording: nil,
             copyRecording: nil,
             previewRecording: nil,
-            hoverPreviewMedia: .image(captured.image),
+            hoverPreviewMedia: .image(captured.previewImage),
             isInUse: isInUse,
             close: close
         )
@@ -241,8 +241,8 @@ final class QuickAccessPanelController: NSObject {
             return false
         }
 
-        item.screenshotImageView?.setImage(screenshot.image)
-        item.hoverPreviewMedia = .image(screenshot.image)
+        item.screenshotImageView?.setImage(screenshot.previewImage)
+        item.hoverPreviewMedia = .image(screenshot.previewImage)
         item.hoverPreviewWorkItem?.cancel()
         item.hoverPreviewWorkItem = nil
         if hoverPreviewOwner === item {
@@ -517,7 +517,7 @@ final class QuickAccessPanelController: NSObject {
             }
         }
 
-        let imageView = AspectFillImageView(image: screenshot.image)
+        let imageView = AspectFillImageView(image: screenshot.previewImage)
         imageView.translatesAutoresizingMaskIntoConstraints = false
         configurePreviewEdge(imageView)
         imageView.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor

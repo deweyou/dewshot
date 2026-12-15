@@ -15,7 +15,7 @@ final class ScreenshotDragItemProvider {
         }
 
         let draggingItem = NSDraggingItem(pasteboardWriter: pasteboardItem)
-        draggingItem.setDraggingFrame(sourceBounds, contents: screenshot.image)
+        draggingItem.setDraggingFrame(sourceBounds, contents: screenshot.previewImage)
         return draggingItem
     }
 

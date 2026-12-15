@@ -35,6 +35,33 @@ final class ScrollingScreenshotIncrementalPipelineTests: XCTestCase {
         XCTAssertEqual(output.image.cgImage(forProposedRect: nil, context: nil, hints: nil)?.height, 6)
     }
 
+    @MainActor
+    func testRetinaPreviewAndDeferredClipboardKeepFullResolution() throws {
+        let pipeline = ScrollingScreenshotIncrementalPipeline(previewMaximumPixelWidth: 4)
+        let frame = try makeFrame(rows: [.red, .green, .blue, .yellow], width: 16)
+        let sample = try pipeline.ingest(.init(image: frame.image, scale: 2, rect: frame.rect))
+        let output = try pipeline.finish(outputID: UUID())
+        XCTAssertTrue(output.previewImage === sample.previewImage)
+        XCTAssertEqual(output.previewImage.size.width, 4)
+        XCTAssertEqual(output.image.size, CGSize(width: 8, height: 2))
+        let board = NSPasteboard(name: .init("FrameTests.\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
+        try autoreleasepool { try ClipboardWriter(pasteboard: board).write(output) }
+        XCTAssertEqual(board.data(forType: .png), output.pngData)
+        let tiff = try XCTUnwrap(board.data(forType: .tiff))
+        XCTAssertEqual(NSBitmapImageRep(data: tiff)?.pixelsWide, 16)
+    }
+
+    func testTallCardKeepsMoreDetailThanTheWholePageSidePreview() throws {
+        let pipeline = ScrollingScreenshotIncrementalPipeline()
+        let frame = try makeFrame(rows: Array(repeating: .green, count: 4000), width: 400)
+        let sample = try pipeline.ingest(frame)
+        let output = try pipeline.finish(outputID: UUID())
+        XCTAssertEqual(sample.previewImage?.size, CGSize(width: 64, height: 640))
+        XCTAssertEqual(output.previewImage.size, CGSize(width: 100, height: 1000))
+        XCTAssertEqual(output.image.size, CGSize(width: 400, height: 4000))
+    }
+
     func testRejectedFramePreservesLastAcceptedPreviewAndFinalCanvas() throws {
         let pipeline = ScrollingScreenshotIncrementalPipeline(previewMaximumPixelWidth: 4)
         _ = try pipeline.ingest(try makeFrame(rows: [.red, .green, .blue, .yellow]))

@@ -1567,7 +1567,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func copyToClipboard(_ screenshot: CapturedScreenshot, showsFailureAlert: Bool = true, source: AppTelemetry.Source = .preview) -> Bool {
         do {
-            try clipboardWriter.write(image: screenshot.image, pngData: screenshot.pngData)
+            try clipboardWriter.write(screenshot)
             NSLog("DewShot 已复制截图到剪贴板")
             AppTelemetry.action(.copy, source: source, media: .screenshot, success: true)
             return true
