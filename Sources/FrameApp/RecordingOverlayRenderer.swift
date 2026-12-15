@@ -51,10 +51,12 @@ final class RecordingOverlayEventStore: @unchecked Sendable {
         let time: TimeInterval
     }
 
+    var onActivity: (@Sendable () -> Void)?
     private let lock = NSLock()
     private let clickDuration: TimeInterval
     private let keyDuration: TimeInterval
-    private let keyboardState = RecordingOverlayKeyboardState()
+    private var keyboardState = RecordingOverlayKeyboardState()
+    private var suspended = false
     private var clicks: [ClickEvent] = []
     private var transientKeyEvents: [KeyEvent] = []
 
@@ -63,8 +65,27 @@ final class RecordingOverlayEventStore: @unchecked Sendable {
         self.keyDuration = keyDuration
     }
 
-    func recordClick(at point: CGPoint, time: TimeInterval) {
+    func setSuspended(_ value: Bool) {
         lock.withLock {
+            suspended = value
+            clicks.removeAll()
+            transientKeyEvents.removeAll()
+            keyboardState = RecordingOverlayKeyboardState()
+        }
+        onActivity?()
+    }
+
+    private func record(_ update: () -> Void) {
+        let changed = lock.withLock {
+            guard !suspended else { return false }
+            update()
+            return true
+        }
+        if changed { onActivity?() }
+    }
+
+    func recordClick(at point: CGPoint, time: TimeInterval) {
+        record {
             clicks.append(ClickEvent(point: point, time: time))
             prune(before: time - max(clickDuration, keyDuration))
         }
@@ -75,28 +96,28 @@ final class RecordingOverlayEventStore: @unchecked Sendable {
             return
         }
 
-        lock.withLock {
+        record {
             transientKeyEvents.append(KeyEvent(label: label, time: time))
             prune(before: time - max(clickDuration, keyDuration))
         }
     }
 
     func updateKeyboardModifierFlags(_ modifierFlags: NSEvent.ModifierFlags, time: TimeInterval) {
-        lock.withLock {
+        record {
             keyboardState.updateModifierFlags(modifierFlags, time: time)
             prune(before: time - max(clickDuration, keyDuration))
         }
     }
 
     func recordKeyDown(keyCode: UInt16, label: String, modifierFlags: NSEvent.ModifierFlags, time: TimeInterval) {
-        lock.withLock {
+        record {
             keyboardState.keyDown(keyCode: keyCode, label: label, modifierFlags: modifierFlags, time: time)
             prune(before: time - max(clickDuration, keyDuration))
         }
     }
 
     func recordKeyUp(keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags, time: TimeInterval) {
-        lock.withLock {
+        record {
             keyboardState.keyUp(keyCode: keyCode, modifierFlags: modifierFlags, time: time)
             prune(before: time - max(clickDuration, keyDuration))
         }
@@ -463,6 +484,8 @@ final class RecordingOverlayRenderer {
     private let pixelSize: CGSize
     private let mouseHintColor: RecordingMouseHintColor
     private let ciContext = CIContext()
+    private var pool: CVPixelBufferPool?
+    private var cachedHint: (label: String, line: CTLine)?
 
     init(
         eventStore: RecordingOverlayEventStore,
@@ -491,17 +514,19 @@ final class RecordingOverlayRenderer {
 
     private func makePixelBufferLike(_ source: CVPixelBuffer) -> CVPixelBuffer? {
         var output: CVPixelBuffer?
-        let status = CVPixelBufferCreate(
-            kCFAllocatorDefault,
-            CVPixelBufferGetWidth(source),
-            CVPixelBufferGetHeight(source),
-            kCVPixelFormatType_32BGRA,
-            [
+        if pool == nil {
+            let attributes: [CFString: Any] = [
+                kCVPixelBufferWidthKey: CVPixelBufferGetWidth(source),
+                kCVPixelBufferHeightKey: CVPixelBufferGetHeight(source),
+                kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
                 kCVPixelBufferCGImageCompatibilityKey: true,
                 kCVPixelBufferCGBitmapContextCompatibilityKey: true,
-            ] as CFDictionary,
-            &output
-        )
+                kCVPixelBufferIOSurfacePropertiesKey: [:] as NSDictionary
+            ]
+            CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &pool)
+        }
+        guard let pool else { return nil }
+        let status = CVPixelBufferPoolCreatePixelBuffer(nil, pool, &output)
         guard status == kCVReturnSuccess else {
             return nil
         }
@@ -571,19 +596,19 @@ final class RecordingOverlayRenderer {
         let alpha = keyHint.isTransient && progress >= 0.78 ? max(0, 1 - ((progress - 0.78) / 0.22)) : 1
         let minDimension = min(pixelSize.width, pixelSize.height)
         let fontSize = min(46, max(20, minDimension * 0.16))
-        let font = CTFontCreateWithName("Menlo-Semibold" as CFString, fontSize, nil)
-        let textColor = CGColor(
-            srgbRed: 1,
-            green: 1,
-            blue: 1,
-            alpha: 0.95 * alpha
-        )
-        let attributes: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): font,
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): textColor,
-        ]
-        let attributedString = NSAttributedString(string: keyHint.label, attributes: attributes)
-        let line = CTLineCreateWithAttributedString(attributedString)
+        let line: CTLine
+        if let cachedHint, cachedHint.label == keyHint.label {
+            line = cachedHint.line
+        } else {
+            let attributes: [NSAttributedString.Key: Any] = [
+                NSAttributedString.Key(kCTFontAttributeName as String):
+                    CTFontCreateWithName("Menlo-Semibold" as CFString, fontSize, nil),
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String):
+                    CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 0.95)
+            ]
+            line = CTLineCreateWithAttributedString(NSAttributedString(string: keyHint.label, attributes: attributes))
+            cachedHint = (keyHint.label, line)
+        }
         var ascent: CGFloat = 0
         var descent: CGFloat = 0
         var leading: CGFloat = 0
@@ -616,6 +641,7 @@ final class RecordingOverlayRenderer {
             x: rect.midX - textWidth / 2,
             y: (pillSize.height - textHeight) / 2 + descent
         )
+        context.setAlpha(alpha)
         CTLineDraw(line, context)
         context.restoreGState()
     }

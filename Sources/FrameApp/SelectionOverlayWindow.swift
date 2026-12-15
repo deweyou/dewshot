@@ -140,6 +140,8 @@ final class SelectionOverlayWindow {
         overlayView.hudButtonLayoutMetricsForTesting()
     }
 
+    var recordingFormatButtonForTesting: HUDIconButton? { overlayView.recordingFormatButtonForTesting }
+
     func performHUDActionForTesting(accessibilityLabel: String) -> Bool {
         overlayView.performHUDActionForTesting(accessibilityLabel: accessibilityLabel)
     }
@@ -170,6 +172,10 @@ final class SelectionOverlayWindow {
 
     func recordingElapsedTextForTesting() -> String {
         overlayView.recordingElapsedTextForTesting()
+    }
+
+    func setPaneDetectorForTesting(_ detector: @escaping @MainActor (CGPoint, WindowCandidate) async -> CGRect?) {
+        overlayView.paneDetector = detector
     }
 
     func activeSelectionForTesting() -> SelectionCapture? {
@@ -363,6 +369,9 @@ private final class SelectionOverlayView: NSView {
     private let hasKeyboardHintsPermission: @MainActor () -> Bool
     private let showKeyboardHintsPermissionHelp: @MainActor (AppStrings, NSWindow?) -> Bool
     private let countdownView = CountdownView()
+    private static let minimumScrollingHeight: CGFloat = 80
+    private let heightToast = ScrollingCaptureToast()
+    private var heightToastExpiry: Task<Void, Never>?
     private let tooltipView = HUDTooltipView()
     private var pendingTooltipTask: Task<Void, Never>?
     private var pendingDelayWorkItems: [DispatchWorkItem] = []
@@ -389,7 +398,15 @@ private final class SelectionOverlayView: NSView {
     private(set) var contrastTask: Task<Void, Never>?
     private(set) var dragPreview: CGRect?
 
-    private var windowCandidate: WindowCandidate?
+    var paneDetector: @MainActor (CGPoint, WindowCandidate) async -> CGRect? = ScrollingPaneDetector.detect
+    private var paneProbe: Task<Void, Never>?
+    private var hoveredPane: CGRect?
+    private var windowCandidate: WindowCandidate? {
+        didSet {
+            paneProbe?.cancel()
+            hoveredPane = nil
+        }
+    }
     private var pendingAutoWindowClickCandidate: WindowCandidate?
     private var isWindowHoverPreselectionEnabled = false
     private var delaySnapshotSelection: SelectionCapture?
@@ -496,6 +513,9 @@ private final class SelectionOverlayView: NSView {
 
     var activeSelection: SelectionCapture? {
         guard dragPreview == nil else { return nil }
+        if let hoveredPane {
+            return SelectionCapture(rect: hoveredPane, kind: .region)
+        }
         if let windowCandidate {
             return SelectionCapture(rect: windowCandidate.bounds, kind: .window(id: windowCandidate.id))
         }
@@ -677,6 +697,10 @@ private final class SelectionOverlayView: NSView {
             return
         }
         reportDrag(dragLatency.finish(kind: operation.kind))
+        if initialMode == .scrollingScreenshot, recordingHUDMode == .screenshot,
+           case .create = operation {
+            confirmSelection(as: .scrollingScreenshot)
+        }
     }
 
     private func reportDrag(_ sample: SelectionDragLatency.Sample?) {
@@ -704,6 +728,10 @@ private final class SelectionOverlayView: NSView {
         dragPreview = nil
         pendingScreenClick = false
         pointerDidDrag = false
+        paneProbe?.cancel()
+        if let hoveredPane, !hoveredPane.contains(globalPoint(fromLocalPoint: point)) {
+            self.hoveredPane = nil
+        }
         if clickCount == 2 {
             handleDoubleClick(at: point)
             return
@@ -798,6 +826,12 @@ private final class SelectionOverlayView: NSView {
             self.pendingAutoWindowClickCandidate = nil
             dragOperation = nil
             isShiftTemporarilyLocking = false
+            if let hoveredPane {
+                windowCandidate = nil
+                selectionRect = localRect(fromGlobalRect: hoveredPane)
+                confirmSelection(as: .scrollingScreenshot)
+                return
+            }
             windowCandidate = pendingAutoWindowClickCandidate
             selectionRect = localRect(fromGlobalRect: pendingAutoWindowClickCandidate.bounds)
             updateMetrics()
@@ -893,6 +927,14 @@ private final class SelectionOverlayView: NSView {
         )
         drawDimmedBackdrop(excluding: drawingSelectionRect)
         drawSelectionHandles(in: drawingSelectionRect, sample: sample)
+        if hoveredPane != nil, isWindowHoverPreselectionEnabled {
+            let badge = CGRect(x: drawingSelectionRect.midX - 15, y: drawingSelectionRect.minY + 12, width: 30, height: 30)
+            NSColor.controlAccentColor.setFill()
+            NSBezierPath(ovalIn: badge).fill()
+            let arrow = NSImage(systemSymbolName: "arrow.down", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(paletteColors: [.white]))
+            arrow?.draw(in: badge.insetBy(dx: 6, dy: 6))
+        }
     }
 
     private func configureHUD() {
@@ -923,6 +965,7 @@ private final class SelectionOverlayView: NSView {
         configureCountdownLabel()
         tooltipView.isHidden = true
         addSubview(tooltipView)
+        addSubview(heightToast)
 
         let modeViewWidthConstraint = modeView.widthAnchor.constraint(equalToConstant: modeViewWidth)
         let sizeViewWidthConstraint = sizeView.widthAnchor.constraint(equalToConstant: currentSizeViewWidth)
@@ -1148,24 +1191,30 @@ private final class SelectionOverlayView: NSView {
         return button
     }
 
+    private var nextRecordingFormat: RecordingFormat {
+        currentRecordingOptions.format == .mp4 ? .gif : .mp4
+    }
+
+    private var formatSwitchHint: String {
+        strings.switchRecordingFormatHint(to: nextRecordingFormat.rawValue.uppercased())
+    }
+
     private func makeRecordingFormatButton() -> HUDIconButton {
-        let label = currentRecordingOptions.format == .mp4 ? "MP4" : "GIF"
-        let button = HUDIconButton(
-            symbolName: currentRecordingOptions.format == .mp4 ? "film" : "gif",
-            accessibilityDescription: label
+        let label = currentRecordingOptions.format.rawValue.uppercased()
+        let button = HUDIconButton(symbolName: "film", accessibilityDescription: label)
+        button.preferredHUDWidth = hudLayout.buttonWidth
+        button.configureRecordingFormat(
+            label, caption: toolbar.showsLabels ? strings.recordingFormatCaption : nil, language: strings.language
         )
-        button.preferredHUDWidth = 48
-        button.isFormatToggle = true
-        button.image = nil
-        button.imagePosition = .noImage
-        button.title = label
-        button.attributedTitle = formatButtonTitle(label, color: hudTheme.foregroundColor)
+        button.setAccessibilityHelp(formatSwitchHint)
         button.target = self
         button.action = #selector(recordingFormatButtonClicked)
-        button.onHoverChange = { [weak self, weak button] isHovering in
-            self?.setHUDTooltip(isHovering ? label : nil, anchorView: button)
+        if !toolbar.showsLabels {
+            button.onHoverChange = { [weak self, weak button] hovering in
+                guard let self else { return }
+                self.setHUDTooltip(hovering ? self.formatSwitchHint : nil, anchorView: button)
+            }
         }
-        button.contentTintColor = hudTheme.foregroundColor
         return button
     }
 
@@ -1309,9 +1358,7 @@ private final class SelectionOverlayView: NSView {
             button.iconView?.contentTintColor = tintColor
             button.slashColor = tintColor
             button.hoverColor = theme.hoverColor
-            if button.isFormatToggle {
-                button.attributedTitle = formatButtonTitle(button.title, color: tintColor)
-            }
+            button.formatView?.textColor = tintColor
         }
         updateRecordingElapsedColor()
         tooltipView.applyTheme(theme)
@@ -1328,16 +1375,6 @@ private final class SelectionOverlayView: NSView {
             return .systemRed
         }
         return theme.foregroundColor
-    }
-
-    private func formatButtonTitle(_ label: String, color: NSColor) -> NSAttributedString {
-        NSAttributedString(
-            string: label,
-            attributes: [
-                .foregroundColor: color,
-                .font: NSFont.monospacedSystemFont(ofSize: 12, weight: .bold),
-            ]
-        )
     }
 
     private func updateRecordingElapsedColor() {
@@ -1432,7 +1469,8 @@ private final class SelectionOverlayView: NSView {
         pendingTooltipTask?.cancel()
         pendingTooltipTask = nil
 
-        guard let text, let anchorView, !hudPresentationView.isHidden else {
+        guard let text, let anchorView, !hudPresentationView.isHidden,
+              (anchorView as? HUDIconButton)?.captionView == nil else {
             tooltipView.isHidden = true
             return
         }
@@ -1551,14 +1589,19 @@ private final class SelectionOverlayView: NSView {
         onStartRecording(activeSelection, options)
     }
 
-    @objc private func recordingFormatButtonClicked() {
-        let newFormat: RecordingFormat = currentRecordingOptions.format == .mp4 ? .gif : .mp4
-        updateRecordingOptions(format: newFormat)
+    @objc private func recordingFormatButtonClicked(_ sender: HUDIconButton) {
+        setHUDTooltip(nil, anchorView: nil)
+        currentRecordingOptions = recordingOptions(format: nextRecordingFormat)
+        SettingsStore.setRecordingOptions(currentRecordingOptions)
+        let label = currentRecordingOptions.format.rawValue.uppercased()
+        sender.formatView?.stringValue = label
+        sender.setAccessibilityLabel(label)
+        sender.setAccessibilityHelp(formatSwitchHint)
     }
 
     @objc private func showMouseClickHighlightsButtonClicked() {
-        let showsMouseHints = currentRecordingOptions.showsCursor || currentRecordingOptions.showsMouseClickHighlights
-        updateRecordingOptions(showsCursor: !showsMouseHints, showsMouseClickHighlights: !showsMouseHints)
+        let (cursor, clicks) = SettingsStore.toggleMouseHints(currentRecordingOptions)
+        updateRecordingOptions(showsCursor: cursor, showsMouseClickHighlights: clicks)
     }
 
     @objc private func showKeyboardHintsButtonClicked() {
@@ -1593,13 +1636,11 @@ private final class SelectionOverlayView: NSView {
     @objc private func deleteRecordingButtonClicked() {}
 
     private func updateRecordingOptions(
-        format: RecordingFormat? = nil,
         showsCursor: Bool? = nil,
         showsMouseClickHighlights: Bool? = nil,
         showsKeyboardHints: Bool? = nil
     ) {
         currentRecordingOptions = recordingOptions(
-            format: format,
             showsCursor: showsCursor,
             showsMouseClickHighlights: showsMouseClickHighlights,
             showsKeyboardHints: showsKeyboardHints
@@ -1674,6 +1715,27 @@ private final class SelectionOverlayView: NSView {
         case .delayedScreenshot:
             beginDelayCountdown(for: activeSelection)
         case .scrollingScreenshot:
+            guard activeSelection.rect.height >= Self.minimumScrollingHeight else {
+                updateMetrics()
+                let height = Int(Self.minimumScrollingHeight)
+                let message = strings.language == .zhHans
+                    ? "请将选区拉高至至少 \(height) pt"
+                    : "Select an area at least \(height) pt tall"
+                setHUDTooltip(nil, anchorView: nil)
+                let size = heightToast.configure(message, symbol: "arrow.up.and.down")
+                let visible = window?.screen.flatMap { localRect(fromGlobalRect: $0.visibleFrame) } ?? bounds
+                heightToast.frame = ScrollingCaptureToast.placement(
+                    size: size, selection: displayedLocalRect ?? bounds,
+                    screen: visible, toolbar: hudPresentationView.frame
+                )
+                heightToast.show()
+                heightToastExpiry?.cancel()
+                heightToastExpiry = Task { [weak self] in
+                    do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                    self?.heightToast.dismiss()
+                }
+                return
+            }
             completeSelection(with: .scrollingScreenshot(activeSelection))
         case .recognizeText:
             completeSelection(with: .recognizeText(activeSelection))
@@ -1816,6 +1878,34 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
+        if initialMode == .scrollingScreenshot {
+            let point = globalPoint(fromLocalPoint: localPoint)
+            if windowCandidate != candidate {
+                windowCandidate = candidate
+                selectionRect = localRect(fromGlobalRect: candidate.bounds)
+                updateMetrics()
+                needsDisplay = true
+            } else if let hoveredPane, !hoveredPane.contains(point) {
+                self.hoveredPane = nil
+                updateMetrics()
+                needsDisplay = true
+            }
+            paneProbe?.cancel()
+            let detector = paneDetector
+            paneProbe = Task { [weak self] in
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+                let pane = await detector(point, candidate)
+                guard !Task.isCancelled, let self, !hasCompleted, isWindowHoverPreselectionEnabled,
+                      windowCandidate == candidate, selectionKindOnAnotherDisplay() == nil else { return }
+                hoveredPane = pane.flatMap {
+                    ScrollingPaneDetector.clippedPane($0, at: point, window: candidate.bounds.intersection(screenFrame))
+                }
+                updateMetrics()
+                needsDisplay = true
+            }
+            return
+        }
+
         guard windowCandidate != candidate else {
             return
         }
@@ -1840,6 +1930,11 @@ private final class SelectionOverlayView: NSView {
     }
 
     private func updateMetrics() {
+        if heightToastExpiry != nil {
+            heightToastExpiry?.cancel()
+            heightToastExpiry = nil
+            heightToast.dismiss(animated: false)
+        }
         if isDelayCountdownActive || dragPreview != nil {
             hudPresentationView.isHidden = true
             modeView.isHidden = true
@@ -1890,19 +1985,6 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
-        if recordingHUDMode == .setup {
-            let centeredOrigin = CGPoint(
-                x: displayedLocalRect.midX - visibleSize.width / 2,
-                y: displayedLocalRect.midY - visibleSize.height / 2
-            )
-            let origin = CGPoint(
-                x: min(max(centeredOrigin.x, bounds.minX + 12), bounds.maxX - visibleSize.width - 12),
-                y: min(max(centeredOrigin.y, bounds.minY + 18), bounds.maxY - visibleSize.height - 18)
-            )
-            setHUDFrame(CGRect(origin: origin, size: visibleSize))
-            return
-        }
-
         let inset: CGFloat = 10
         let spacing: CGFloat = 10
         let horizontalCenter = displayedLocalRect.midX - visibleSize.width / 2
@@ -1914,7 +1996,7 @@ private final class SelectionOverlayView: NSView {
         let canFitAbove = aboveY + visibleSize.height <= bounds.maxY - 18
         let y = if canFitBelow {
             belowY
-        } else if canFitAbove && recordingHUDMode == .screenshot {
+        } else if canFitAbove && !isActiveRecordingHUD {
             aboveY
         } else if canFitInside {
             insideBottomY
@@ -1970,7 +2052,7 @@ private final class SelectionOverlayView: NSView {
     func hudButtonVisibleTitlesForTesting() -> [String] {
         modeView.controls.subviews
             .compactMap { $0 as? HUDIconButton }
-            .map { $0.captionView?.stringValue ?? $0.title }
+            .map { $0.formatView?.stringValue ?? $0.captionView?.stringValue ?? $0.title }
             .filter { !$0.isEmpty }
     }
 
@@ -2063,7 +2145,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     func mouseUpForTesting(atLocalPoint localPoint: CGPoint) {
-        handleMouseUp()
+        finishDrag()
     }
 
     func cursorNameForTesting(atLocalPoint localPoint: CGPoint) -> String {
@@ -2103,6 +2185,11 @@ private final class SelectionOverlayView: NSView {
         }
         button.cacheDisplay(in: button.bounds, to: bitmap)
         return bitmap
+    }
+
+    var recordingFormatButtonForTesting: HUDIconButton? {
+        layoutSubtreeIfNeeded()
+        return modeView.controls.subviews.compactMap { $0 as? HUDIconButton }.first { $0.formatView != nil }
     }
 
     private var primaryHUDButton: HUDIconButton? {
@@ -2178,6 +2265,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     private var displayedLocalRect: CGRect? {
+        if let hoveredPane { return localRect(fromGlobalRect: hoveredPane) }
         if let windowCandidate {
             return localRect(fromGlobalRect: windowCandidate.bounds)
         }

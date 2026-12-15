@@ -641,9 +641,26 @@ final class SelectionOverlayCompletionTests: XCTestCase {
             strings: AppStrings(language: .en),
             hasKeyboardHintsPermission: { false }
         )
+        func checkFormatButton(_ title: String) throws {
+            let button = try XCTUnwrap(window.recordingFormatButtonForTesting)
+            let value = try XCTUnwrap(button.formatView)
+            XCTAssertEqual(value.stringValue, title)
+            XCTAssertEqual(button.captionView?.stringValue, "Format")
+            XCTAssertNil(button.onHoverChange)
+            XCTAssertNil(button.menu)
+            XCTAssertNil(button.image)
+            XCTAssertEqual(button.imagePosition, .noImage)
+            XCTAssertEqual(value.alignment, .center)
+            XCTAssertEqual(button.hoverFrameForTesting.width, button.bounds.width)
+            XCTAssertEqual(button.hoverFrameForTesting.midX, button.bounds.midX)
+            XCTAssertGreaterThan(button.bounds.width, value.intrinsicContentSize.width)
+        }
+        try checkFormatButton("MP4")
         XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["Start Recording", "MP4", "Mouse", "Keys"])
         XCTAssertTrue(window.startRecordingButtonIsPrimaryForTesting())
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "MP4"))
+        XCTAssertEqual(SettingsStore.recordingOptions().format, .gif)
+        try checkFormatButton("GIF")
         XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["Start Recording", "GIF", "Mouse", "Keys"])
         XCTAssertEqual(window.hudButtonSlashStatesForTesting()["Show Keyboard Hints"], true)
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "Show Mouse Hints"))
@@ -680,7 +697,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
-    func testRecordingSetupHUDIsCenteredInSelectionWithPrimaryStartAction() throws {
+    func testRecordingSetupHUDStaysBelowSelectionWithPrimaryStartAction() throws {
         let screen = try XCTUnwrap(NSScreen.screens.first)
         let selectionRect = CGRect(
             x: screen.frame.minX + 80,
@@ -690,12 +707,24 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         )
         let window = try makeOverlayWindowForTesting(initialGlobalRect: selectionRect)
 
+        let screenshotHUD = window.recordingHUDFrameForTesting()
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "录屏"))
 
         let hudFrame = window.recordingHUDFrameForTesting()
-        XCTAssertEqual(hudFrame.midX, selectionRect.midX, accuracy: 1)
-        XCTAssertEqual(hudFrame.midY, selectionRect.midY, accuracy: 1)
+        XCTAssertEqual(hudFrame.midX, selectionRect.midX - screen.frame.minX, accuracy: 1)
+        XCTAssertEqual(hudFrame.maxY, selectionRect.minY - screen.frame.minY - 10, accuracy: 1)
+        XCTAssertEqual(hudFrame.maxY, screenshotHUD.maxY)
         XCTAssertTrue(window.startRecordingButtonIsPrimaryForTesting())
+    }
+
+    @MainActor
+    func testRecordingSetupUsesScreenshotPlacementAtScreenEdges() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let bottom = CGRect(x: screen.frame.midX - 240, y: screen.frame.minY + 20, width: 480, height: 180)
+        let window = try makeOverlayWindowForTesting(initialGlobalRect: bottom, initialMode: .recordingSetup)
+        XCTAssertEqual(window.recordingHUDFrameForTesting().minY, bottom.maxY - screen.frame.minY + 10)
+        let full = try makeOverlayWindowForTesting(initialGlobalRect: screen.frame, initialMode: .recordingSetup)
+        XCTAssertEqual(full.recordingHUDFrameForTesting().minY, 18)
     }
 
     @MainActor
@@ -810,9 +839,16 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "录屏"))
         XCTAssertTrue(window.hudButtonVisibleTitlesForTesting().contains("MP4"))
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "MP4"))
+        XCTAssertEqual(SettingsStore.recordingOptions().format, .gif)
 
         XCTAssertTrue(window.hudButtonAccessibilityLabelsForTesting().contains("GIF"))
         XCTAssertTrue(window.hudButtonVisibleTitlesForTesting().contains("GIF"))
+        let button = try XCTUnwrap(window.recordingFormatButtonForTesting)
+        XCTAssertNil(button.captionView)
+        XCTAssertEqual(button.accessibilityHelp(), "切换为 MP4")
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "GIF"))
+        XCTAssertEqual(button.formatView?.stringValue, "MP4")
+        XCTAssertEqual(SettingsStore.recordingOptions().format, .mp4)
     }
 
     @MainActor
@@ -917,6 +953,95 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         guard case .fullScreen = completionBox.completion else {
             return XCTFail("Expected full-screen completion")
         }
+    }
+
+    @MainActor
+    func testScrollingHoverSelectsOnlyTheDetectedPaneAndManualDragWins() async throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let candidate = WindowCandidate(id: 55, ownerProcessID: 42, bounds: screen.frame)
+        let feed = CGRect(x: screen.frame.minX + 60, y: screen.frame.minY + 80, width: 200, height: 320)
+        let point = CGPoint(x: feed.midX, y: feed.midY)
+        let chat = feed.offsetBy(dx: 230, dy: 0)
+        XCTAssertNil(ScrollingPaneDetector.clippedPane(chat, at: point, window: screen.frame))
+        for drag in [false, true] {
+            let box = CompletionBox()
+            let overlay = try makeOverlayWindowForTesting(
+                initialMode: .scrollingScreenshot,
+                onComplete: { box.completion = $0 },
+                onWindowSelectionRequested: { _, _ in candidate }
+            )
+            overlay.setPaneDetectorForTesting { point, _ in feed.contains(point) ? feed : chat }
+            overlay.moveMouseForTesting(toGlobalPoint: CGPoint(x: chat.midX, y: chat.midY))
+            overlay.moveMouseForTesting(toGlobalPoint: point)
+            for _ in 0..<50 where overlay.activeSelectionForTesting()?.rect != feed {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertEqual(overlay.activeSelectionForTesting(), SelectionCapture(rect: feed, kind: .region))
+            overlay.mouseDownForTesting(atGlobalPoint: point)
+            let end = drag ? CGPoint(x: point.x + 85, y: point.y + 110) : point
+            if drag { overlay.mouseDraggedForTesting(toGlobalPoint: end) }
+            overlay.mouseUpForTesting(atGlobalPoint: end)
+            guard case let .scrollingScreenshot(selection) = box.completion else {
+                return XCTFail("Expected scrolling selection")
+            }
+            XCTAssertEqual(selection.kind, .region)
+            XCTAssertEqual(selection.rect, drag ? CGRect(origin: point, size: CGSize(width: 85, height: 110)) : feed)
+        }
+    }
+
+    @MainActor
+    func testShortScrollingSelectionStaysEditableAndDoesNotBlockOrdinaryScreenshots() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let origin = CGPoint(x: screen.frame.minX + 80, y: screen.frame.minY + 80)
+        let rect = CGRect(origin: origin, size: CGSize(width: 320, height: 79))
+        let box = CompletionBox()
+        let window = try makeOverlayWindowForTesting(initialGlobalRect: rect) { box.completion = $0 }
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "滚动长截图"))
+        XCTAssertNil(box.completion)
+        XCTAssertEqual(window.activeSelection?.rect, rect)
+        window.confirmSelection()
+        guard case .capture = box.completion else { return XCTFail("Expected ordinary capture") }
+    }
+
+    @MainActor
+    func testDirectScrollingCaptureRequiresAtLeast80Points() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let start = CGPoint(x: screen.frame.minX + 80, y: screen.frame.minY + 80)
+        for height in [79, 80] {
+            let box = CompletionBox()
+            let window = try makeOverlayWindowForTesting(initialMode: .scrollingScreenshot, onComplete: {
+                box.completion = $0
+            })
+            let end = CGPoint(x: start.x + 240, y: start.y + CGFloat(height))
+            window.mouseDownForTesting(atGlobalPoint: start)
+            window.mouseDraggedForTesting(toGlobalPoint: end)
+            window.mouseUpForTesting(atGlobalPoint: end)
+            if height == 79 {
+                XCTAssertNil(box.completion)
+                XCTAssertEqual(window.activeSelection?.rect.height, 79)
+            } else {
+                guard case .scrollingScreenshot = box.completion else { return XCTFail("Expected scrolling capture") }
+            }
+        }
+    }
+
+    @MainActor
+    func testScrollingMenuCommitsNewRegionOnMouseUp() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let start = CGPoint(x: screen.frame.minX + 80, y: screen.frame.minY + 80)
+        let end = CGPoint(x: start.x + 240, y: start.y + 160)
+        let box = CompletionBox()
+        let window = try makeOverlayWindowForTesting(initialMode: .scrollingScreenshot, onComplete: {
+            box.completion = $0
+        })
+        window.mouseDownForTesting(atGlobalPoint: start)
+        window.mouseDraggedForTesting(toGlobalPoint: end)
+        XCTAssertNil(box.completion)
+        window.mouseUpForTesting(atGlobalPoint: end)
+        guard case let .scrollingScreenshot(selection) = box.completion else {
+            return XCTFail("Expected capture at release")
+        }
+        XCTAssertEqual(selection.rect, CGRect(origin: start, size: CGSize(width: 240, height: 160)))
     }
 
     @MainActor

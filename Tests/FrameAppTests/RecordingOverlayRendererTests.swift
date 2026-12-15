@@ -4,6 +4,19 @@ import XCTest
 @testable import FrameApp
 
 final class RecordingOverlayRendererTests: XCTestCase {
+    func testPauseDropsInputAndClearsHeldKeys() {
+        let store = RecordingOverlayEventStore()
+        store.recordKeyDown(keyCode: 0, label: "A", modifierFlags: [], time: 1)
+        store.setSuspended(true)
+        store.recordClick(at: .zero, time: 1.01)
+        store.recordKeyDown(keyCode: 1, label: "S", modifierFlags: [], time: 1.02)
+        XCTAssertTrue(store.snapshot(at: 1.03).isEmpty)
+        store.setSuspended(false)
+        XCTAssertTrue(store.snapshot(at: 1.04).isEmpty)
+        store.recordClick(at: .zero, time: 1.05)
+        XCTAssertEqual(store.snapshot(at: 1.06).clicks.count, 1)
+    }
+
     func testMouseLocationMapsIntoRecordingPixelCoordinates() {
         let point = RecordingOverlayCoordinateMapper.pixelPoint(
             screenPoint: CGPoint(x: 150, y: 180),

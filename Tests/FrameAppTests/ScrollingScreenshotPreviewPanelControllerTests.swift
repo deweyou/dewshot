@@ -45,16 +45,32 @@ final class ScrollingScreenshotPreviewPanelControllerTests: XCTestCase {
         XCTAssertNil(layout)
     }
 
-    func testPreviewImageDestinationUsesFixedHeightAndCentersHorizontally() {
-        let destination = ScrollingScreenshotPreviewImageView.destinationRect(
-            imageSize: CGSize(width: 100, height: 300),
-            bounds: CGRect(x: 0, y: 0, width: 200, height: 200)
-        )
-
-        XCTAssertEqual(destination.height, 200, accuracy: 0.001)
-        XCTAssertEqual(destination.width, 200 / 3, accuracy: 0.001)
-        XCTAssertEqual(destination.midX, 100, accuracy: 0.001)
-        XCTAssertEqual(destination.minY, 0, accuracy: 0.001)
+    func testGrowingPreviewKeepsVisibleEdgeTwelvePointsFromSelectionOnEitherSide() throws {
+        for width in [520, 1200] {
+            let screen = CGRect(x: 0, y: 0, width: width, height: 800)
+            let controller = ScrollingScreenshotPreviewPanelController(screenFrameProvider: { screen })
+            defer { controller.close() }
+            for onRight in [true, false] {
+                let selection = CGRect(x: onRight ? 60 : width - 310, y: 200, width: 250, height: 400)
+                let layout = try XCTUnwrap(ScrollingScreenshotPreviewPanelController.previewLayout(
+                    selectionRect: selection, screenFrame: screen
+                ))
+                controller.show(selectionRect: selection)
+                var previousWidth = CGFloat.infinity
+                for height in [100, 300, 1200, 4800] {
+                    let image = NSImage(size: CGSize(width: 100, height: height))
+                    controller.update(image: image, status: .capturing)
+                    let frames = try XCTUnwrap(controller.visibleFramesForTesting())
+                    let visible = frames.preview.offsetBy(dx: layout.frame.minX, dy: layout.frame.minY)
+                    let gap = onRight ? visible.minX - selection.maxX : selection.minX - visible.maxX
+                    XCTAssertEqual(gap, 12, accuracy: 0.001)
+                    XCTAssertEqual(visible.midY, layout.frame.midY, accuracy: 0.001)
+                    XCTAssertLessThan(visible.width, previousWidth)
+                    XCTAssertEqual(visible.width / visible.height, 100 / CGFloat(height), accuracy: 0.001)
+                    previousWidth = visible.width
+                }
+            }
+        }
     }
 
     func testPanelIsFixedNonInteractiveAndUsesFullBoxForImagePreview() throws {
@@ -68,12 +84,18 @@ final class ScrollingScreenshotPreviewPanelControllerTests: XCTestCase {
 
         XCTAssertEqual(controller.panelSizeForTesting(), CGSize(width: 220, height: 320))
         XCTAssertTrue(controller.panelIgnoresMouseEventsForTesting())
+        XCTAssertGreaterThan(try XCTUnwrap(controller.panelLevelForTesting).rawValue,
+                             RecordingBoundaryOverlayController.maskLevel.rawValue)
         XCTAssertIdentical(controller.previewImageForTesting(), image)
         XCTAssertEqual(controller.statusForTesting(), .unreliableOverlap)
         let visibleFrames = try XCTUnwrap(controller.visibleFramesForTesting())
-        XCTAssertTrue(visibleFrames.panel.contains(visibleFrames.status))
         XCTAssertTrue(visibleFrames.panel.contains(visibleFrames.preview))
-        XCTAssertEqual(visibleFrames.preview, visibleFrames.panel.insetBy(dx: 8, dy: 8))
+        XCTAssertEqual(visibleFrames.preview.height, 320)
+        controller.update(image: NSImage(size: CGSize(width: 400, height: 100)), status: .capturing)
+        let wide = try XCTUnwrap(controller.visibleFramesForTesting())
+        XCTAssertEqual(wide.preview.width, 220, accuracy: 0.001)
+        XCTAssertEqual(wide.preview.height, 55, accuracy: 0.001)
+        XCTAssertEqual(wide.preview.midY, wide.panel.midY)
 
         controller.close()
     }

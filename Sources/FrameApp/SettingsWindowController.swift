@@ -204,10 +204,11 @@ private struct SettingsRootView: View {
             SettingsControlGroup {
                 ScreenshotSettingsView(strings: strings)
                 SettingsControlDivider()
-                RecordingSettingsView(strings: strings)
-                SettingsControlDivider()
                 TextRecognitionSettingsView(strings: strings)
             }
+        }
+        SettingsSectionGroup(title: strings.recordingSettings) {
+            SettingsControlGroup { RecordingSettingsView(strings: strings) }
         }
         SettingsSectionGroup(title: strings.settingsAfterCapture) {
             SettingsControlGroup {
@@ -1251,9 +1252,33 @@ private let shortcutRecorderClearKeyCodes: Set<UInt16> = [UInt16(kVK_Delete), UI
 private struct RecordingSettingsView: View {
     let strings: AppStrings
 
+    @AppStorage(SettingsStore.recordingShowsCursorKey) private var showsCursor = true
+    @AppStorage(SettingsStore.recordingShowsMouseClickHighlightsKey) private var showsClicks = true
+    @AppStorage(SettingsStore.recordingCountdownKey) private var countdown = 0
+    @AppStorage(SettingsStore.gifScaleKey) private var scale = 100
     @State private var selectedRecordingMouseHintColor = SettingsStore.recordingOptions().mouseHintColor
 
     var body: some View {
+        SettingsControlRow(strings.recordingCountdown) {
+            SettingsMenuPicker(strings.recordingCountdown, value: strings.countdownLabel(countdown), selection: $countdown) {
+                ForEach([0, 3, 5], id: \.self) { Text(strings.countdownLabel($0)).tag($0) }
+            }
+        }
+        SettingsControlDivider()
+        SettingsControlRow(strings.recordingGIFSize) {
+            SettingsMenuPicker(strings.recordingGIFSize, value: strings.gifScaleLabel(scale), selection: $scale) {
+                ForEach([100, 75, 50], id: \.self) { Text(strings.gifScaleLabel($0)).tag($0) }
+            }
+        }
+        SettingsControlDivider()
+        SettingsControlRow(strings.recordingCursor) {
+            Toggle(strings.recordingCursor, isOn: $showsCursor).labelsHidden().toggleStyle(.switch)
+        }
+        SettingsControlDivider()
+        SettingsControlRow(strings.recordingClicks) {
+            Toggle(strings.recordingClicks, isOn: $showsClicks).labelsHidden().toggleStyle(.switch)
+        }
+        SettingsControlDivider()
         SettingsControlRow(strings.settingsRecordingMouseHintColor) {
             RecordingMouseHintColorControl(
                 strings: strings,

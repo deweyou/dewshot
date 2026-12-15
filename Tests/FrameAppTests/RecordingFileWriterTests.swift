@@ -29,6 +29,11 @@ final class RecordingFileWriterTests: XCTestCase {
         )
 
         XCTAssertEqual(written.lastPathComponent, "DewShot 2024-06-03 13.02.10.mp4")
+        try Data([4]).write(to: source)
+        let duplicate = try writer.copyRecording(from: source, format: .mp4,
+                                                 date: Date(timeIntervalSince1970: 1_717_419_730))
+        XCTAssertEqual(duplicate.lastPathComponent, "DewShot 2024-06-03 13.02.10 2.mp4")
+        XCTAssertEqual(try Data(contentsOf: duplicate), Data([4]))
         XCTAssertEqual(try Data(contentsOf: written), Data([1, 2, 3]))
     }
 }

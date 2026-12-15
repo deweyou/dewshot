@@ -2,6 +2,7 @@ import SwiftUI
 
 struct CaptureToolbarSettings: View {
     let strings: AppStrings
+    @AppStorage(SettingsStore.automaticScrollingKey) private var automaticScrolling = true
     @Binding var configuration: CaptureToolbarConfiguration
     private let rowHeight = SettingsGroupMetrics.rowMinHeight
 
@@ -59,6 +60,23 @@ struct CaptureToolbarSettings: View {
                 .scrollContentBackground(.hidden)
                 .background(.primary.opacity(0.038), in: RoundedRectangle(cornerRadius: SettingsGroupMetrics.cornerRadius))
                 .frame(height: rowHeight * CGFloat(configuration.order.count) + 4)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                heading(strings.scrollingScreenshotAction)
+                SettingsControlGroup {
+                    SettingsControlRow(strings.scrollingScreenshotAutoScroll) {
+                        Toggle(strings.scrollingScreenshotAutoScroll, isOn: $automaticScrolling)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                    }
+                }
+                Text(strings.language == .zhHans
+                     ? "开始长截图后，自动向下滚动页面。"
+                     : "Scroll down automatically when a scrolling capture starts.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
     }

@@ -1,11 +1,11 @@
 import AppKit
-import ApplicationServices
 import CoreGraphics
 
 @MainActor
 enum AccessibilityPermission {
     static var hasAccess: Bool {
-        AXIsProcessTrusted()
+        // Auto-scroll only needs to post wheel events, not inspect other apps.
+        CGPreflightPostEventAccess()
     }
 
     static func openSettings() {

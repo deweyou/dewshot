@@ -1,3 +1,4 @@
+import Accelerate
 import CoreGraphics
 import Foundation
 
@@ -35,6 +36,7 @@ public struct ScrollingScreenshotAccumulatorConfiguration: Equatable {
 public enum ScrollingScreenshotIngestState: Equatable {
     case initialized
     case appended
+    case retracing
     case noProgress
     case historicalRepeat
     case unreliableOverlap
@@ -64,8 +66,13 @@ public struct ScrollingScreenshotIngestResult: Equatable {
 
 public final class ScrollingScreenshotAccumulator {
     private let configuration: ScrollingScreenshotAccumulatorConfiguration
-    private var outputPixels: [UInt8] = []
+    private let rows = ScrollingRowStore()
+    private var window = [UInt8]()
     private var outputWidth = 0
+    private var previewRows = [UInt8]()
+    private var cachedHeight = 0
+    private var changedEdge = (top: false, rows: 0)
+    private var viewportTop = 0
     private var previousAcceptedFrame: PixelFrame?
     private var historicalFingerprints: [PixelFrameFingerprint] = []
 
@@ -79,11 +86,13 @@ public final class ScrollingScreenshotAccumulator {
         self.configuration = configuration
     }
 
-    public func ingest(_ frame: ScrollingScreenshotFrame) throws -> ScrollingScreenshotIngestResult {
+    public func ingest(
+        _ frame: ScrollingScreenshotFrame, expectedPixelShift: Int? = nil
+    ) throws -> ScrollingScreenshotIngestResult {
         let pixelFrame = try PixelFrame(frame)
         guard let previousAcceptedFrame else {
             try validateCanvasSize(width: pixelFrame.width, height: pixelFrame.height)
-            outputPixels = pixelFrame.pixels
+            try rows.replace(0..<0, with: pixelFrame.pixels[...])
             outputWidth = pixelFrame.width
             totalPixelHeight = pixelFrame.height
             self.previousAcceptedFrame = pixelFrame
@@ -101,13 +110,41 @@ public final class ScrollingScreenshotAccumulator {
             return progress(state: .unreliableOverlap)
         }
 
-        if previousAcceptedFrame.hasSamePixels(as: pixelFrame) {
+        if previousAcceptedFrame.hasSamePixels(as: pixelFrame)
+            || previousAcceptedFrame.hasOnlyLocalChanges(comparedTo: pixelFrame) {
             return progress(state: .noProgress, confidence: 1)
         }
 
         let fingerprint = PixelFrameFingerprint(pixelFrame)
-        if historicalFingerprints.dropLast().contains(where: { $0.matches(fingerprint) }) {
+        let historical = historicalFingerprints.dropLast().contains(fingerprint)
+        let shift = expectedPixelShift ?? 0
+        let covered = shift < 0 ? viewportTop : totalPixelHeight - pixelFrame.height - viewportTop
+        if historical && shift != 0 && covered <= 0 {
             return progress(state: .historicalRepeat, confidence: 1)
+        }
+
+        // Verify the wheel step before trimming identical margins. White gaps
+        // between rows can otherwise look like fixed headers.
+        // The compositor may present a snapshot a pulse early or late. Check
+        // nearby whole-point offsets before falling back to the full search.
+        let point = frame.scale >= 1.5 ? 2 : 1
+        let offsets = [0, -1, 1, -2, 2, -3, 3, -4, 4]
+        var candidates = offsets.compactMap { offset -> Int? in
+            guard shift != 0, shift.magnitude <= pixelFrame.height / 2 else { return nil }
+            let candidate = shift + offset * point
+            guard candidate.signum() == shift.signum(), (abs(candidate) + 3) / 4 <= abs(shift) else { return nil }
+            return candidate
+        }
+        if shift == 0, let measured = previousAcceptedFrame.manualShift(to: pixelFrame) {
+            candidates = [measured]
+        }
+        for candidate in candidates {
+            if let confidence = previousAcceptedFrame.confidence(forShift: candidate, to: pixelFrame) {
+                let captured = candidate < 0 ? viewportTop : totalPixelHeight - pixelFrame.height - viewportTop
+                if historical && captured <= 0 { return progress(state: .historicalRepeat, confidence: 1) }
+                return try advance(with: pixelFrame, fingerprint: fingerprint, shift: candidate,
+                                   covered: captured, fixedRows: 0, confidence: confidence)
+            }
         }
 
         let maximumStaticTopRows = max(1, pixelFrame.height / 3)
@@ -115,7 +152,7 @@ public final class ScrollingScreenshotAccumulator {
             previousAcceptedFrame.commonTopRowCount(with: pixelFrame),
             maximumStaticTopRows
         )
-        let maximumStaticBottomRows = max(1, pixelFrame.height / 4)
+        let maximumStaticBottomRows = max(1, pixelFrame.height / 3)
         let fixedBottomRows = min(
             previousAcceptedFrame.commonBottomRowCount(with: pixelFrame),
             maximumStaticBottomRows
@@ -129,120 +166,276 @@ public final class ScrollingScreenshotAccumulator {
         }
 
         let bytesPerRow = outputWidth * PixelFrame.bytesPerPixel
-        let fixedBottomByteCount = min(
-            fixedBottomRows * bytesPerRow,
-            outputPixels.count
-        )
-        let outputContentHeight = totalPixelHeight - fixedBottomRows
+        // Sparse views and pinned headers may fail the full-frame motion check.
+        // Verify the predicted intersection with the canvas before crossing it.
+        if covered > 0, previousAcceptedFrame.height == pixelFrame.height,
+           let movement = try retracedShift(matching: contentFrame, candidates: candidates,
+                                             top: fixedTopRows, bottom: fixedBottomRows) {
+            return try advance(with: pixelFrame, fingerprint: fingerprint, shift: movement,
+                               covered: covered, fixedRows: movement < 0 ? fixedTopRows : fixedBottomRows,
+                               confidence: 1)
+        }
+        if historical && shift != 0 { return progress(state: .historicalRepeat, confidence: 1) }
 
-        if PixelFrame.recentRows(
-            in: outputPixels,
-            width: outputWidth,
-            height: outputContentHeight,
-            contain: contentFrame
+        let outputContentHeight = totalPixelHeight - fixedBottomRows
+        let end = outputContentHeight * bytesPerRow
+        // Follow a manual return through the canvas, even far from the tail.
+        // Reuse the tail read when it already covers the neighbouring viewports.
+        let tailHeight = min(outputContentHeight, contentFrame.height * 3)
+        let tailStart = outputContentHeight - tailHeight
+        let searchStart = shift == 0
+            ? min(tailStart, max(0, viewportTop + fixedTopRows - contentFrame.height))
+            : tailStart
+        try rows.read((searchStart * bytesPerRow)..<((searchStart + tailHeight) * bytesPerRow), into: &window)
+        if let row = PixelFrame.containedRow(
+            in: window, width: outputWidth, height: tailHeight, matching: contentFrame
         ) {
+            let top = searchStart + row - fixedTopRows
+            if shift == 0, top >= 0, top + pixelFrame.height <= totalPixelHeight, top != viewportTop {
+                let movement = top - viewportTop
+                viewportTop = top
+                self.previousAcceptedFrame = pixelFrame
+                return progress(state: .retracing, verticalDisplacement: movement, confidence: 1)
+            }
             return progress(state: .historicalRepeat, confidence: 1)
         }
+        if historical { return progress(state: .historicalRepeat, confidence: 1) }
+        if searchStart != tailStart {
+            try rows.read((tailStart * bytesPerRow)..<end, into: &window)
+            if PixelFrame.containedRow(in: window, width: outputWidth, height: tailHeight, matching: contentFrame) != nil {
+                return progress(state: .historicalRepeat, confidence: 1)
+            }
+        }
 
-        let preferredOverlap = PixelFrame.preferredOverlap(
-            for: pixelFrame.height - fixedBottomRows,
-            fixedTopRows: fixedTopRows
-        )
+        let preferredOverlap = expectedPixelShift.map { max(1, contentFrame.height - Int(clamping: $0.magnitude)) }
+            ?? PixelFrame.preferredOverlap(for: pixelFrame.height - fixedBottomRows, fixedTopRows: fixedTopRows)
         let appendCandidate = PixelFrame.verticalOverlap(
-            betweenPreviousPixels: outputPixels,
+            betweenPreviousPixels: window,
             previousWidth: outputWidth,
-            previousHeight: outputContentHeight,
+            previousHeight: tailHeight,
             and: contentFrame,
             preferredOverlap: preferredOverlap
         )
+        let headHeight = min(outputContentHeight, fixedTopRows + contentFrame.height)
+        if tailHeight != outputContentHeight {
+            try rows.read(0..<(headHeight * bytesPerRow), into: &window)
+        }
         let prependCandidate = PixelFrame.verticalPrependOverlap(
-            betweenPreviousPixels: outputPixels,
+            betweenPreviousPixels: window,
             previousWidth: outputWidth,
-            previousHeight: outputContentHeight,
+            previousHeight: headHeight,
             fixedTopRows: fixedTopRows,
             and: contentFrame,
             preferredOverlap: preferredOverlap
         )
 
-        if let appendCandidate,
-           appendCandidate.isBetter(than: prependCandidate) {
-            let newContentRowCount = contentFrame.height - appendCandidate.overlap
-            let nextHeight = outputContentHeight + newContentRowCount + fixedBottomRows
-            try validateCanvasSize(width: outputWidth, height: nextHeight)
-
-            if fixedBottomByteCount > 0 {
-                outputPixels.removeLast(fixedBottomByteCount)
-            }
-            outputPixels.append(contentsOf: contentFrame.pixels(fromRow: appendCandidate.overlap))
-            if fixedBottomRows > 0 {
-                outputPixels.append(
-                    contentsOf: pixelFrame.pixels(fromRow: pixelFrame.height - fixedBottomRows)
-                )
-            }
-            accept(
-                pixelFrame,
-                outputPixels: outputPixels,
-                outputHeight: nextHeight,
-                fingerprint: fingerprint
-            )
-            return progress(
-                state: .appended,
-                appendedPixelHeight: newContentRowCount,
-                verticalDisplacement: newContentRowCount,
-                confidence: appendCandidate.confidence
-            )
+        if let appendCandidate, appendCandidate.isBetter(than: prependCandidate) {
+            let distance = contentFrame.height - appendCandidate.overlap
+            return try extend(with: pixelFrame, fingerprint: fingerprint, displacement: distance,
+                              fixedRows: fixedBottomRows, confidence: appendCandidate.confidence,
+                              expectedPixelShift: expectedPixelShift)
         }
-
         if let prependCandidate {
-            let newContentRowCount = contentFrame.height - prependCandidate.overlap
-            let nextHeight = totalPixelHeight + newContentRowCount
-            try validateCanvasSize(width: outputWidth, height: nextHeight)
-            let prependedPixels = contentFrame.pixels(
-                upToRow: contentFrame.height - prependCandidate.overlap
-            )
-            let nextPixels = PixelFrame.prepending(
-                prependedPixels,
-                to: outputPixels,
-                width: outputWidth,
-                fixedTopRows: fixedTopRows
-            )
-            accept(
-                pixelFrame,
-                outputPixels: nextPixels,
-                outputHeight: nextHeight,
-                fingerprint: fingerprint
-            )
-            return progress(
-                state: .appended,
-                appendedPixelHeight: newContentRowCount,
-                verticalDisplacement: -newContentRowCount,
-                confidence: prependCandidate.confidence
-            )
+            let distance = prependCandidate.overlap - contentFrame.height
+            return try extend(with: pixelFrame, fingerprint: fingerprint, displacement: distance,
+                              fixedRows: fixedTopRows, confidence: prependCandidate.confidence,
+                              expectedPixelShift: expectedPixelShift)
         }
 
         return progress(state: .unreliableOverlap)
     }
 
-    public func makeImage() throws -> CGImage {
-        guard outputWidth > 0,
-              totalPixelHeight > 0,
-              !outputPixels.isEmpty else {
+    // Scale the accepted pixels directly. No second overlap decision or full-size copy.
+    public func makePreview(maximumWidth: Int, maximumHeight: Int) throws -> CGImage {
+        guard outputWidth > 0, totalPixelHeight > 0 else {
             throw ScrollingScreenshotStitchingError.insufficientFrames
         }
-
-        var pixels = outputPixels
+        let scale = min(1, Double(maximumWidth) / Double(outputWidth),
+                        Double(maximumHeight) / Double(totalPixelHeight))
+        let width = max(1, Int((Double(outputWidth) * scale).rounded()))
+        let height = max(1, Int((Double(totalPixelHeight) * scale).rounded()))
         guard let context = CGContext(
-            data: &pixels,
-            width: outputWidth,
-            height: totalPixelHeight,
-            bitsPerComponent: 8,
-            bytesPerRow: outputWidth * PixelFrame.bytesPerPixel,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ), let image = context.makeImage() else {
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { throw ScrollingScreenshotStitchingError.outputEncodingFailed }
+
+        var target = vImage_Buffer(data: context.data, height: vImagePixelCount(height),
+                                   width: vImagePixelCount(width), rowBytes: context.bytesPerRow)
+        // Cache at most one quarter of the full-resolution pixel count.
+        let reducedWidth = outputWidth / 4
+        let result: vImage_Error
+        if width <= reducedWidth {
+            try updatePreviewRows(width: reducedWidth)
+            result = previewRows.withUnsafeMutableBytes { bytes in
+                var source = vImage_Buffer(data: bytes.baseAddress, height: vImagePixelCount(totalPixelHeight),
+                                           width: vImagePixelCount(reducedWidth), rowBytes: reducedWidth * 4)
+                return vImageScale_ARGB8888(&source, &target, nil, vImage_Flags(kvImageNoFlags))
+            }
+        } else {
+            try rows.read(0..<rows.count, into: &window)
+            result = window.withUnsafeMutableBytes { bytes in
+                var source = vImage_Buffer(data: bytes.baseAddress, height: vImagePixelCount(totalPixelHeight),
+                                           width: vImagePixelCount(outputWidth), rowBytes: outputWidth * 4)
+                return vImageScale_ARGB8888(&source, &target, nil, vImage_Flags(kvImageNoFlags))
+            }
+        }
+        guard result == kvImageNoError, let image = context.makeImage() else {
             throw ScrollingScreenshotStitchingError.outputEncodingFailed
         }
         return image
+    }
+
+    // Store one reduced row per source row, so odd scroll distances never
+    // accumulate rounding errors. Only the newly exposed edge needs resampling.
+    private func updatePreviewRows(width: Int) throws {
+        guard cachedHeight != totalPixelHeight else { return }
+        let stride = width * PixelFrame.bytesPerPixel
+        let delta = totalPixelHeight - cachedHeight
+        let top = changedEdge.top
+        let count = cachedHeight == 0 ? totalPixelHeight : changedEdge.rows
+        let start = top ? 0 : totalPixelHeight - count
+        if cachedHeight == 0 {
+            previewRows.removeAll(keepingCapacity: true)
+        }
+        previewRows.insert(contentsOf: repeatElement(0, count: delta * stride), at: top ? 0 : previewRows.count)
+        let sourceStride = outputWidth * PixelFrame.bytesPerPixel
+        cachedHeight = 0
+        let blockRows = max(1, 1_048_576 / sourceStride)
+        for row in Swift.stride(from: start, to: start + count, by: blockRows) {
+            let blockHeight = min(blockRows, start + count - row)
+            try rows.read((row * sourceStride)..<((row + blockHeight) * sourceStride), into: &window)
+            let result = window.withUnsafeMutableBytes { pixels in
+                previewRows.withUnsafeMutableBytes { reduced in
+                    var source = vImage_Buffer(
+                        data: pixels.baseAddress, height: vImagePixelCount(blockHeight),
+                        width: vImagePixelCount(outputWidth), rowBytes: sourceStride
+                    )
+                    var target = vImage_Buffer(
+                        data: reduced.baseAddress?.advanced(by: row * stride), height: vImagePixelCount(blockHeight),
+                        width: vImagePixelCount(width), rowBytes: stride
+                    )
+                    return vImageScale_ARGB8888(&source, &target, nil, vImage_Flags(kvImageNoFlags))
+                }
+            }
+            guard result == kvImageNoError else {
+                throw ScrollingScreenshotStitchingError.outputEncodingFailed
+            }
+        }
+        cachedHeight = totalPixelHeight
+    }
+
+    // Quick Access center-crops its card. Keep more horizontal detail than the
+    // side preview, without reading the entire original for a taller thumbnail.
+    public func makeCardPreview(maximumWidth: Int) throws -> CGImage {
+        try makePreview(maximumWidth: min(maximumWidth, max(1, outputWidth / 4)), maximumHeight: 8_192)
+    }
+
+    public func makePNGData() throws -> Data {
+        guard totalPixelHeight > 0 else { throw ScrollingScreenshotStitchingError.insufficientFrames }
+        window = []
+        previewRows = []
+        cachedHeight = 0
+        return try ScrollingPNGEncoder.encode(rows, width: outputWidth, height: totalPixelHeight)
+    }
+
+    public func makeImage() throws -> CGImage {
+        guard outputWidth > 0,
+              totalPixelHeight > 0,
+              rows.count > 0 else {
+            throw ScrollingScreenshotStitchingError.insufficientFrames
+        }
+
+        // The provider owns the snapshot, including while a later retry mutates the canvas.
+        var snapshot = Data(capacity: rows.count)
+        try rows.forEachBlock { snapshot.append(contentsOf: $0) }
+        guard let provider = CGDataProvider(data: snapshot as CFData),
+              let image = CGImage(
+                width: outputWidth, height: totalPixelHeight,
+                bitsPerComponent: 8, bitsPerPixel: 32,
+                bytesPerRow: outputWidth * PixelFrame.bytesPerPixel,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
+              ) else {
+            throw ScrollingScreenshotStitchingError.outputEncodingFailed
+        }
+        return image
+    }
+
+    // A return can land between earlier snapshots, far from the canvas tail.
+    // Read all candidate intersections once, excluding the fixed header and footer.
+    private func retracedShift(matching content: PixelFrame, candidates: [Int], top: Int, bottom: Int) throws -> Int? {
+        let offsets = candidates.filter { abs($0) <= content.height / 2 }
+        guard let first = offsets.min(), let last = offsets.max() else { return nil }
+        let stride = outputWidth * PixelFrame.bytesPerPixel
+        let origin = viewportTop + top
+        let lower = max(top, origin + first)
+        let upper = min(totalPixelHeight - bottom, origin + last + content.height)
+        try rows.read((lower * stride)..<(upper * stride), into: &window)
+        for candidate in offsets {
+            let start = origin + candidate
+            let from = max(lower, start)
+            let to = min(upper, start + content.height)
+            let source = ((from - lower) * stride)..<((to - lower) * stride)
+            let target = ((from - start) * stride)..<((to - start) * stride)
+            if window[source].elementsEqual(content.pixels[target]) { return candidate }
+        }
+        return nil
+    }
+
+    private func advance(
+        with frame: PixelFrame, fingerprint: PixelFrameFingerprint, shift: Int,
+        covered: Int, fixedRows: Int, confidence: Double
+    ) throws -> ScrollingScreenshotIngestResult {
+        // A single step can cross the old boundary. Only store the exposed strip.
+        if abs(shift) <= covered {
+            viewportTop += shift
+            previousAcceptedFrame = frame
+            return progress(state: .retracing, verticalDisplacement: shift, confidence: confidence)
+        }
+        let extra = shift.signum() * (abs(shift) - covered)
+        return try extend(with: frame, fingerprint: fingerprint, displacement: extra,
+                          fixedRows: fixedRows, confidence: confidence, viewportShift: shift)
+    }
+
+    private func extend(
+        with frame: PixelFrame, fingerprint: PixelFrameFingerprint,
+        displacement: Int, fixedRows: Int, confidence: Double, expectedPixelShift: Int? = nil,
+        viewportShift: Int? = nil
+    ) throws -> ScrollingScreenshotIngestResult {
+        // Repeating rows can produce plausible matches a whole page away. A single
+        // outstanding pixel wheel step cannot justify reversing or skipping that far.
+        let count = abs(displacement)
+        if let expectedPixelShift,
+           displacement.signum() != expectedPixelShift.signum() || (count + 3) / 4 > expectedPixelShift.magnitude {
+            return progress(state: .unreliableOverlap)
+        }
+        // A jump to the opposite end can bypass the previous viewport entirely.
+        // Require the stricter contained-frame tolerance for that distant edge.
+        let covered = displacement < 0 ? viewportTop : totalPixelHeight - frame.height - viewportTop
+        if expectedPixelShift == nil, viewportShift == nil, covered >= frame.height,
+           confidence < 1 - PixelFrame.maximumAverageContainedChannelDifference / PixelFrame.maximumAverageChannelDifference {
+            return progress(state: .unreliableOverlap)
+        }
+        // A narrow blank strip between list rows is not proof of page overlap.
+        if frame.height >= 128, count > frame.height * 4 / 5 {
+            return progress(state: .unreliableOverlap)
+        }
+        let nextHeight = totalPixelHeight + count
+        try validateCanvasSize(width: outputWidth, height: nextHeight)
+        let stride = outputWidth * PixelFrame.bytesPerPixel
+        if displacement < 0 {
+            let start = fixedRows * stride
+            try rows.replace(start..<start, with: frame.pixels[start..<(start + count * stride)])
+        } else {
+            let end = (totalPixelHeight - fixedRows) * stride
+            try rows.replace(end..<rows.count, with: frame.pixels.suffix((count + fixedRows) * stride))
+        }
+        viewportTop = displacement < 0 ? 0 : nextHeight - frame.height
+        changedEdge = (displacement < 0, count + fixedRows)
+        accept(frame, outputHeight: nextHeight, fingerprint: fingerprint)
+        return progress(state: .appended, appendedPixelHeight: count,
+                        verticalDisplacement: viewportShift ?? displacement, confidence: confidence)
     }
 
     private func validateCanvasSize(width: Int, height: Int) throws {
@@ -257,11 +450,11 @@ public final class ScrollingScreenshotAccumulator {
 
     private func accept(
         _ frame: PixelFrame,
-        outputPixels: [UInt8],
         outputHeight: Int,
         fingerprint: PixelFrameFingerprint
     ) {
-        self.outputPixels = outputPixels
+        // A skipped preview leaves more than one edge to refresh. Rebuild on demand.
+        if cachedHeight != totalPixelHeight { cachedHeight = 0 }
         totalPixelHeight = outputHeight
         previousAcceptedFrame = frame
         hasScrollProgress = true
@@ -362,7 +555,7 @@ public final class ScrollingScreenshotStitcher {
 
             let fixedTopRows = previousResolvedFrame.commonTopRowCount(with: originalFrame)
             let frame = originalFrame.droppingTopRows(fixedTopRows)
-            if PixelFrame.recentRows(in: outputPixels, width: outputWidth, height: outputHeight, contain: frame) {
+            if PixelFrame.containedRow(in: outputPixels, width: outputWidth, height: outputHeight, matching: frame) != nil {
                 previousResolvedFrame = originalFrame
                 resolvedSourceIndexes.insert(acceptedFrame.sourceIndex)
                 continue
@@ -491,12 +684,148 @@ private struct PixelFrame {
         self.pixels = pixels
     }
 
+    // A blinking caret or hover animation can make a stationary, periodic list
+    // look like a perfect match one period away. Keep the last accepted anchor
+    // until changes extend beyond a small patch in either dimension.
+    func hasOnlyLocalChanges(comparedTo other: PixelFrame) -> Bool {
+        guard width == other.width, height == other.height, width >= 128, height >= 128 else {
+            return false
+        }
+        var minX = width, maxX = 0, minY = height
+        for row in 0..<height {
+            let start = row * width * Self.bytesPerPixel
+            let range = start..<(start + width * Self.bytesPerPixel)
+            if pixels[range].elementsEqual(other.pixels[range]) { continue }
+            for column in 0..<width {
+                let offset = start + column * Self.bytesPerPixel
+                for channel in offset..<(offset + 3) {
+                    guard abs(Int(pixels[channel]) - Int(other.pixels[channel])) > Self.meaningfulPixelDifference else {
+                        continue
+                    }
+                    minX = min(minX, column)
+                    maxX = max(maxX, column)
+                    minY = min(minY, row)
+                    if maxX - minX > width / 5 || row - minY > height / 5 { return false }
+                    break
+                }
+            }
+        }
+        return minY < height
+    }
+
+    // Estimate manual motion against the last accepted viewport, before trimming
+    // margins or comparing with distant canvas edges. Verify the winner in RGB.
+    func manualShift(to next: PixelFrame) -> Int? {
+        guard width == next.width, height == next.height, width >= 128, height >= 128 else { return nil }
+        let limit = min(height / 2, 512)
+        var bestError = Double.infinity
+        var bestShift = 0
+        let gutter = width / 25
+        let xStep = max(1, width / 32)
+        let yStep = max(1, height / 64)
+        for shift in -limit...limit {
+            let overlap = height - abs(shift)
+            var error = 0, samples = 0
+            for y in stride(from: 0, to: overlap, by: yStep) {
+                let old = (y + max(0, shift)) * width
+                let new = (y + max(0, -shift)) * width
+                for x in stride(from: gutter, to: width - gutter, by: xStep) {
+                    let a = pixels[(old + x) * Self.bytesPerPixel + 1]
+                    let b = next.pixels[(new + x) * Self.bytesPerPixel + 1]
+                    error += abs(Int(a) - Int(b))
+                    samples += 1
+                }
+            }
+            let mean = Double(error) / Double(samples)
+            if mean < bestError || (mean == bestError && abs(shift) < abs(bestShift)) {
+                bestError = mean
+                bestShift = shift
+            }
+        }
+        return bestShift == 0 ? nil : bestShift
+    }
+
+    // A wheel delta is a hypothesis, not a measurement. Require matching detail
+    // across the viewport and substantially less error than a stationary frame.
+    // Ignore narrow scrollbar gutters and small hover tint changes.
+    func confidence(forShift shift: Int, to next: PixelFrame) -> Double? {
+        guard width == next.width, height == next.height, width >= 128, height >= 128,
+              shift != 0, shift.magnitude <= height / 2 else { return nil }
+        let overlap = height - abs(shift)
+        let gutter = width / 25
+        let xStep = max(1, width / 128)
+        let yStep = max(1, overlap / 256)
+        var evidence = 0, faintEvidence = 0
+        var hasStationaryBand = false
+        var worstErrorRate = 0.0
+        var totalShifted = 0, totalStationary = 0, totalSamples = 0
+        var shiftedError = 0, stationaryError = 0
+        for band in 0..<8 {
+            let priorMoved = shiftedError, priorStill = stationaryError
+            var stationary = 0, shifted = 0, samples = 0, strongMismatch = 0
+            for y in stride(from: band * overlap / 8, to: (band + 1) * overlap / 8, by: yStep) {
+                let old = (y + max(0, shift)) * width
+                let new = (y + max(0, -shift)) * width
+                for x in stride(from: gutter, to: width - gutter, by: xStep) {
+                    let a = (old + x) * Self.bytesPerPixel
+                    let b = (new + x) * Self.bytesPerPixel
+                    for channel in 0..<3 {
+                        let value = Int(next.pixels[b + channel])
+                        let moved = abs(Int(pixels[a + channel]) - value)
+                        let still = abs(Int(pixels[b + channel]) - value)
+                        shiftedError += moved
+                        stationaryError += still
+                        if moved > 24 { shifted += 1 }
+                        if moved > 32 { strongMismatch += 1 }
+                        if still > 24 { stationary += 1 }
+                    }
+                    samples += 3
+                }
+            }
+            // A small repaint in one band can exceed the normal 2% limit.
+            // Never ignore a large mismatch or a band that clearly stayed fixed.
+            guard shifted * 100 <= samples * 12 else { return nil }
+            if shifted * 50 > samples, shifted > stationary * 2 {
+                guard strongMismatch * 1000 <= samples else { return nil }
+                hasStationaryBand = true
+            }
+            totalShifted += shifted
+            totalStationary += stationary
+            totalSamples += samples
+            if stationary * 100 >= samples, stationary > shifted * 5 { evidence += 1 }
+            // Pale images can move across most bands without any edges
+            // crossing the 24-level threshold. Count only decisive local wins.
+            let stillError = stationaryError - priorStill
+            if stillError * 10 >= samples, stillError > (shiftedError - priorMoved) * 8 {
+                faintEvidence += 1
+            }
+            worstErrorRate = max(worstErrorRate, Double(shifted) / Double(samples))
+        }
+        // A translucent watermark may stay fixed over moving content.
+        if faintEvidence >= 4, worstErrorRate <= 0.10, shiftedError <= totalSamples,
+           stationaryError * 2 > shiftedError * 3 { return 1 - worstErrorRate }
+
+        guard !hasStationaryBand else { return nil }
+        if evidence >= 4, worstErrorRate <= 0.02 { return 1 - worstErrorRate }
+        // Sparse chat text needs positive evidence in multiple bands and a
+        // stronger whole-frame win over the stationary hypothesis.
+        if evidence >= 2, worstErrorRate <= 0.06, totalShifted * 100 <= totalSamples,
+           totalStationary > totalShifted * 8 { return 1 - worstErrorRate }
+
+        // Dense text can repaint many antialiased edges by a few shades.
+        // Require broad support and low absolute error before trusting the step.
+        guard evidence >= 3, shiftedError <= totalSamples * 2,
+              stationaryError > shiftedError * 8 else { return nil }
+        return 1 - worstErrorRate
+    }
+
     func hasSamePixels(as otherFrame: PixelFrame) -> Bool {
         guard width == otherFrame.width,
               height == otherFrame.height else {
             return false
         }
 
+        if pixels == otherFrame.pixels { return true }
         return Self.regionsAreNearlyIdentical(
             pixels,
             startRow: 0,
@@ -610,13 +939,14 @@ private struct PixelFrame {
             max(1, nextFrame.height / 20)
         )
 
+        // Only the first viewport of the canvas can participate in a prepend.
         let candidateOverlaps = prioritizedOverlaps(
             previousPixels: nextFrame.pixels,
             previousStartRow: nextFrame.height - maximumOverlap,
             previousHeight: maximumOverlap,
             nextPixels: previousPixels,
             nextStartRow: contentStartRow,
-            nextHeight: contentHeight,
+            nextHeight: maximumOverlap,
             width: previousWidth,
             minimumOverlap: minimumOverlap,
             maximumOverlap: maximumOverlap,
@@ -745,24 +1075,23 @@ private struct PixelFrame {
         }
 
         let bytesPerRow = width * bytesPerPixel
-        return (0..<rowCount).map { relativeRow in
-            let rowStart = (startRow + relativeRow) * bytesPerRow
-            var red = 0
-            var green = 0
-            var blue = 0
-            var alpha = 0
-            for pixelOffset in stride(from: rowStart, to: rowStart + bytesPerRow, by: bytesPerPixel) {
-                red += Int(pixels[pixelOffset])
-                green += Int(pixels[pixelOffset + 1])
-                blue += Int(pixels[pixelOffset + 2])
-                alpha += Int(pixels[pixelOffset + 3])
+        return pixels.withUnsafeBufferPointer { buffer in
+            (0..<rowCount).map { relativeRow in
+                let rowStart = (startRow + relativeRow) * bytesPerRow
+                var sum = SIMD4<UInt64>.zero
+                // Four independent channel sums. Each is bounded by 255 × image width.
+                for column in 0..<width {
+                    let offset = rowStart + column * bytesPerPixel
+                    sum &+= SIMD4(UInt64(buffer[offset]), UInt64(buffer[offset + 1]),
+                                  UInt64(buffer[offset + 2]), UInt64(buffer[offset + 3]))
+                }
+                return RowSignature(
+                    red: Int(sum.x) / width,
+                    green: Int(sum.y) / width,
+                    blue: Int(sum.z) / width,
+                    alpha: Int(sum.w) / width
+                )
             }
-            return RowSignature(
-                red: red / width,
-                green: green / width,
-                blue: blue / width,
-                alpha: alpha / width
-            )
         }
     }
 
@@ -855,22 +1184,22 @@ private struct PixelFrame {
         )
     }
 
-    static func recentRows(
+    static func containedRow(
         in previousPixels: [UInt8],
         width: Int,
         height: Int,
-        contain otherFrame: PixelFrame
-    ) -> Bool {
+        matching otherFrame: PixelFrame
+    ) -> Int? {
         guard width == otherFrame.width,
               otherFrame.height <= height else {
-            return false
+            return nil
         }
 
         let searchHeight = min(height, otherFrame.height * 3)
         let firstSearchRow = height - searchHeight
         let maximumStartRow = height - otherFrame.height
         guard firstSearchRow <= maximumStartRow else {
-            return false
+            return nil
         }
 
         for startRow in firstSearchRow...maximumStartRow {
@@ -909,11 +1238,11 @@ private struct PixelFrame {
                 maximumAverageDifference: Self.maximumAverageContainedChannelDifference,
                 maximumChangedPixelFraction: Self.maximumContainedFrameChangedPixelFraction
             ) {
-                return true
+                return startRow
             }
         }
 
-        return false
+        return nil
     }
 
     func pixels(fromRow firstRow: Int) -> [UInt8] {
@@ -991,6 +1320,10 @@ private struct PixelFrame {
             return .infinity
         }
 
+        if firstPixels[startOffset..<(startOffset + byteCount)]
+            .elementsEqual(secondPixels[otherStartOffset..<(otherStartOffset + byteCount)]) {
+            return 0
+        }
         var totalDifference = 0
         for offset in 0..<byteCount {
             totalDifference += abs(Int(firstPixels[startOffset + offset]) - Int(secondPixels[otherStartOffset + offset]))
@@ -1107,75 +1440,16 @@ private struct PixelFrame {
     private static let maximumDetailedOverlapCandidates = 8
 }
 
-private struct PixelFrameFingerprint {
-    private static let sampleColumns = 32
-    private static let sampleRows = 32
-    private static let maximumAverageDifference: Double = 3
-    private static let maximumChangedSampleFraction: Double = 0.05
-    private static let meaningfulDifference = 12
-
+// A regular sampling grid can land entirely between lines of text.
+// Hash every row for history, leaving near-duplicate checks to containedRow.
+private struct PixelFrameFingerprint: Equatable {
     let width: Int
-    let height: Int
-    let samples: [UInt8]
+    let digest: Int
 
     init(_ frame: PixelFrame) {
         width = frame.width
-        height = frame.height
-        guard frame.width > 0,
-              frame.height > 0 else {
-            samples = []
-            return
-        }
-
-        let columnCount = min(Self.sampleColumns, frame.width)
-        let rowCount = min(Self.sampleRows, frame.height)
-        var samples: [UInt8] = []
-        samples.reserveCapacity(columnCount * rowCount * PixelFrame.bytesPerPixel)
-        for sampleRow in 0..<rowCount {
-            let row = min(frame.height - 1, sampleRow * frame.height / rowCount)
-            for sampleColumn in 0..<columnCount {
-                let column = min(frame.width - 1, sampleColumn * frame.width / columnCount)
-                let offset = (row * frame.width + column) * PixelFrame.bytesPerPixel
-                samples.append(contentsOf: frame.pixels[offset..<(offset + PixelFrame.bytesPerPixel)])
-            }
-        }
-        self.samples = samples
-    }
-
-    func matches(_ other: PixelFrameFingerprint) -> Bool {
-        guard width == other.width,
-              height == other.height,
-              samples.count == other.samples.count,
-              !samples.isEmpty else {
-            return false
-        }
-
-        let maximumTotalDifference = Int(
-            Self.maximumAverageDifference * Double(samples.count)
-        )
-        let samplePixelCount = samples.count / PixelFrame.bytesPerPixel
-        let maximumChangedSampleCount = Int(
-            Double(samplePixelCount) * Self.maximumChangedSampleFraction
-        )
-        var totalDifference = 0
-        var changedSampleCount = 0
-        for offset in stride(from: 0, to: samples.count, by: PixelFrame.bytesPerPixel) {
-            var hasMeaningfulDifference = false
-            for channel in 0..<PixelFrame.bytesPerPixel {
-                let difference = abs(Int(samples[offset + channel]) - Int(other.samples[offset + channel]))
-                totalDifference += difference
-                hasMeaningfulDifference = hasMeaningfulDifference || difference > Self.meaningfulDifference
-            }
-            if totalDifference > maximumTotalDifference {
-                return false
-            }
-            if hasMeaningfulDifference {
-                changedSampleCount += 1
-                if changedSampleCount > maximumChangedSampleCount {
-                    return false
-                }
-            }
-        }
-        return true
+        var hasher = Hasher()
+        frame.pixels.withUnsafeBytes { hasher.combine(bytes: $0) }
+        digest = hasher.finalize()
     }
 }

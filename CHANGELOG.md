@@ -2,6 +2,67 @@
 
 ## Unreleased
 
+- Keep the scrolling screenshot preview close to the selection as the image grows taller and narrower.
+
+- Keep the recording setup toolbar below the selection when switching from a screenshot. Both toolbars use the same placement near screen edges.
+
+- Click MP4 or GIF in the recording toolbar to switch formats directly. With toolbar labels enabled, the button shows a Format caption. Otherwise, hover to see which format comes next.
+
+- Avoid asking you to scroll back when manual scrolling stops and the same unmatched frame is sampled again. Reduce false matches when jumping between distant rows in a list.
+
+- Show scrolling capture guidance in a dark toast centered above the selection, clear of the toolbar.
+
+- Reduce unexpected stops when scrolling back up through faint images in short selections.
+
+- Fix stalls and repeated rows when capturing short lists such as WeChat conversations.
+
+- Click the direction arrow once to reverse automatic scrolling. Returning through captured content now tolerates small differences in scroll distance and localized rendering changes in chat text.
+- Hide redundant tooltips on buttons with captions in the capture toolbar, scrolling screenshots and recording setup.
+
+- Show a compact, labeled Auto Scroll, Pause or Resume button inside the scrolling screenshot selection, even when toolbar labels are hidden.
+
+- Pause quietly at the end of a scrolling screenshot and skip previously captured rows when scrolling back manually. Retry brief window obstructions and failed captures before asking for help. Shorter hints explain when to retry, scroll manually or finish.
+
+- Capture manual scrolling continuously and refresh the preview up to five times a second. Scrolling screenshots require a selection at least 80 pt tall. Automatic scrolling adjusts to selection height and stitching speed, ramps up after direction changes and tops out at 120 pt/s. It no longer scrolls backward to retry a missed match. Brief hints disappear on their own.
+
+- Keep scrolling automatically when reversing direction through captured content. Only newly revealed rows extend the screenshot.
+
+- Retry window detection when the selection overlay briefly blocks the first automatic scroll. Resume can now recover the original target.
+
+- Fix automatic scrolling in Feishu and other apps with click-through windows above their content.
+
+- Keep scrolling screenshots moving through temporary list animations. Verify small automatic steps against the image and retry uncertain matches before pausing.
+
+- Click a highlighted scroll area to capture a detected list. Manual region selection remains available.
+
+- Retry auto-scroll with a standard mouse wheel step when a list does not respond to pixel scrolling.
+
+- Show labels below scrolling screenshot controls when Show Button Labels is enabled in Capture Toolbar settings.
+
+- Use a checkmark for Finish in the scrolling toolbar. Place Play and Pause inside the selection when space allows, keeping them out of the saved image. A separate arrow shows the current direction.
+
+- Start and resume auto-scroll with the pointer outside the selection. Wheel events target the original window at the center of the crop.
+
+- Keep the scrolling preview and toolbar above the dimmed background. Highlight the full Finish button, explain missing auto-scroll permission and retry once if the page does not move at startup.
+
+- Clear click and keyboard hints on pause and report disk space errors during recording.
+
+- Choose MP4 or GIF from the toolbar. Set an optional countdown, GIF resolution, cursor visibility and click highlighting in Recording settings. Cancel preparation before the first frame.
+
+- Pause or resume from the recording controls or menu bar. Confirm before restarting or discarding. See a preview while the file finishes and keep usable footage after interruptions.
+
+- Copy recordings to history in the background and preserve existing files when save names collide.
+
+- Stream GIFs at up to 15 fps and encode only changed areas. Reuse recording overlay buffers.
+
+- Reduce peak memory while scrolling in either direction and exporting long screenshots as PNG.
+
+- Start scrolling captures directly after selection. Auto-scroll takes small steps in either direction and waits for each frame to finish processing. Turn it off in Capture Toolbar settings to start manually.
+- Ignore small local animations on stationary lists, target the selected display and region, capture the last visible content on Finish, and keep previous progress available after a capture error.
+- Match scrolling controls to the capture toolbar, separate guidance from controls, and show the whole stitched image without a dark backdrop.
+
+- Keep scrolling through regularly spaced text, retain fixed headers and taller footers once, and generate the live preview from the same pixels as the final capture.
+
 - Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.
 
 - Name new release branches with the full version, such as `release/1.0.0`. Delete website release branches after verifying the merge and published tag.

@@ -16,7 +16,9 @@ final class HUDIconButton: NSButton {
             updatePrimaryAppearance()
         }
     }
-    var isFormatToggle = false
+    private(set) var formatView: NSTextField?
+    var hoverFrameForTesting: CGRect { hoverLayer.frame }
+    private var inlineCornerRadius: CGFloat?
     private let hoverLayer = CALayer()
     private let primaryLayer = CALayer()
     private let slashLayer = CAShapeLayer()
@@ -52,12 +54,47 @@ final class HUDIconButton: NSButton {
 
     func configureIcon(caption text: String?, language: ResolvedAppLanguage) {
         installIcon(offset: text == nil ? 0 : -5.5)
-        guard let text else { return }
+        if let text { installCaption(text, language: language) }
+    }
+
+    func configureRecordingFormat(_ format: String, caption: String?, language: ResolvedAppLanguage) {
+        image = nil
+        imagePosition = .noImage
+        let value = NSTextField(labelWithString: format)
+        value.font = .monospacedSystemFont(ofSize: 12, weight: .bold)
+        value.alignment = .center
+        addContent(value, offset: caption == nil ? 0 : -5.5)
+        formatView = value
+        if let caption { installCaption(caption, language: language) }
+    }
+
+    private func installCaption(_ text: String, language: ResolvedAppLanguage) {
         let caption = NSTextField(labelWithString: text)
         caption.font = .systemFont(ofSize: 8, weight: .regular, width: language == .en ? .condensed : .standard)
         caption.alignment = .center
         addContent(caption, offset: 10)
         captionView = caption
+    }
+
+    func configureInlineCaption(_ text: String, cornerRadius: CGFloat) {
+        guard let image else { return }
+        inlineCornerRadius = cornerRadius
+        let icon = NSImageView(image: image)
+        icon.symbolConfiguration = symbolConfiguration
+        self.image = nil
+        let label = NSTextField(labelWithString: text)
+        label.font = .systemFont(ofSize: 13, weight: .medium)
+        let row = NSStackView(views: [icon, label])
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 6
+        icon.widthAnchor.constraint(equalToConstant: 14).isActive = true
+        icon.setAccessibilityElement(false)
+        label.setAccessibilityElement(false)
+        addContent(row, offset: 0)
+        preferredHUDWidth = ceil(row.fittingSize.width) + 2 * 12
+        iconView = icon
+        captionView = label
     }
 
     func installIcon(offset: CGFloat = 0) {
@@ -81,7 +118,7 @@ final class HUDIconButton: NSButton {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let hit = super.hitTest(point) else { return nil }
-        return iconView == nil ? hit : self
+        return iconView == nil && formatView == nil ? hit : self
     }
 
     init(
@@ -141,8 +178,15 @@ final class HUDIconButton: NSButton {
             primaryLayer.cornerCurve = captionView == nil ? .continuous : .circular
             primaryLayer.frame = captionView == nil ? bounds.insetBy(dx: 4, dy: 5) : circle
         }
-        hoverLayer.cornerRadius = diameter / 2
-        hoverLayer.frame = circle
+        if let inlineCornerRadius {
+            hoverLayer.cornerRadius = inlineCornerRadius
+            hoverLayer.frame = bounds
+        } else {
+            hoverLayer.cornerRadius = diameter / 2
+            hoverLayer.frame = imagePosition == .imageLeading && !title.isEmpty
+                ? bounds.insetBy(dx: 2, dy: (bounds.height - diameter) / 2)
+                : circle
+        }
         slashLayer.frame = CGRect(
             x: bounds.midX - 11,
             y: (iconView?.frame.midY ?? bounds.midY) - 11,

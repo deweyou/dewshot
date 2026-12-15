@@ -126,6 +126,41 @@ struct AppStrings {
         captureHistoryTitle
     }
 
+    var recordingSettings: String { language == .zhHans ? "录屏" : "Recording" }
+    var preparingRecording: String { language == .zhHans ? "准备录制…" : "Preparing…" }
+    func recordingStartsIn(_ seconds: Int) -> String {
+        language == .zhHans ? "\(seconds) 秒后开始录制" : "Starting in \(seconds)s"
+    }
+
+    var recordingCountdown: String { language == .zhHans ? "开始倒计时" : "Start countdown" }
+    var recordingCursor: String { language == .zhHans ? "显示鼠标指针" : "Show cursor" }
+    var recordingClicks: String { language == .zhHans ? "高亮鼠标点击" : "Highlight clicks" }
+    var recordingGIFSize: String { language == .zhHans ? "GIF 分辨率" : "GIF resolution" }
+    var recordingFormatCaption: String { language == .zhHans ? "格式" : "Format" }
+
+    func switchRecordingFormatHint(to format: String) -> String {
+        language == .zhHans ? "切换为 \(format)" : "Switch to \(format)"
+    }
+    func countdownLabel(_ seconds: Int) -> String {
+        if seconds == 0 { return language == .zhHans ? "关闭" : "Off" }
+        return language == .zhHans ? "\(seconds) 秒" : "\(seconds) seconds"
+    }
+    func gifScaleLabel(_ percent: Int) -> String {
+        if percent == 100 { return language == .zhHans ? "原始尺寸" : "Original size" }
+        return "\(percent)%"
+    }
+
+    var pauseRecording: String { language == .zhHans ? "暂停录制" : "Pause Recording" }
+    var resumeRecording: String { language == .zhHans ? "继续录制" : "Resume Recording" }
+    var restartRecording: String { language == .zhHans ? "重新开始" : "Restart Recording" }
+    var discardRecording: String { language == .zhHans ? "删除录制" : "Discard Recording" }
+    var confirmRestart: String { language == .zhHans ? "确认重录" : "Restart?" }
+    var confirmDiscard: String { language == .zhHans ? "确认删除" : "Discard?" }
+    var processingRecording: String { language == .zhHans ? "正在处理录制…" : "Finishing recording…" }
+    var interruptedRecording: String { language == .zhHans ? "录屏已中断" : "Recording interrupted" }
+    var keepPartialRecording: String { language == .zhHans ? "保留已录内容" : "Keep Recording" }
+    var recordingDiskFull: String { language == .zhHans ? "磁盘空间不足，请腾出空间后再试。" : "Free up disk space and try again." }
+
     var menuStopRecording: String {
         switch language {
         case .zhHans: "停止录制"
@@ -384,8 +419,8 @@ struct AppStrings {
 
     var autoScrollPermissionMessage: String {
         switch language {
-        case .zhHans: "自动滚动需要辅助功能权限。也可以手动继续。"
-        case .en: "Auto-scroll needs Accessibility permission. You can still scroll manually."
+        case .zhHans: "开启辅助功能权限以自动滚动"
+        case .en: "Allow Accessibility to auto-scroll."
         }
     }
 

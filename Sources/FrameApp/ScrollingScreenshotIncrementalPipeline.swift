@@ -1,15 +1,18 @@
 import AppKit
 import FrameCore
+import ImageIO
 
 struct ScrollingScreenshotProcessingFrame: @unchecked Sendable {
     let image: CGImage
     let scale: CGFloat
     let rect: CGRect
+    var expectedPixelShift: Int? = nil
 }
 
 struct ScrollingScreenshotProcessedSample: @unchecked Sendable {
     let progress: ScrollingScreenshotIngestResult
     let previewImage: NSImage?
+    var repeatedMismatch = false
 }
 
 protocol ScrollingScreenshotIncrementalProcessing: AnyObject, Sendable {
@@ -19,27 +22,25 @@ protocol ScrollingScreenshotIncrementalProcessing: AnyObject, Sendable {
 
 final class ScrollingScreenshotIncrementalPipeline: ScrollingScreenshotIncrementalProcessing, @unchecked Sendable {
     private let previewMaximumPixelWidth: Int
+    private let previewMaximumPixelHeight = 640
     private let fullResolutionAccumulator: ScrollingScreenshotAccumulator
-    private let previewConfiguration: ScrollingScreenshotAccumulatorConfiguration
-    private var previewAccumulator: ScrollingScreenshotAccumulator
     private var firstFrameScale: CGFloat?
+    private var lastPreview: NSImage?
+    private var previewDirty = false
+    private var nextPreviewTime: TimeInterval = 0
+    private let uptime: @Sendable () -> TimeInterval
     private var selectionRect: CGRect?
+    private var lastMismatch: MismatchSample?
 
     init(
         previewMaximumPixelWidth: Int = 440,
-        fullResolutionConfiguration: ScrollingScreenshotAccumulatorConfiguration = .init(),
-        previewConfiguration: ScrollingScreenshotAccumulatorConfiguration = .init(
-            maximumCanvasBytes: 64 * 1_024 * 1_024,
-            maximumHistoricalFingerprints: 256
-        )
+        uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        fullResolutionConfiguration: ScrollingScreenshotAccumulatorConfiguration = .init()
     ) {
+        self.uptime = uptime
         self.previewMaximumPixelWidth = max(1, previewMaximumPixelWidth)
-        self.previewConfiguration = previewConfiguration
         fullResolutionAccumulator = ScrollingScreenshotAccumulator(
             configuration: fullResolutionConfiguration
-        )
-        previewAccumulator = ScrollingScreenshotAccumulator(
-            configuration: previewConfiguration
         )
     }
 
@@ -50,19 +51,32 @@ final class ScrollingScreenshotIncrementalPipeline: ScrollingScreenshotIncrement
         }
 
         let progress = try fullResolutionAccumulator.ingest(
-            ScrollingScreenshotFrame(image: frame.image, scale: frame.scale)
+            ScrollingScreenshotFrame(image: frame.image, scale: frame.scale), expectedPixelShift: frame.expectedPixelShift
         )
-        guard progress.state == .initialized || progress.state == .appended else {
-            return ScrollingScreenshotProcessedSample(progress: progress, previewImage: nil)
+        let mismatch = progress.state == .unreliableOverlap ? MismatchSample(frame.image) : nil
+        let repeated = mismatch.map { $0.isSimilar(to: lastMismatch) } ?? false
+        if !repeated { lastMismatch = mismatch }
+
+        if progress.state == .initialized || progress.state == .appended { previewDirty = true }
+        let now = uptime()
+        var preview: NSImage?
+        if previewDirty, now >= nextPreviewTime {
+            nextPreviewTime = now + 0.2
+            refreshPreview()
+            preview = lastPreview
         }
-
-        let previewImage = (try? updatePreviewAccumulator(with: frame.image))
-            ?? (try? rebuildPreviewFromAcceptedCanvas())
-
         return ScrollingScreenshotProcessedSample(
-            progress: progress,
-            previewImage: previewImage
+            progress: progress, previewImage: preview, repeatedMismatch: repeated
         )
+    }
+
+    private func refreshPreview() {
+        let previewImage = try? fullResolutionAccumulator.makePreview(
+            maximumWidth: previewMaximumPixelWidth, maximumHeight: previewMaximumPixelHeight
+        )
+
+        lastPreview = previewImage.map { NSImage(cgImage: $0, size: CGSize(width: $0.width, height: $0.height)) }
+        previewDirty = false
     }
 
     func finish(outputID: UUID) throws -> CapturedScreenshot {
@@ -71,86 +85,71 @@ final class ScrollingScreenshotIncrementalPipeline: ScrollingScreenshotIncrement
             throw ScrollingScreenshotStitchingError.insufficientFrames
         }
 
-        let stitchedImage = try fullResolutionAccumulator.makeImage()
+        if previewDirty { refreshPreview() }
+        var cardPreview = lastPreview
+        if lastPreview == nil || lastPreview?.size.height == CGFloat(previewMaximumPixelHeight),
+           let card = try? fullResolutionAccumulator.makeCardPreview(maximumWidth: previewMaximumPixelWidth),
+           CGFloat(card.width) > (lastPreview?.size.width ?? 0) {
+            cardPreview = NSImage(cgImage: card, size: CGSize(width: card.width, height: card.height))
+        }
+        let pngData = try fullResolutionAccumulator.makePNGData()
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithData(pngData as CFData, options),
+              let stitchedImage = CGImageSourceCreateImageAtIndex(source, 0, options) else {
+            throw ScrollingScreenshotStitchingError.outputEncodingFailed
+        }
         let imageSize = CGSize(
             width: CGFloat(stitchedImage.width) / firstFrameScale,
             height: CGFloat(stitchedImage.height) / firstFrameScale
         )
         let image = NSImage(cgImage: stitchedImage, size: imageSize)
-        let bitmapRepresentation = NSBitmapImageRep(cgImage: stitchedImage)
-        guard let pngData = bitmapRepresentation.representation(
-            using: .png,
-            properties: [:]
-        ) else {
-            throw ScrollingScreenshotStitchingError.outputEncodingFailed
-        }
-
         return CapturedScreenshot(
             id: outputID,
             pngData: pngData,
             image: image,
-            rect: CGRect(origin: selectionRect.origin, size: imageSize)
+            rect: CGRect(origin: selectionRect.origin, size: imageSize),
+            scrollingPreview: cardPreview
         )
     }
+}
 
-    private func downsampleForPreview(_ image: CGImage) throws -> CGImage {
-        let scale = min(
-            1,
-            CGFloat(previewMaximumPixelWidth) / CGFloat(max(image.width, 1))
-        )
-        guard scale < 1 else {
-            return image
-        }
+// Only rejected frames need a comparison. Keep a small sample on the stitching
+// queue, separate from the accepted canvas used for matching and export.
+private struct MismatchSample {
+    private static let width = 48
+    private static let height = 32
+    private let pixels: [UInt8]
 
-        let width = max(1, Int((CGFloat(image.width) * scale).rounded()))
-        let height = max(1, Int((CGFloat(image.height) * scale).rounded()))
+    init?(_ image: CGImage) {
+        let width = Self.width, height = Self.height
         guard let context = CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: width * 4,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else {
-            throw ScrollingScreenshotStitchingError.outputEncodingFailed
-        }
-        context.interpolationQuality = .medium
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ), let data = context.data else { return nil }
+        context.interpolationQuality = .none
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        guard let downsampledImage = context.makeImage() else {
-            throw ScrollingScreenshotStitchingError.outputEncodingFailed
-        }
-        return downsampledImage
+        pixels = Array(UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: width * height * 4))
     }
 
-    private func updatePreviewAccumulator(with image: CGImage) throws -> NSImage? {
-        let previewFrameImage = try downsampleForPreview(image)
-        let previewProgress = try previewAccumulator.ingest(
-            ScrollingScreenshotFrame(image: previewFrameImage, scale: 1)
-        )
-        guard previewProgress.state == .initialized || previewProgress.state == .appended else {
-            return nil
+    func isSimilar(to prior: Self?) -> Bool {
+        guard let prior else { return false }
+        // Ignore scrollbar gutters, small repaints and minor color changes.
+        var firstChangedRow: Int?
+        for y in 0..<Self.height {
+            var changed = 0
+            for x in 2..<(Self.width - 2) {
+                let offset = (y * Self.width + x) * 4
+                if (offset..<(offset + 3)).contains(where: { abs(Int(pixels[$0]) - Int(prior.pixels[$0])) > 16 }) {
+                    changed += 1
+                }
+            }
+            guard changed >= 3 else { continue }
+            if let firstChangedRow {
+                if y - firstChangedRow >= Self.height / 4 { return false }
+            } else {
+                firstChangedRow = y
+            }
         }
-
-        let stitchedPreview = try previewAccumulator.makeImage()
-        return NSImage(
-            cgImage: stitchedPreview,
-            size: CGSize(width: stitchedPreview.width, height: stitchedPreview.height)
-        )
-    }
-
-    private func rebuildPreviewFromAcceptedCanvas() throws -> NSImage {
-        let fullResolutionImage = try fullResolutionAccumulator.makeImage()
-        let previewImage = try downsampleForPreview(fullResolutionImage)
-        previewAccumulator = ScrollingScreenshotAccumulator(
-            configuration: previewConfiguration
-        )
-        _ = try previewAccumulator.ingest(
-            ScrollingScreenshotFrame(image: previewImage, scale: 1)
-        )
-        return NSImage(
-            cgImage: previewImage,
-            size: CGSize(width: previewImage.width, height: previewImage.height)
-        )
+        return true
     }
 }

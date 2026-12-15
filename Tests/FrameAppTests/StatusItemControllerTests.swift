@@ -149,6 +149,9 @@ final class StatusItemControllerTests: XCTestCase {
 
         let titles = statusItem.menu?.items.map(\.title) ?? []
         XCTAssertEqual(titles.first, "Stop Recording")
+        XCTAssertEqual(titles[1], "Pause Recording")
+        controller.setRecordingState(.paused)
+        XCTAssertEqual(statusItem.menu?.items[1].title, "Resume Recording")
 
         let stopItem = try XCTUnwrap(statusItem.menu?.items.first)
         NSApp.sendAction(try XCTUnwrap(stopItem.action), to: stopItem.target, from: stopItem)

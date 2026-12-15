@@ -23,8 +23,8 @@ final class ScrollingScreenshotPreviewPanelController: ScrollingScreenshotPrevie
 
     private let screenFrameProvider: (() -> CGRect?)?
     private var panel: NSPanel?
-    private var statusDotView: NSView?
     private var previewImageView: ScrollingScreenshotPreviewImageView?
+    private var previewOnRight = true
     private var status: ScrollingScreenshotPreviewStatus = .waiting
 
     init(screenFrameProvider: (() -> CGRect?)? = nil) {
@@ -47,48 +47,26 @@ final class ScrollingScreenshotPreviewPanelController: ScrollingScreenshotPrevie
             defer: false
         )
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .transient]
-        panel.level = .statusBar
+        panel.level = RecordingBoundaryOverlayController.controlsLevel
         panel.isOpaque = false
         panel.backgroundColor = .clear
-        panel.hasShadow = false
+        panel.hasShadow = true
         panel.isReleasedWhenClosed = false
         panel.ignoresMouseEvents = true
         panel.sharingType = .none
 
         let rootView = NSView(frame: CGRect(origin: .zero, size: layout.size))
-        rootView.wantsLayer = true
-        rootView.layer?.backgroundColor = HUDChromePalette.deepGlassBackgroundColor.cgColor
-        rootView.layer?.borderColor = HUDChromePalette.deepGlassBorderColor.cgColor
-        rootView.layer?.borderWidth = 1
-        rootView.layer?.cornerRadius = 12
-        rootView.layer?.masksToBounds = true
-
-        let statusDotView = NSView()
-        statusDotView.translatesAutoresizingMaskIntoConstraints = false
-        statusDotView.wantsLayer = true
-        statusDotView.layer?.cornerRadius = 4
-
-        let previewImageView = ScrollingScreenshotPreviewImageView()
-        previewImageView.translatesAutoresizingMaskIntoConstraints = false
-
+        let previewImageView = ScrollingScreenshotPreviewImageView(frame: rootView.bounds)
+        previewImageView.wantsLayer = true
+        previewImageView.layer?.borderWidth = 0.5
+        previewImageView.layer?.borderColor = NSColor.separatorColor.cgColor
+        previewImageView.layer?.cornerRadius = 6
+        previewImageView.layer?.masksToBounds = true
         rootView.addSubview(previewImageView)
-        rootView.addSubview(statusDotView)
         panel.contentView = rootView
 
-        NSLayoutConstraint.activate([
-            statusDotView.topAnchor.constraint(equalTo: rootView.topAnchor, constant: 12),
-            statusDotView.trailingAnchor.constraint(equalTo: rootView.trailingAnchor, constant: -12),
-            statusDotView.widthAnchor.constraint(equalToConstant: 8),
-            statusDotView.heightAnchor.constraint(equalToConstant: 8),
-
-            previewImageView.leadingAnchor.constraint(equalTo: rootView.leadingAnchor, constant: 8),
-            previewImageView.trailingAnchor.constraint(equalTo: rootView.trailingAnchor, constant: -8),
-            previewImageView.topAnchor.constraint(equalTo: rootView.topAnchor, constant: 8),
-            previewImageView.bottomAnchor.constraint(equalTo: rootView.bottomAnchor, constant: -8),
-        ])
-
+        previewOnRight = layout.frame.minX >= selectionRect.maxX
         self.panel = panel
-        self.statusDotView = statusDotView
         self.previewImageView = previewImageView
         update(image: nil, status: .waiting)
         panel.setFrame(layout.frame, display: false)
@@ -100,10 +78,13 @@ final class ScrollingScreenshotPreviewPanelController: ScrollingScreenshotPrevie
             return
         }
         self.status = status
-        if let image {
+        if let image, let bounds = panel?.contentView?.bounds {
+            previewImageView?.frame = ScrollingScreenshotPreviewImageView.destinationRect(
+                imageSize: image.size, bounds: bounds, previewOnRight: previewOnRight
+            )
             previewImageView?.image = image
+            panel?.invalidateShadow()
         }
-        statusDotView?.layer?.backgroundColor = Self.statusColor(for: status).cgColor
         previewImageView?.needsDisplay = true
     }
 
@@ -111,7 +92,6 @@ final class ScrollingScreenshotPreviewPanelController: ScrollingScreenshotPrevie
         panel?.orderOut(nil)
         panel?.close()
         panel = nil
-        statusDotView = nil
         previewImageView = nil
         status = .waiting
     }
@@ -157,18 +137,7 @@ final class ScrollingScreenshotPreviewPanelController: ScrollingScreenshotPrevie
         }?.frame ?? NSScreen.main?.frame
     }
 
-    private static func statusColor(for status: ScrollingScreenshotPreviewStatus) -> NSColor {
-        switch status {
-        case .waiting:
-            NSColor.white.withAlphaComponent(0.55)
-        case .capturing:
-            .systemGreen
-        case .noNewContent:
-            .systemOrange
-        case .unreliableOverlap:
-            .systemRed
-        }
-    }
+    var panelLevelForTesting: NSWindow.Level? { panel?.level }
 
     func panelSizeForTesting() -> CGSize? {
         panel?.frame.size
@@ -186,14 +155,9 @@ final class ScrollingScreenshotPreviewPanelController: ScrollingScreenshotPrevie
         status
     }
 
-    func visibleFramesForTesting() -> (status: CGRect, preview: CGRect, panel: CGRect)? {
-        guard let statusDotView,
-              let previewImageView,
-              let contentView = panel?.contentView else {
-            return nil
-        }
-        contentView.layoutSubtreeIfNeeded()
-        return (statusDotView.frame, previewImageView.frame, contentView.bounds)
+    func visibleFramesForTesting() -> (preview: CGRect, panel: CGRect)? {
+        guard let previewImageView, let contentView = panel?.contentView else { return nil }
+        return (previewImageView.frame, contentView.bounds)
     }
 
     private static let preferredSize = CGSize(width: 220, height: 320)
@@ -209,8 +173,6 @@ final class ScrollingScreenshotPreviewImageView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        NSColor.black.withAlphaComponent(0.24).setFill()
-        bounds.fill()
         guard let image,
               image.size.width > 0,
               image.size.height > 0
@@ -219,7 +181,7 @@ final class ScrollingScreenshotPreviewImageView: NSView {
         }
 
         image.draw(
-            in: Self.destinationRect(imageSize: image.size, bounds: bounds),
+            in: bounds,
             from: CGRect(origin: .zero, size: image.size),
             operation: .sourceOver,
             fraction: 1,
@@ -228,15 +190,15 @@ final class ScrollingScreenshotPreviewImageView: NSView {
         )
     }
 
-    static func destinationRect(imageSize: CGSize, bounds: CGRect) -> CGRect {
+    static func destinationRect(imageSize: CGSize, bounds: CGRect, previewOnRight: Bool) -> CGRect {
         guard imageSize.width > 0, imageSize.height > 0, bounds.height > 0 else {
             return .zero
         }
-        let scale = bounds.height / imageSize.height
-        let scaledSize = CGSize(width: imageSize.width * scale, height: bounds.height)
+        let scale = min(bounds.width / imageSize.width, bounds.height / imageSize.height)
+        let scaledSize = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
         return CGRect(
-            x: bounds.midX - scaledSize.width / 2,
-            y: bounds.minY,
+            x: previewOnRight ? bounds.minX : bounds.maxX - scaledSize.width,
+            y: bounds.midY - scaledSize.height / 2,
             width: scaledSize.width,
             height: scaledSize.height
         )

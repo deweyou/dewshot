@@ -2,6 +2,7 @@ import AVFoundation
 import AppKit
 import FrameCore
 import ImageIO
+import OSLog
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -35,6 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hasScreenRecordingAccess: () -> Bool
     private let showMissingScreenRecordingPermission: (() -> Void)?
     private let playInvalidActionFeedback: () -> Void
+    enum InterruptionChoice { case keep, restart, discard }
+    var interruptionChoice: ((String) -> InterruptionChoice)?
     private let activeRecordingHUDPanelController = ActiveRecordingHUDPanelController()
     private let recordingBoundaryOverlayController = RecordingBoundaryOverlayController()
     private let settingsWindowController = SettingsWindowController()
@@ -51,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var activeRecordingClock: RecordingElapsedClock?
     private var activeRecordingElapsedTimer: Timer?
     private var activeRecordingQuickAccessAnchor: CGRect?
+    private let preparationPanel = RecordingPreparationPanel()
     private var pendingRecordingStartTask: Task<Void, Never>?
     private var isStoppingActiveRecording = false
     private var isCapturingFullScreen = false
@@ -92,6 +96,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         strings = AppStrings.current()
         WebsiteUpdater.shared.isCaptureBusy = { [weak self] in self?.isCaptureFlowBusy ?? false }
         AppTelemetry.resetDevelopmentConsentOnLaunch(bundleID: Bundle.main.bundleIdentifier, defaults: .standard)
+        if launchMode.isDevelopment && launchMode.usesGlobalShortcuts {
+            Logger(subsystem: "dev.deweyou.dewshot.dev", category: "DevSession").notice(
+                "Auto-scroll enabled=\(SettingsStore.automaticScrolling(), privacy: .public) postAccess=\(AccessibilityPermission.hasAccess, privacy: .public)"
+            )
+        }
         AppTelemetry.refresh()
         SettingsStore.appTheme().apply(to: NSApp)
         try? captureHistoryStore.cleanup()
@@ -148,6 +157,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onSettings: { [weak self] in
                 self?.onSettings()
+            },
+            onToggleRecording: { [weak self] in
+                guard let self, !self.activeRecordingHUDPanelController.isConfirming else { return }
+                self.setRecordingPaused(self.activeRecordingSession?.state != .paused)
             },
             onStopRecording: { [weak self] in
                 self?.stopActiveRecording()
@@ -391,6 +404,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activeRecordingSession.recordKeyboardHint(recordingHintLabel(for: shortcut))
     }
 
+    private func scrollFinalizeFields(mode: String) -> [String: String] {
+        var fields = scrollingScreenshotSessionController.scrollingDiagnostics
+        fields["kind"] = "scrolling"
+        fields["scroll_mode"] = mode
+        return fields
+    }
+
     private func startScrollingScreenshot(selection: SelectionCapture, anchor: CGRect?) {
         var latestPreview: CapturedScreenshot?
         var pendingPreview: CapturedScreenshot?
@@ -440,7 +460,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.showQuickAccess(for: screenshot, anchor: anchor, canAutoDismiss: copied || stored)
                 }
                 pendingPreview = nil
-                AppTelemetry.capture(.scrollFinalize, since: finishStart, fields: ["kind": "scrolling", "scroll_mode": scrollMode])
+                AppTelemetry.capture(.scrollFinalize, since: finishStart, fields: self.scrollFinalizeFields(mode: scrollMode))
                 NSLog("DewShot 已完成滚动长截图：rect=\(screenshot.rect.debugDescription)")
             },
             onCancel: { [weak self] in
@@ -476,7 +496,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.endQuickAccessLifecycle(for: pendingPreview)
                 }
                 self.quickAccessPanelController.restoreTemporarilyHiddenPreviews()
-                AppTelemetry.capture(.scrollFinalize, since: finishStart, fields: ["kind": "scrolling", "scroll_mode": scrollMode], failed: true)
+                AppTelemetry.capture(.scrollFinalize, since: finishStart, fields: self.scrollFinalizeFields(mode: scrollMode), failed: true)
                 self.showScrollingScreenshotFailedAlert(error)
             }
         )
@@ -634,46 +654,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlayWindow: SelectionOverlayWindow?,
         anchor: CGRect?
     ) {
-        let preparationStart = ContinuousClock.now
         activeRecordingQuickAccessAnchor = anchor
-        recordingBoundaryOverlayController.show(rect: selection.rect, preparationState: .loading)
-        if overlayWindow != nil {
-            selectionOverlayController.dismissSelectionForRecording()
+        recordingBoundaryOverlayController.show(rect: selection.rect)
+        if overlayWindow != nil { selectionOverlayController.dismissSelectionForRecording() }
+        let countdown = SettingsStore.recordingCountdown()
+        preparationPanel.show(in: selection.rect, strings: strings) { [weak self] in
+            self?.pendingRecordingStartTask?.cancel()
+            self?.preparationPanel.close()
+            self?.recordingBoundaryOverlayController.close()
         }
-
-        pendingRecordingStartTask = Task { @MainActor [weak self, weak overlayWindow] in
-            try? await Task.sleep(nanoseconds: 250_000_000)
-            guard let self, !Task.isCancelled else {
-                return
+        pendingRecordingStartTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer {
+                self.pendingRecordingStartTask = nil
+                self.preparationPanel.close()
+                if self.activeRecordingSession == nil {
+                    self.quickAccessPanelController.setPreviewRestorationSuppressed(false)
+                    self.quickAccessPanelController.restoreTemporarilyHiddenPreviews()
+                    self.recordingBoundaryOverlayController.close()
+                }
             }
-            self.pendingRecordingStartTask = nil
-            self.recordingBoundaryOverlayController.updatePreparationState(nil)
-            beginRecordingNow(
-                preparationStart: preparationStart,
-                selection: selection,
-                options: options,
-                overlayWindow: overlayWindow,
-                anchor: anchor
-            )
-        }
-    }
-
-    private func beginRecordingNow(
-        preparationStart: ContinuousClock.Instant = .now,
-        selection: SelectionCapture,
-        options: RecordingOptions,
-        overlayWindow: SelectionOverlayWindow?,
-        anchor: CGRect?
-    ) {
-        Task { @MainActor [weak self] in
-            guard let self else {
-                return
+            for remaining in stride(from: countdown, to: 0, by: -1) {
+                self.preparationPanel.update(self.strings.recordingStartsIn(remaining))
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
-
+            let preparationStart = ContinuousClock.now
+            self.preparationPanel.update(self.strings.preparingRecording)
             do {
+                try Task.checkCancellation()
                 let session = try await self.recordingService.startRecording(
                     RecordingRequest(selection: selection, options: options)
                 )
+                if Task.isCancelled {
+                    await session.cancel()
+                    return
+                }
+                self.preparationPanel.close()
                 let startedAt = Date()
                 self.activeRecordingSession = session
                 self.activeRecordingSelection = selection
@@ -687,6 +703,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     near: selection.rect,
                     elapsed: 0,
                     isPaused: false,
+                    pauseChange: { [weak self] in self?.setRecordingPaused($0) },
                     stop: { [weak self] in
                         self?.stopActiveRecording()
                     },
@@ -703,6 +720,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 AppTelemetry.capture(.recordingStart, since: preparationStart, fields: ["format": options.format.rawValue])
                 NSLog("DewShot 已开始录屏：rect=\(selection.rect.debugDescription), format=\(options.format.rawValue)")
             } catch {
+                guard !Task.isCancelled else { return }
+                self.preparationPanel.close()
                 AppTelemetry.capture(.recordingStart, since: preparationStart, fields: ["format": options.format.rawValue], failed: true)
                 self.quickAccessPanelController.setPreviewRestorationSuppressed(false)
                 self.quickAccessPanelController.restoreTemporarilyHiddenPreviews()
@@ -712,50 +731,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func pauseActiveRecording() {
-        guard let session = activeRecordingSession else {
-            return
-        }
+    private var recordingTransition: Task<Void, Never>?
 
-        Task { @MainActor [weak self] in
-            guard let self else {
-                return
-            }
-
+    private func setRecordingPaused(_ paused: Bool) {
+        guard let session = activeRecordingSession, !isStoppingActiveRecording else { return }
+        let previous = recordingTransition
+        recordingTransition = Task { @MainActor [weak self] in
+            await previous?.value
+            guard let self, self.activeRecordingSession === session, !self.isStoppingActiveRecording else { return }
             do {
-                try await session.pause()
-                var clock = self.activeRecordingClock
-                clock?.pause(at: Date())
-                self.activeRecordingClock = clock
-                let elapsed = self.currentRecordingElapsed()
-                self.activeRecordingHUDPanelController.update(elapsed: elapsed, isPaused: true)
-                self.statusItemController?.setRecordingState(.paused)
-                NSLog("DewShot 录屏已暂停")
-            } catch {
-                self.showCaptureFailedAlert(error)
-            }
-        }
-    }
-
-    private func resumeActiveRecording() {
-        guard let session = activeRecordingSession else {
-            return
-        }
-
-        Task { @MainActor [weak self] in
-            guard let self else {
-                return
-            }
-
-            do {
-                try await session.resume()
-                var clock = self.activeRecordingClock
-                clock?.resume(at: Date())
-                self.activeRecordingClock = clock
-                let elapsed = self.currentRecordingElapsed()
-                self.activeRecordingHUDPanelController.update(elapsed: elapsed, isPaused: false)
-                self.statusItemController?.setRecordingState(.recording)
-                NSLog("DewShot 录屏已继续")
+                if paused { try await session.pause() } else { try await session.resume() }
+                guard self.activeRecordingSession === session, !self.isStoppingActiveRecording else { return }
+                if paused { self.activeRecordingClock?.pause(at: Date()) }
+                else { self.activeRecordingClock?.resume(at: Date()) }
+                self.activeRecordingHUDPanelController.update(elapsed: self.currentRecordingElapsed(), isPaused: paused)
+                self.statusItemController?.setRecordingState(paused ? .paused : .recording)
             } catch {
                 self.showCaptureFailedAlert(error)
             }
@@ -775,7 +765,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let lengthBucket = duration < 10 ? "lt_10s" : duration < 60 ? "lt_1m" : duration < 300 ? "lt_5m" : "ge_5m"
         activeRecordingElapsedTimer?.invalidate()
         activeRecordingElapsedTimer = nil
-        activeRecordingHUDPanelController.setStopping(true)
+        activeRecordingHUDPanelController.close()
+        recordingBoundaryOverlayController.close()
+        statusItemController?.setRecordingState(.idle)
+        let pending = quickAccessPanelController.showRecordingProgress(
+            frame: session.previewFrame, rect: activeRecordingSelection?.rect ?? .zero,
+            anchor: activeRecordingQuickAccessAnchor, strings: strings
+        )
 
         Task { @MainActor [weak self] in
             guard let self else {
@@ -792,10 +788,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     rect: capturedRecording.rect,
                     pixelSize: capturedRecording.pixelSize,
                     byteSize: capturedRecording.byteSize,
-                    duration: duration
+                    duration: capturedRecording.duration
                 )
-                let (stableRecording, stored) = self.storeInCaptureHistory(recording)
+                let (stableRecording, stored) = await self.storeInCaptureHistory(recording)
+                if stored, session is ScreenCaptureRecordingSession {
+                    try? FileManager.default.removeItem(at: recording.fileURL)
+                }
                 let anchor = self.activeRecordingQuickAccessAnchor
+                self.quickAccessPanelController.closePreview(for: pending, notify: false)
                 self.finishActiveRecording()
                 let copied = self.automaticallyCopiesCaptures()
                     && self.copyRecordingFileToClipboard(stableRecording.fileURL, showsFailureAlert: false, source: .automatic)
@@ -805,6 +805,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 )
             } catch {
                 AppTelemetry.capture(.recordingFinalize, since: stopStart, fields: ["kind": "recording", "format": format, "length_bucket": lengthBucket], failed: true)
+                self.quickAccessPanelController.closePreview(for: pending, notify: false)
                 self.finishActiveRecording()
                 self.showCaptureFailedAlert(error)
             }
@@ -812,10 +813,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func restartActiveRecording() {
-        guard let session = activeRecordingSession,
+        guard !isStoppingActiveRecording, let session = activeRecordingSession,
               let selection = activeRecordingSelection else {
             return
         }
+        isStoppingActiveRecording = true
         let options = activeRecordingOptions
         let anchor = activeRecordingQuickAccessAnchor
         activeRecordingHUDPanelController.setStopping(true)
@@ -838,9 +840,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func deleteActiveRecording() {
-        guard let session = activeRecordingSession else {
-            return
-        }
+        guard let session = activeRecordingSession, !isStoppingActiveRecording else { return }
+        isStoppingActiveRecording = true
         activeRecordingHUDPanelController.setStopping(true)
 
         Task { @MainActor [weak self] in
@@ -866,8 +867,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func refreshRecordingElapsedHUD() {
-        let isPaused = activeRecordingSession?.state == .paused
+        guard let session = activeRecordingSession, !isStoppingActiveRecording else { return }
+        if case let .failed(reason) = session.state {
+            guard activeRecordingElapsedTimer != nil else { return }
+            activeRecordingElapsedTimer?.invalidate()
+            activeRecordingElapsedTimer = nil
+            activeRecordingHUDPanelController.close()
+            recordingBoundaryOverlayController.close()
+            statusItemController?.setRecordingState(.idle)
+            switch interruptionChoice?(reason) ?? askAboutInterruption(reason) {
+            case .keep: stopActiveRecording()
+            case .restart: restartActiveRecording()
+            case .discard: deleteActiveRecording()
+            }
+            return
+        }
+        let isPaused = session.state == .paused
         activeRecordingHUDPanelController.update(elapsed: currentRecordingElapsed(), isPaused: isPaused)
+    }
+
+    private func askAboutInterruption(_ reason: String) -> InterruptionChoice {
+        let alert = NSAlert()
+        alert.messageText = strings.interruptedRecording
+        alert.informativeText = reason
+        alert.addButton(withTitle: strings.keepPartialRecording)
+        alert.addButton(withTitle: strings.restartRecording)
+        alert.addButton(withTitle: strings.discardRecording)
+        switch alert.runModal() {
+        case .alertSecondButtonReturn: return .restart
+        case .alertThirdButtonReturn: return .discard
+        default: return .keep
+        }
     }
 
     private func currentRecordingElapsed() -> TimeInterval {
@@ -883,6 +913,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         recordingBoundaryOverlayController.close()
         keyboardHintOverlayController.hide()
         statusItemController?.setRecordingState(.idle)
+        recordingTransition = nil
         activeRecordingSession = nil
         activeRecordingSelection = nil
         activeRecordingClock = nil
@@ -913,6 +944,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func startRecordingCaptureFlowForTesting() -> Bool {
         startRecordingCaptureFlow()
     }
+
+    func cancelPreparationForTesting() { preparationPanel.cancelClicked() }
 
     func finishActiveRecordingForTesting() {
         finishActiveRecording()
@@ -1079,7 +1112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .replaceCurrent:
                 _ = quickAccessPanelController.updatePreview(for: editedRecording)
             case .saveAsNew:
-                let (stableRecording, stored) = storeInCaptureHistory(editedRecording)
+                let (stableRecording, stored) = await storeInCaptureHistory(editedRecording)
                 showVideoQuickAccess(for: stableRecording, anchor: nil, canAutoDismiss: stored)
             }
 
@@ -1133,15 +1166,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func storeInCaptureHistory(_ recording: CapturedRecording) -> (CapturedRecording, Bool) {
+    private func storeInCaptureHistory(_ recording: CapturedRecording) async -> (CapturedRecording, Bool) {
         do {
-            let recordingData = try Data(contentsOf: recording.fileURL)
-            guard let record = try captureHistoryStore.addRecording(
-                data: recordingData,
-                filenameExtension: recording.format.fileExtension,
-                pixelSize: recording.pixelSize,
-                rect: recording.rect
-            ) else {
+            guard let record = try await captureHistoryStore.importRecording(recording) else {
                 return (recording, false)
             }
 
@@ -1560,7 +1587,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func copyToClipboard(_ screenshot: CapturedScreenshot, showsFailureAlert: Bool = true, source: AppTelemetry.Source = .preview) -> Bool {
         do {
-            try clipboardWriter.write(image: screenshot.image, pngData: screenshot.pngData)
+            try clipboardWriter.write(screenshot)
             NSLog("DewShot 已复制截图到剪贴板")
             AppTelemetry.action(.copy, source: source, media: .screenshot, success: true)
             return true
@@ -1769,6 +1796,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func changeLanguage(to language: AppLanguage) {
         SettingsStore.setAppLanguage(language)
         strings = AppStrings.current()
+        activeRecordingHUDPanelController.updateLanguage(strings)
         statusItemController?.reloadMenu(strings: strings)
         settingsWindowController.update(strings: strings)
     }
@@ -1871,7 +1899,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showCaptureFailedAlert(_ error: Error) {
         let alert = NSAlert()
         alert.messageText = strings.captureFailedTitle
-        alert.informativeText = error.localizedDescription
+        alert.informativeText = ScreenCaptureRecordingSession.outOfSpace(error)
+            ? strings.recordingDiskFull : error.localizedDescription
         alert.addButton(withTitle: strings.ok)
         alert.runModal()
     }

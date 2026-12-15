@@ -39,7 +39,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   the preview. Edit button visibility and order in 42 pt rows with circular
   checkboxes on the left and drag handles on the right. Align the reset icon
   with the handles.
-- Group screenshot style, recording mouse hints, and OCR languages under Capture.
+- Group screenshot style and OCR languages under Capture. Recording groups the optional countdown, GIF resolution, pointer, click highlights and their color.
   Put the save folder, clipboard, and preview delay under After Capture. Display
   the abbreviated save path on one line with middle truncation. Open the folder
   chooser from the whole row. Give custom locations a separate reset icon.
@@ -95,7 +95,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   with captions. Space labeled button centers 40 pt apart so adjacent 40 pt
   hover circles touch. Keep a 2 pt inset along each end arc and reserve
   extra space only for the recording divider.
-  Describe actions with tooltips and accessibility labels.
+  Keep accessibility labels for all actions. Omit hover tooltips when a caption appears below the icon.
   Prefer placing the screenshot HUD outside
   the selection, below when space allows and above for bottom-edge selections.
 - Use a dashed selection rectangle for area capture and a framed vertical
@@ -103,6 +103,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   it follows all other visible actions. Use the same tint for all six icons
   and reserve red for Start Recording in setup. Show screenshot tooltips
   after 350 ms of hover.
+- The scrolling screenshot toolbar follows the capture toolbar label setting. Keep it 42 pt high for icons and 44 pt high with captions. Show the current direction on the arrow button. One click switches direction without opening a menu. Label the available auto-scroll action. The separate in-selection control always pairs a 12 pt symbol with a 13 pt action label. Use 32 pt height, 12 pt horizontal padding, 8 pt corners and a 12 pt bottom inset.
 - Default to six icons without captions. In Settings → Capture Toolbar,
   preview changes to order, visibility and optional captions below the icons.
   Keep at least one button visible. Preserve the position of hidden buttons
@@ -155,15 +156,15 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 ## Recording HUD
 
 - The recording setup inherits the screenshot HUD appearance, with compact
-  controls and delayed tooltips. Both setup capsules are 44 pt high. Inset
+  controls and delayed tooltips. Keep setup below the selection with a 10 pt gap.
+  Use the same edge fallbacks as the screenshot toolbar. Both setup capsules are 44 pt high. Inset
   the 36 pt red Start Recording capsule by 4 pt and size it to its localized
   white title. Use adjacent 40 pt mouse and keyboard controls and follow the
   capture toolbar label preference. Keep MP4/GIF visible in either mode.
 - The screenshot HUD may switch into recording setup without closing the
   selection overlay. Setup controls stay compact and cover start recording,
-  MP4/GIF format, cursor visibility, and keyboard hint visibility. The MP4/GIF
-  format toggle shows the selected format as visible short text so GIF is not
-  mistaken for MP4.
+  MP4/GIF format, cursor visibility, and keyboard hint visibility. Use a 40 pt button that switches directly between MP4 and GIF. Show the Format caption when labels are enabled. Otherwise center the current format and name the next format on hover. The mouse button
+  toggles the last enabled combination of cursor and click highlights.
 - Mouse hint color is a recording output preference in Settings. Keep the
   recording setup HUD focused on showing or hiding mouse hints, while Settings
   owns a small curated preset set. In Settings, present it as a quiet preset-only
@@ -172,12 +173,12 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 - Keyboard hint visibility is retained as a setup option, but recording start
   must not show a static placeholder hint. Reintroduce a keyboard hint overlay
   only when it reflects real key activity.
-- Starting a recording enters a short preparation/loading state before frames
-  are written, giving DewShot time to settle transient HUD state without making
-  the user wait through a visible countdown.
+- Start immediately by default. Offer three and five seconds in Settings.
+  The preparation panel stays cancellable through the first accepted frame.
 - Active recording freezes the selected rectangle and replaces size editing
-  with elapsed recording time. The action group contains stop, restart, and
-  delete. Keep these actions icon-only. Use the same untinted Regular Liquid
+  with elapsed recording time. The action group contains pause/resume, stop, restart, and
+  delete. Pause turns the timer orange. Restart and delete pause while
+  awaiting inline confirmation. Cancel restores the prior running state. Keep these actions icon-only. Use the same untinted Regular Liquid
   Glass capsule as recording setup, with a 44 pt height, 40 pt circular
   highlights, and 2 pt leading inset. Keep the stop icon and elapsed time
   red. Adapt restart and delete icons to the current appearance.
@@ -189,8 +190,9 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   For full-screen selections it may sit inside the screen so controls remain
   reachable, but DewShot-owned HUDs, recording boundaries, and keyboard hint
   overlays must not be recorded into the output.
-- Stop actions acknowledge immediately: disable the stop affordance, show a
-  stopping state, and keep the app responsive while finalization runs.
+- Stop actions acknowledge immediately: close the HUD and mask, then show a disabled
+  Quick Access preview until the file is ready. Interruptions stop the clock
+  and offer to finish the accepted frames, restart or discard.
 - Do not add a stop-recording keyboard shortcut in this version. The HUD and
   red menu bar recording state are the stop surfaces.
 
@@ -203,8 +205,8 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   standalone actions pill backgrounds and keep the window header aligned
   with the native window controls. Center the text and chevron as one group
   inside menu pills, with equal padding at both ends.
-- Use short visible labels for starting and finishing scrolling capture, starting
-  recording, and the recording format. Keep secondary actions compact and give
+- Scrolling capture starts on selection. Use the same Regular Liquid Glass capsule as the capture toolbar. Center Pause or Resume inside the selection, 12 pt from its lower edge. Keep Finish, direction and Cancel outside. Keep all controls together outside for selections narrower than 144 pt or shorter than 120 pt, and for permission or retry actions. Show guidance separately so controls stay in place. Fit the complete image inside the side preview without a dark backing or status dot. Keep the visible image edge 12 pt from the selection as the image narrows on either side.
+- Use short visible labels for starting recording and the recording format. Keep secondary actions compact and give
   icon-only buttons a tooltip and accessibility label.
 - Actions that are visible before their behavior is implemented stay disabled:
   no pointer cursor, no hover fill, and disabled tint.

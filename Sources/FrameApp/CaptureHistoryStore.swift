@@ -241,8 +241,20 @@ final class CaptureHistoryStore {
             screenshotExportFilename: screenshotExportFilename
         )
 
-        var records = try readRecords()
         try data.write(to: captureURL(for: record), options: .atomic)
+        return try register(record, configuration: configuration)
+    }
+
+    private func register(_ record: CaptureHistoryRecord, configuration: CaptureHistoryConfiguration) throws -> CaptureHistoryRecord? {
+        let id = record.id
+        let date = record.createdAt
+        var records: [CaptureHistoryRecord]
+        do {
+            records = try readRecords()
+        } catch {
+            try? fileManager.removeItem(at: captureURL(for: record))
+            throw error
+        }
         records.append(record)
         do {
             try writeRecords(records)
@@ -314,6 +326,35 @@ final class CaptureHistoryStore {
         try? fileManager.removeItem(at: captureURL(for: original))
         removeUnretainedFiles(records, keeping: retained)
         return true
+    }
+
+    // Only copy bytes off the main actor. Publish the index alongside other
+    // history operations after the copy, without retaining a stale index.
+    @MainActor
+    func importRecording(_ recording: CapturedRecording,
+                         configuration: CaptureHistoryConfiguration = .current()) async throws -> CaptureHistoryRecord? {
+        guard configuration.isEnabled else { return nil }
+        let source = recording.fileURL
+        let size = try source.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        guard size <= configuration.sizeLimit.bytes else { return nil }
+        let id = UUID()
+        let record = CaptureHistoryRecord(
+            id: id, kind: .recording, createdAt: Date(),
+            filename: id.uuidString + "." + recording.format.fileExtension, byteSize: size,
+            pixelWidth: Int(recording.pixelSize.width), pixelHeight: Int(recording.pixelSize.height), rect: recording.rect
+        )
+        try ensureDirectories()
+        let destination = captureURL(for: record)
+        do {
+            try await Task.detached(priority: .userInitiated) {
+                try FileManager.default.copyItem(at: source, to: destination)
+            }.value
+            guard fileManager.fileExists(atPath: destination.path) else { return nil }
+        } catch {
+            try? fileManager.removeItem(at: destination)
+            throw error
+        }
+        return try register(record, configuration: configuration)
     }
 
     func addRecording(

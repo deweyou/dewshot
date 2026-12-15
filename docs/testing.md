@@ -29,13 +29,13 @@ New HUD or interactive AppKit features should add component E2E coverage for the
 - locked-ratio or preset behavior at the component boundary when it does not require a modal menu
 - recording HUD mode changes and callback routing that do not require Screen Recording permission
 - scrolling screenshot live-preview sizing, non-overlapping placement,
-  copy-free fixed-height rendering, overlaid status transitions, and cleanup
+  whole-image fit for wide and tall captures, rejected-frame preservation, and cleanup
 - incremental scrolling initialization, reliable append, no-motion detection,
   rejected-frame preservation, historical repetition, static footer handling,
   bounded fingerprints, canvas resource limits, and single final encoding
-- closed-loop automatic scrolling: no next scroll before frame classification,
-  three-sample bottom confirmation, historical-repeat stopping, unreliable-match
-  pausing, a real detached default worker covering ingest and Finish without
+- automatic scrolling with bounded motion during stitching, no automatic reversal,
+  three-sample bottom confirmation, bounded retries for repeated or unmatched frames,
+  bidirectional list motion with changing hover and scrollbar pixels, a real detached default worker covering ingest and Finish without
   actor-isolation violations, and a default live path that never calls batch restitching
 - scrolling overlap matching on sparse white-background pages where a small
   amount of meaningful content moves without exceeding whole-frame noise

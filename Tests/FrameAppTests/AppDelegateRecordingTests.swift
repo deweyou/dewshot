@@ -418,6 +418,48 @@ final class AppDelegateRecordingTests: XCTestCase {
         XCTAssertEqual(recordingService.recordedRequests.count, 1)
     }
 
+    func testInterruptedSessionStopsTimerAndKeepsPlayableFile() async throws {
+        let service = SpyRecordingService(recordingURL: try makeTemporaryMP4File())
+        let delegate = AppDelegate(recordingService: service,
+            captureHistoryStore: CaptureHistoryStore(rootDirectory: makeTemporaryDirectory()),
+            automaticallyCopiesCaptures: { false })
+        defer { delegate.finishActiveRecordingForTesting() }
+        var reasons: [String] = []
+        delegate.interruptionChoice = { [weak delegate] reason in
+            XCTAssertEqual(delegate?.activeRecordingElapsedTimerIsValidForTesting(), false)
+            reasons.append(reason)
+            return .keep
+        }
+        let region = SelectionCapture(rect: CGRect(x: 80, y: 80, width: 320, height: 180), kind: .region)
+        delegate.startRecordingForTesting(selection: region, options: .defaults)
+        try await waitUntil { delegate.hasActiveRecordingForTesting() }
+        try XCTUnwrap(service.sessions.first).interrupt()
+        try await waitUntil { delegate.quickAccessRecordingCountForTesting() == 1 }
+        XCTAssertEqual(reasons, ["Stream ended"])
+        XCTAssertFalse(delegate.hasActiveRecordingForTesting())
+    }
+
+    func testCancelCountdownNeverStartsCaptureAndReleasesBusyState() async throws {
+        let defaults = UserDefaults.standard
+        let key = SettingsStore.recordingCountdownKey
+        let old = defaults.object(forKey: key)
+        defer { defaults.set(old, forKey: key) }
+        defaults.set(3, forKey: key)
+        let service = SpyRecordingService()
+        let delegate = AppDelegate(recordingService: service)
+        defer { delegate.finishActiveRecordingForTesting() }
+        let region = SelectionCapture(rect: CGRect(x: 80, y: 80, width: 320, height: 180), kind: .region)
+        delegate.startRecordingForTesting(selection: region, options: .defaults)
+        try await Task.sleep(for: .milliseconds(50))
+        delegate.cancelPreparationForTesting()
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(service.sessions.isEmpty)
+        defaults.set(0, forKey: key)
+        delegate.startRecordingForTesting(selection: region, options: .defaults)
+        try await waitUntil { delegate.hasActiveRecordingForTesting() }
+        XCTAssertEqual(service.sessions.count, 1)
+    }
+
     func testStoppingRecordingFreezesElapsedHUDAndCopiesCompletedFile() async throws {
         _ = NSApplication.shared
         let recordingURL = try makeTemporaryMP4File()
@@ -425,8 +467,10 @@ final class AppDelegateRecordingTests: XCTestCase {
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("FrameTests.\(UUID())"))
         let clipboardWriter = ClipboardWriter(pasteboard: pasteboard)
         try clipboardWriter.write(text: "previous value")
+        let quickAccess = QuickAccessPanelController()
         let delegate = AppDelegate(
             recordingService: recordingService,
+            quickAccessPanelController: quickAccess,
             captureHistoryStore: CaptureHistoryStore(rootDirectory: makeTemporaryDirectory()),
             clipboardWriter: clipboardWriter,
             automaticallyCopiesCaptures: { true }
@@ -451,8 +495,10 @@ final class AppDelegateRecordingTests: XCTestCase {
         delegate.stopActiveRecordingForTesting()
 
         XCTAssertFalse(delegate.activeRecordingElapsedTimerIsValidForTesting())
+        XCTAssertTrue(quickAccess.hasPendingRecordingForTesting())
         try await waitUntil { delegate.quickAccessRecordingCountForTesting() == 1 }
 
+        XCTAssertFalse(quickAccess.hasPendingRecordingForTesting())
         let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: nil) as? [URL]
         let copiedURL = try XCTUnwrap(urls?.first)
         XCTAssertEqual(try Data(contentsOf: copiedURL), try Data(contentsOf: recordingURL))
@@ -741,6 +787,8 @@ private final class SpyRecordingSession: RecordingSessionControlling, @unchecked
             currentState
         }
     }
+
+    func interrupt() { lock.withLock { currentState = .failed("Stream ended") } }
 
     var cancelCallCount: Int {
         lock.withLock {

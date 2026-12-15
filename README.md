@@ -27,7 +27,7 @@ Use Settings → About DewShot → Software Updates to check for and install a n
 
 ## Menu bar and previews
 
-In Settings → Capture Toolbar, drag buttons to reorder them, hide actions you rarely use, or show labels below the icons. The label setting also applies to mouse and keyboard hints in recording setup. Menu commands and shortcuts stay available.
+In Settings → Capture Toolbar, drag buttons to reorder them, hide actions you rarely use, or show labels below the icons. The label setting also applies to the scrolling screenshot toolbar and to mouse and keyboard hints in recording setup. The Auto Scroll button inside the selection always shows its label. Menu commands and shortcuts stay available.
 
 On multiple displays, previews follow the active window's display. Moving the pointer alone leaves them in place.
 By default, DewShot also copies the finished screenshot or recording to the clipboard.
@@ -47,15 +47,16 @@ and a letter or number. DewShot checks for known conflicts before saving.
 
 - Select an area with `Command+Shift+A`.
 - Capture a window, or, with nothing selected, click the desktop and press Return to capture that display.
-- Capture long content with scrolling screenshots and a live side preview.
+- Capture long pages or chat threads with a live side preview. In Scrolling Screenshot, click a highlighted scroll area marked with an arrow, or drag a region at least 80 pt tall to begin. Center the selection on the list you want to scroll. You can leave the pointer on the controls or outside the selection. Click the direction arrow to switch between scrolling down and up. Choose Pause to scroll manually. Scroll back manually or switch direction to revisit captured rows without duplicating them. Auto Scroll pauses quietly at the end. To start manually, turn off Auto Scroll in Settings → Capture Toolbar.
 - Drag a selection to another display or draw a new one there.
 - Save screenshots as PNG files.
 
 ### Record
 
-- Record a selected area as MP4 or GIF.
+- Click the current format in the recording toolbar to switch between MP4 and GIF. In Settings → Recording, choose a 3- or 5-second countdown or start immediately.
+- GIFs capture up to 15 frames per second. Choose the original dimensions, 75%, or 50% in Settings.
 - Choose whether to show the cursor, clicks, and pressed keys.
-- Stop, restart, or discard a recording. Play it from the corner preview.
+- Pause or resume from the toolbar or menu bar. Restart and discard both ask for confirmation. Play it from the corner preview.
 
 ### Preview, Copy, and Save
 

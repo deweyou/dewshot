@@ -130,6 +130,10 @@ additional event.
    current production process in place. Verify the running paths and retry
    safely if quit or restoration fails.
 
+## Scrolling capture checks
+
+In the signed Dev app use a numbered test page with pinned header and footer in Safari and Chrome. Repeat with a synthetic chat and a sparse document. Choose scrolling capture from the menu and drag a region, then repeat through the regular toolbar. Check the first frame, automatic movement, pause, manual continuation, one-click direction changes, bounce, a fast jump and recovery. Finish immediately after a small scroll. Compare first and last rows and check for missing or repeated text, controls and fixed bars in the PNG. Check the full side preview and independent notices in both appearances. Repeat off center on Retina and secondary displays. Disable Auto Scroll in Capture Toolbar, reopen capture and verify manual start, then restore the preference. Use a test identity without Accessibility to verify fallback. At the canvas limit check peak memory, time to final preview, and preservation of accepted content.
+
 ## Manual Smoke Test
 
 1. Choose an Apple Development signing identity from
@@ -203,8 +207,8 @@ additional event.
 26. Right-click the pinned window and confirm Copy and Download work without closing it.
 27. Right-click the pinned window and confirm Open in Default App opens a PNG copy while the pinned window stays visible.
 28. Use the screenshot shortcut again, draw a region, click the recording HUD button, and confirm the HUD switches into recording setup without closing the overlay.
-29. Record a short MP4 with cursor enabled. Confirm start shows a brief preparation/loading state instead of a countdown, then switches to elapsed-time recording controls; stop finalizes the file, restart discards the current take and records the same area again, and delete requires confirmation before discarding without Quick Access.
-30. Confirm the menu bar icon becomes a red recording dot while recording and its Stop Recording menu item stops the same active session.
+29. Record a short MP4. Check default immediate preparation and both countdown choices. Cancel once and verify another capture can start. Check separate pointer and click options, then toggle mouse hints off and back on. During recording cancel restart and discard confirmations from both running and paused states. Verify the prior state returns. Confirm restart uses the same region and discard leaves no preview.
+30. Pause from the HUD for five seconds, resume from the menu bar, then stop. Compare the active timer to playback and check the paused scene is absent. Repeat with GIF at each resolution. Verify the processing thumbnail is passive and the HUD disappears immediately. With a controlled stream interruption, check the clock freezes and accepted frames can be kept if the encoder is still writable.
 31. Confirm the completed recording appears in a bottom-left Quick Access card with Open in Default App, Save, and Copy in that order, a centered play control, and Close in the corner.
 32. Click the recording card's center play control once and confirm the built-in player opens with native play, pause, and seek controls, plus Copy and Download. Close the player, double-click the same spot, and confirm only the default app opens a copy. Repeat using Open in Default App from the toolbar.
 33. Confirm Copy places the recording file URL on the pasteboard and Download writes `DewShot yyyy-MM-dd HH.mm.ss.mp4` to the configured screenshot folder.
