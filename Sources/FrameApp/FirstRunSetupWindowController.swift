@@ -210,8 +210,15 @@ struct FirstRunSetupView: View {
                     Button {
                         state.showingTutorial = false
                     } label: {
-                        Image(systemName: "chevron.left").font(.headline).frame(width: 30, height: 30)
-                            .background(.primary.opacity(0.08), in: Circle())
+                        let arrow = Image(systemName: "chevron.left")
+                            .font(.headline)
+                            .frame(width: 30, height: 30)
+                            .contentShape(Circle())
+                        if #available(macOS 26, *) {
+                            arrow.glassEffect(.regular.interactive(!editingShortcut), in: Circle())
+                        } else {
+                            arrow.background(.primary.opacity(0.08), in: Circle())
+                        }
                     }
                     .buttonStyle(.plain)
                     .disabled(editingShortcut)
@@ -240,15 +247,24 @@ struct FirstRunSetupView: View {
 
     private var chinese: Bool { strings.language == .zhHans }
 
+    private static let settingsIcon: NSImage = {
+        let workspace = NSWorkspace.shared
+        guard let url = workspace.urlForApplication(withBundleIdentifier: "com.apple.systempreferences") else {
+            return NSApp.applicationIconImage
+        }
+        return workspace.icon(forFile: url.path)
+    }()
+
     private var hero: some View {
         VStack(spacing: 10) {
-            Image(nsImage: NSApp.applicationIconImage)
+            Image(nsImage: Self.settingsIcon)
                 .resizable().frame(width: 76, height: 76)
                 .accessibilityHidden(true)
-            Text(chinese ? "设置 DewShot" : "Set up DewShot")
+            Text(chinese ? "准备好使用 DewShot" : "Get ready to use DewShot")
                 .font(.system(size: 27, weight: .bold))
                 .accessibilityAddTraits(.isHeader)
-            Text(state.phase == .ready ? strings.firstRunReady : strings.firstRunPermissionExplanation)
+            Text(chinese ? "在系统设置中开启以下权限，充分体验 DewShot。" :
+                "Enable these permissions in System Settings to get the most out of DewShot.")
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
         }
@@ -311,12 +327,21 @@ struct FirstRunSetupView: View {
 
     private var permissions: some View {
         VStack(spacing: 12) {
-            permissionRow(.screenRecording, title: strings.settingsScreenRecordingPermission,
-                          purpose: strings.settingsScreenRecordingPurpose, icon: "camera.viewfinder")
-            permissionRow(.accessibility, title: strings.settingsAccessibilityPermission,
-                          purpose: strings.settingsAccessibilityPurpose, icon: "figure.arms.open")
-            permissionRow(.inputMonitoring, title: strings.settingsInputMonitoringPermission,
-                          purpose: strings.settingsInputMonitoringPurpose, icon: "keyboard")
+            permissionRow(
+                .screenRecording, title: chinese ? "屏幕录制" : "Screen Recording",
+                purpose: chinese ? "允许 DewShot 截图和录制屏幕。" : "Let DewShot take screenshots and record your screen.",
+                icon: "camera.viewfinder"
+            )
+            permissionRow(
+                .accessibility, title: chinese ? "辅助功能" : "Accessibility",
+                purpose: chinese ? "允许 DewShot 在滚动截图时自动滚动。" : "Let DewShot scroll automatically during capture.",
+                icon: "figure.arms.open"
+            )
+            permissionRow(
+                .inputMonitoring, title: chinese ? "输入监控" : "Input Monitoring",
+                purpose: chinese ? "允许 DewShot 在录屏时显示按键。" : "Let DewShot show keystrokes in recordings.",
+                icon: "keyboard"
+            )
         }
         .padding(.horizontal, 48)
     }
@@ -358,10 +383,14 @@ struct FirstRunSetupView: View {
             }
             Spacer(minLength: 8)
             if page == .screenRecording ? state.phase == .ready : state.grantedOptionalPermissions.contains(page) {
-                Label(strings.settingsPermissionGranted, systemImage: "checkmark")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color.primary)
-                    .accessibilityLabel("\(title), \(strings.settingsPermissionGranted)")
+                HStack(spacing: 5) {
+                    Text(chinese ? "已完成" : "Done")
+                    Image(systemName: "checkmark")
+                }
+                .font(.system(size: 13, weight: .medium))
+                .fixedSize()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(title), \(strings.settingsPermissionGranted)")
             } else {
                 Button {
                     if page == .screenRecording { state.requestPermission() } else { page.open(guide: strings) }
