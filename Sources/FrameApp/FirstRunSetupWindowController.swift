@@ -195,7 +195,7 @@ struct FirstRunSetupView: View {
             if state.showingTutorial {
                 CaptureLesson(strings: strings, toolbar: SettingsStore.captureToolbar())
                 Text(chinese ? "拖动框选，截取屏幕" : "Drag to capture an area")
-                    .font(welcomeFont(size: 23))
+                    .font(.system(size: 23, weight: .bold))
                     .padding(.top, 24)
                 if requiresShortcuts {
                     shortcutHints.padding(.top, 16)
@@ -258,10 +258,6 @@ struct FirstRunSetupView: View {
     private static let wordmark = Bundle.main.url(forResource: "dewshot-wordmark", withExtension: "svg")
         .flatMap { NSImage(contentsOf: $0) }
 
-    private func welcomeFont(size: CGFloat) -> Font {
-        chinese ? .custom("STSongti-SC-Bold", size: size) : .system(size: size, weight: .semibold, design: .serif)
-    }
-
     private var hero: some View {
         VStack(spacing: 10) {
             Image(nsImage: Self.settingsIcon)
@@ -274,10 +270,10 @@ struct FirstRunSetupView: View {
                         .renderingMode(.template)
                         .resizable().scaledToFit().frame(height: 24)
                 } else {
-                    Text(verbatim: "DewShot").font(.system(size: 27, weight: .bold, design: .serif))
+                    Text(verbatim: "DewShot")
                 }
             }
-            .font(welcomeFont(size: 27))
+            .font(.system(size: 27, weight: .bold))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(chinese ? "准备好使用 DewShot" : "Get ready to use DewShot")
             .accessibilityAddTraits(.isHeader)
