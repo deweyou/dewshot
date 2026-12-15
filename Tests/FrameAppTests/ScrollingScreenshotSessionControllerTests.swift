@@ -96,23 +96,27 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         )
         controller.beginScrolling()
         XCTAssertEqual(controller.hudNoticeForTesting(), "请缓慢滚动")
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.imagePosition), [.imageLeading, .imageOnly, .imageOnly, .imageOnly])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.imagePosition), [.imageOnly, .imageOnly, .imageOnly, .imageOnly])
         XCTAssertEqual(controller.hudLevelsForTesting.count, 2)
         for level in controller.hudLevelsForTesting {
             XCTAssertGreaterThan(level.rawValue, RecordingBoundaryOverlayController.maskLevel.rawValue)
         }
         let frames = controller.hoverFramesForTesting
-        XCTAssertEqual(frames.map(\.width), [62, 36, 36, 36])
+        XCTAssertEqual(frames.map(\.width), [36, 36, 36, 36])
         XCTAssertEqual(frames.map(\.height), [36, 36, 36, 36])
 
         XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "自动滚动", "滚动方向", "取消"])
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.symbolName), ["checkmark", "arrow.down", "chevron.down", "xmark"])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.symbolName), ["checkmark", "play.fill", "arrow.down", "xmark"])
 
         controller.toggleAutoScroll()
         XCTAssertNil(controller.hudNoticeForTesting())
 
         XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "停止滚动", "滚动方向", "取消"])
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.symbolName), ["checkmark", "pause.fill", "chevron.down", "xmark"])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.symbolName), ["checkmark", "pause.fill", "arrow.down", "xmark"])
+        controller.setScrollDirection(up: true)
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.symbolName), ["checkmark", "pause.fill", "arrow.up", "xmark"])
+        controller.toggleAutoScroll()
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.symbolName), ["checkmark", "play.fill", "arrow.up", "xmark"])
 
         controller.cancel()
     }

@@ -1013,7 +1013,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         stackView.addArrangedSubview(makeHUDButton(
             title: waiting ? strings.scrollingScreenshotStart : strings.scrollingScreenshotFinish,
             symbolName: waiting ? "play.fill" : "checkmark",
-            action: waiting ? #selector(startButtonClicked) : #selector(finishButtonClicked), showsTitle: true
+            action: waiting ? #selector(startButtonClicked) : #selector(finishButtonClicked), showsTitle: waiting
         ))
         if !waiting {
             let retry = session.notice == .captureFailure && incrementalPipeline != nil
@@ -1030,7 +1030,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                 let automatic = session.isAutoScrollingEnabled
                 toggle = makeHUDButton(
                     title: automatic ? strings.scrollingScreenshotStopAutoScroll : strings.scrollingScreenshotAutoScroll,
-                    symbolName: automatic ? "pause.fill" : (session.scrollsUp ? "arrow.up" : "arrow.down"),
+                    symbolName: automatic ? "pause.fill" : "play.fill",
                     action: #selector(autoScrollButtonClicked)
                 )
             }
@@ -1038,8 +1038,9 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             stackView.addArrangedSubview(toggle)
             let direction = makeHUDButton(
                 title: strings.language == .zhHans ? "滚动方向" : "Scroll Direction",
-                symbolName: "chevron.down", action: #selector(showDirectionMenu(_:))
+                symbolName: session.scrollsUp ? "arrow.up" : "arrow.down", action: #selector(showDirectionMenu(_:))
             )
+            direction.setAccessibilityValue(scrollDirectionTitles(strings)[session.scrollsUp ? 1 : 0])
             direction.isEnabled = enabled && !retry && !settings
             stackView.addArrangedSubview(direction)
         }
@@ -1071,10 +1072,14 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         noticePanel.orderFrontRegardless()
     }
 
+    private func scrollDirectionTitles(_ strings: AppStrings) -> [String] {
+        strings.language == .zhHans ? ["向下滚动", "向上滚动"] : ["Scroll Down", "Scroll Up"]
+    }
+
     @objc private func showDirectionMenu(_ sender: NSButton) {
         guard let session = activeSession else { return }
         let menu = NSMenu()
-        let labels = session.strings.language == .zhHans ? ["向下滚动", "向上滚动"] : ["Scroll Down", "Scroll Up"]
+        let labels = scrollDirectionTitles(session.strings)
         for (index, title) in labels.enumerated() {
             let item = menu.addItem(withTitle: title, action: #selector(selectDirection(_:)), keyEquivalent: "")
             item.target = self
@@ -1513,7 +1518,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     }
 
     private static let waitingHUDPanelSize = CGSize(width: 118, height: 42)
-    private static let runningHUDPanelSize = CGSize(width: 198, height: 42)
+    private static let runningHUDPanelSize = CGSize(width: 162, height: 42)
     private nonisolated static let previewMaximumPixelWidth = 440
 }
 

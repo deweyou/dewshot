@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use a checkmark for Finish in the scrolling toolbar. Play and Pause control auto-scroll, and a separate arrow shows the current direction.
+
 - Keep the pointer free during scrolling screenshots. Auto-scroll waits while you move to the toolbar and resumes on return unless you pressed Pause.
 
 - Keep the scrolling preview and toolbar above the dimmed background. Highlight the full Finish button, explain missing auto-scroll permission and retry once if the page does not move at startup.
