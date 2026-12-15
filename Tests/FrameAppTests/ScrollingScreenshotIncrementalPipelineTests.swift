@@ -107,6 +107,25 @@ final class ScrollingScreenshotIncrementalPipelineTests: XCTestCase {
         XCTAssertEqual(output.image.size, CGSize(width: 400, height: 4000))
     }
 
+    func testRejectedSamplesIgnoreSmallRepaintsAndResetAfterRecovery() throws {
+        let pipeline = ScrollingScreenshotIncrementalPipeline()
+        let initial = try makeFrame(rows: Array(repeating: .red, count: 32), width: 48)
+        _ = try pipeline.ingest(initial)
+        let gap = try makeFrame(rows: Array(repeating: .white, count: 32), width: 48)
+        let rejected = try pipeline.ingest(gap)
+        XCTAssertEqual(rejected.progress.state, .unreliableOverlap)
+        XCTAssertFalse(rejected.repeatedMismatch)
+        XCTAssertTrue(try pipeline.ingest(gap).repeatedMismatch)
+
+        var rows = Array(repeating: TestColor.white, count: 32)
+        rows[14] = .black
+        XCTAssertTrue(try pipeline.ingest(makeFrame(rows: rows, width: 48)).repeatedMismatch)
+        rows[30] = .black
+        XCTAssertFalse(try pipeline.ingest(makeFrame(rows: rows, width: 48)).repeatedMismatch)
+        XCTAssertEqual(try pipeline.ingest(initial).progress.state, .noProgress)
+        XCTAssertFalse(try pipeline.ingest(makeFrame(rows: rows, width: 48)).repeatedMismatch)
+    }
+
     func testRejectedFramePreservesLastAcceptedPreviewAndFinalCanvas() throws {
         let pipeline = ScrollingScreenshotIncrementalPipeline(previewMaximumPixelWidth: 4)
         _ = try pipeline.ingest(try makeFrame(rows: [.red, .green, .blue, .yellow]))

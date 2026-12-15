@@ -361,6 +361,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
         session.pendingWheelPoints = nil
         session.pace = ScrollPace()
+        session.needsManualOverlapRetry = false
         session.rejectedSamples = 0
         session.targetRetries = 0
         if !session.hasAutoScrollProgress {
@@ -531,7 +532,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             if currentSession.phase == .finishing {
                 finishIncrementalCapture(currentSession)
             } else {
-                advanceIncrementalCapture(after: sample.progress, sessionID: sessionID)
+                advanceIncrementalCapture(after: sample, sessionID: sessionID)
             }
         case let .failure(error):
             handleSamplingFailure(error, session: session)
@@ -608,7 +609,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     }
 
     private func advanceIncrementalCapture(
-        after progress: ScrollingScreenshotIngestResult,
+        after sample: ScrollingScreenshotProcessedSample,
         sessionID: UUID
     ) {
         guard var session = activeSession,
@@ -617,9 +618,13 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             return
         }
 
+        let progress = sample.progress
         if !session.isAutoScrollingEnabled {
             let previousNotice = session.notice
             let showedPermissionHelp = session.showsAutoScrollPermissionHelp
+            // An idle snapshot can flush the preview without adding evidence
+            // of a gap. Wait for the stream to deliver new content after that.
+            session.needsManualOverlapRetry = progress.state == .unreliableOverlap && !sample.repeatedMismatch
             if progress.state != .unreliableOverlap {
                 session.rejectedSamples = 0
                 session.firstMissTime = nil
@@ -635,6 +640,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                     session.notice = nil
                 }
             case .unreliableOverlap:
+                guard !sample.repeatedMismatch else { break }
                 session.rejectedSamples += 1
                 // Three streamed frames can arrive within one short animation.
                 let now = ProcessInfo.processInfo.systemUptime
@@ -929,7 +935,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             // retry a failed match once the page settles, otherwise stay asleep.
             if self.manualStream?.ready == true, let session = self.activeSession,
                session.notice != .missingTarget,
-               session.rejectedSamples == 0 || session.didWarnAboutOverlap || session.notice == .automaticLimit,
+               !session.needsManualOverlapRetry || session.didWarnAboutOverlap || session.notice == .automaticLimit,
                self.lastPreviewPixelHeight == session.canvasHeight {
                 self.scheduleNextIncrementalSample()
                 return
@@ -2080,6 +2086,7 @@ private struct ScrollingScreenshotSession {
     var rejectedSamples = 0
     var canvasHeight = 0
     var didWarnAboutOverlap = false
+    var needsManualOverlapRetry = false
     var firstMissTime: TimeInterval?
     var pace = ScrollPace()
     var sampleStarted: TimeInterval = 0

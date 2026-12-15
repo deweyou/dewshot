@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Avoid asking you to scroll back when manual scrolling stops and the same unmatched frame is sampled again. Reduce false matches when jumping between distant rows in a list.
+
 - Show scrolling capture guidance in a dark toast centered above the selection, clear of the toolbar.
 
 - Reduce unexpected stops when scrolling back up through faint images in short selections.

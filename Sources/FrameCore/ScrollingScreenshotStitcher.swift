@@ -410,6 +410,13 @@ public final class ScrollingScreenshotAccumulator {
            displacement.signum() != expectedPixelShift.signum() || (count + 3) / 4 > expectedPixelShift.magnitude {
             return progress(state: .unreliableOverlap)
         }
+        // A jump to the opposite end can bypass the previous viewport entirely.
+        // Require the stricter contained-frame tolerance for that distant edge.
+        let covered = displacement < 0 ? viewportTop : totalPixelHeight - frame.height - viewportTop
+        if expectedPixelShift == nil, viewportShift == nil, covered >= frame.height,
+           confidence < 1 - PixelFrame.maximumAverageContainedChannelDifference / PixelFrame.maximumAverageChannelDifference {
+            return progress(state: .unreliableOverlap)
+        }
         // A narrow blank strip between list rows is not proof of page overlap.
         if frame.height >= 128, count > frame.height * 4 / 5 {
             return progress(state: .unreliableOverlap)

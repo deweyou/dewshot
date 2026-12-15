@@ -505,6 +505,33 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         controller.cancel()
     }
 
+    func testRepeatedUnmatchedSnapshotAfterManualProgressDoesNotRequestRollback() async throws {
+        let harness = IncrementalControllerHarness()
+        let controller = ScrollingScreenshotSessionController(
+            showsInterface: false,
+            captureRegion: { rect in
+                // The second frame overlaps by two rows. All later samples
+                // contain the same unmatched, stationary content.
+                let firstRow = harness.captures == 0 ? 10 : (harness.captures == 1 ? 100 : 30)
+                harness.captures += 1
+                return try self.makeCapturedFrame(rect: rect, firstRow: firstRow)
+            },
+            scheduleStep: { _, step in harness.pendingSteps.append(step) },
+            performStitch: { harness.pendingWork.append($0) },
+            incrementalPipelineFactory: { ScrollingScreenshotIncrementalPipeline() }
+        )
+        start(controller)
+        defer { controller.cancel() }
+        for index in 0..<7 {
+            if index > 0 { harness.pendingSteps.removeLast()() }
+            harness.pendingWork.removeFirst()()
+            await settleMainActor()
+            if index == 1 { XCTAssertNil(controller.hudNoticeForTesting()) }
+        }
+        XCTAssertEqual(controller.scrollingDiagnostics["stop_reason"], "unmatched")
+        XCTAssertNil(controller.hudNoticeForTesting())
+    }
+
     func testManualHintsExpireAndOnlyReappearAfterRecovery() async throws {
         let harness = IncrementalControllerHarness()
         let misses = Array(repeating: ScrollingScreenshotIngestState.unreliableOverlap, count: 3)
@@ -747,10 +774,10 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         )
     }
 
-    private func makeCapturedFrame(rect: CGRect) throws -> CapturedScreenshot {
+    private func makeCapturedFrame(rect: CGRect, firstRow: Int? = nil) throws -> CapturedScreenshot {
         var pixels = [UInt8](repeating: 0, count: 4 * 4 * 4)
         for offset in stride(from: 0, to: pixels.count, by: 4) {
-            pixels[offset] = 20
+            pixels[offset] = firstRow.map { UInt8($0 + 45 * (offset / 16)) } ?? 20
             pixels[offset + 1] = 40
             pixels[offset + 2] = 60
             pixels[offset + 3] = 255

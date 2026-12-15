@@ -337,6 +337,22 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
         XCTAssertEqual(try rowColors(in: accumulator.makeImage()), expected)
     }
 
+    func testManualJumpToDistantEdgeRequiresReliableOverlap() throws {
+        let rows = (0..<24).map { TestColor(r: UInt8($0 * 9), g: UInt8($0 * 47 % 256), b: 100) }
+        let accumulator = ScrollingScreenshotAccumulator()
+        for top in stride(from: 2, through: 14, by: 4) {
+            _ = try accumulator.ingest(makeFrame(rows: Array(rows[top..<(top + 8)])))
+        }
+        XCTAssertEqual(accumulator.totalPixelHeight, 20)
+        let similar = rows.prefix(8).map { TestColor(r: $0.r, g: $0.g, b: 116) }
+        let mismatch = try accumulator.ingest(makeFrame(rows: similar))
+        XCTAssertEqual(mismatch.state, .unreliableOverlap)
+        XCTAssertEqual(mismatch.totalPixelHeight, 20)
+        let exact = try accumulator.ingest(makeFrame(rows: Array(rows.prefix(8))))
+        XCTAssertEqual(exact.appendedPixelHeight, 2)
+        XCTAssertEqual(try rowColors(in: accumulator.makeImage()), Array(rows.prefix(22)))
+    }
+
     func testManualReturnBeyondThreeViewsThenResumeAutomatically() throws {
         let rows = (0..<48).map { TestColor(r: UInt8($0 * 5), g: UInt8($0 * 47 % 256), b: 100) }
         let accumulator = ScrollingScreenshotAccumulator()
