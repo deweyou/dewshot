@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Center MP4 and GIF in the recording toolbar hover highlight and remove the dropdown arrow and redundant tooltip.
+
 - Avoid asking you to scroll back when manual scrolling stops and the same unmatched frame is sampled again. Reduce false matches when jumping between distant rows in a list.
 
 - Show scrolling capture guidance in a dark toast centered above the selection, clear of the toolbar.

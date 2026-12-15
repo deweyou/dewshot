@@ -140,6 +140,8 @@ final class SelectionOverlayWindow {
         overlayView.hudButtonLayoutMetricsForTesting()
     }
 
+    var recordingFormatButtonForTesting: HUDIconButton? { overlayView.recordingFormatButtonForTesting }
+
     func recordingFormatMenuForTesting() -> NSMenu { overlayView.recordingFormatMenu() }
 
     func performHUDActionForTesting(accessibilityLabel: String) -> Bool {
@@ -1197,18 +1199,15 @@ private final class SelectionOverlayView: NSView {
             symbolName: currentRecordingOptions.format == .mp4 ? "film" : "gif",
             accessibilityDescription: label
         )
-        button.preferredHUDWidth = 58
+        button.preferredHUDWidth = hudLayout.buttonWidth
         button.isFormatToggle = true
-        button.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
-        button.symbolConfiguration = .init(pointSize: 9, weight: .semibold)
-        button.imagePosition = .imageRight
+        button.image = nil
+        button.imagePosition = .noImage
+        button.alignment = .center
         button.title = label
         button.attributedTitle = formatButtonTitle(label, color: hudTheme.foregroundColor)
         button.target = self
         button.action = #selector(recordingFormatButtonClicked)
-        button.onHoverChange = { [weak self, weak button] isHovering in
-            self?.setHUDTooltip(isHovering ? label : nil, anchorView: button)
-        }
         button.contentTintColor = hudTheme.foregroundColor
         return button
     }
@@ -2221,6 +2220,11 @@ private final class SelectionOverlayView: NSView {
         }
         button.cacheDisplay(in: button.bounds, to: bitmap)
         return bitmap
+    }
+
+    var recordingFormatButtonForTesting: HUDIconButton? {
+        layoutSubtreeIfNeeded()
+        return modeView.controls.subviews.compactMap { $0 as? HUDIconButton }.first { $0.isFormatToggle }
     }
 
     private var primaryHUDButton: HUDIconButton? {

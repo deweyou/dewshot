@@ -641,12 +641,24 @@ final class SelectionOverlayCompletionTests: XCTestCase {
             strings: AppStrings(language: .en),
             hasKeyboardHintsPermission: { false }
         )
+        func checkFormatButton(_ title: String) throws {
+            let button = try XCTUnwrap(window.recordingFormatButtonForTesting)
+            XCTAssertEqual(button.title, title)
+            XCTAssertNil(button.image)
+            XCTAssertEqual(button.imagePosition, .noImage)
+            XCTAssertEqual(button.alignment, .center)
+            XCTAssertEqual(button.hoverFrameForTesting.width, button.bounds.width)
+            XCTAssertEqual(button.hoverFrameForTesting.midX, button.bounds.midX)
+            XCTAssertGreaterThan(button.bounds.width, button.attributedTitle.size().width)
+        }
+        try checkFormatButton("MP4")
         XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["Start Recording", "MP4", "Mouse", "Keys"])
         XCTAssertTrue(window.startRecordingButtonIsPrimaryForTesting())
         let menu = window.recordingFormatMenuForTesting()
         XCTAssertEqual(menu.items.first?.state, .on)
         let gif = try XCTUnwrap(menu.items.last)
         XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(gif.action), to: gif.target, from: gif))
+        try checkFormatButton("GIF")
         XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["Start Recording", "GIF", "Mouse", "Keys"])
         XCTAssertEqual(window.hudButtonSlashStatesForTesting()["Show Keyboard Hints"], true)
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "Show Mouse Hints"))
