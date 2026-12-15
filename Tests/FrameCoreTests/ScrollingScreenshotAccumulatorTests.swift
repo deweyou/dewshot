@@ -32,7 +32,9 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
                 context.setFillColor(gray: 0, alpha: 0.06)
                 context.fill(CGRect(x: 0, y: 160 + offset % 80, width: 310, height: 80))
                 let image = try XCTUnwrap(context.makeImage()?.cropping(to: CGRect(x: 0, y: 1120, width: width, height: height)))
-                let result = try accumulator.ingest(.init(image: image, scale: 2), expectedPixelShift: shift)
+                // Some snapshots land one wheel pulse before or after the requested offset.
+                let prediction = shift + [0, -2, 2][index % 3]
+                let result = try accumulator.ingest(.init(image: image, scale: 2), expectedPixelShift: prediction)
                 if index > 0 { XCTAssertEqual(result.verticalDisplacement, shift) }
                 if index > 20 && step >= 0 { XCTAssertEqual(result.state, .retracing) }
                 let span = index <= 20 ? step : 20 - min(0, step)

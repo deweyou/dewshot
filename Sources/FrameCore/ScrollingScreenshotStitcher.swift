@@ -125,9 +125,18 @@ public final class ScrollingScreenshotAccumulator {
 
         // Verify the wheel step before trimming identical margins. White gaps
         // between rows can otherwise look like fixed headers.
-        if let confidence = previousAcceptedFrame.confidence(forShift: shift, to: pixelFrame) {
-            return try advance(with: pixelFrame, fingerprint: fingerprint, shift: shift,
-                               covered: covered, fixedRows: 0, confidence: confidence)
+        // The compositor may present a snapshot a pulse early or late. Check
+        // nearby whole-point offsets before falling back to the full search.
+        if shift != 0, shift.magnitude <= pixelFrame.height / 4 {
+            let point = frame.scale >= 1.5 ? 2 : 1
+            for offset in [0, -point, point, -2 * point, 2 * point] {
+                let candidate = shift + offset
+                guard candidate.signum() == shift.signum(), (abs(candidate) + 3) / 4 <= abs(shift),
+                      let confidence = previousAcceptedFrame.confidence(forShift: candidate, to: pixelFrame)
+                else { continue }
+                return try advance(with: pixelFrame, fingerprint: fingerprint, shift: candidate,
+                                   covered: covered, fixedRows: 0, confidence: confidence)
+            }
         }
 
         let maximumStaticTopRows = max(1, pixelFrame.height / 3)

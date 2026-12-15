@@ -495,12 +495,13 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         XCTAssertNil(controller.hudNoticeForTesting())
     }
 
-    func testAutomaticCorrectionHalvesTheOutstandingStepAndIsBounded() async {
+    func testSmoothWheelBoundsPendingMotionAndNeverReversesOnAMiss() async {
         for recovers in [true, false] {
             let harness = IncrementalControllerHarness()
-            let misses = Array(repeating: ScrollingScreenshotIngestState.unreliableOverlap, count: 3)
-            let states: [ScrollingScreenshotIngestState] = [.initialized, .appended] + misses + misses
-                + (recovers ? [.appended, .appended, .appended, .appended] : misses)
+            let states: [ScrollingScreenshotIngestState] = [
+                .initialized, .appended, .unreliableOverlap, .unreliableOverlap,
+                recovers ? .appended : .unreliableOverlap
+            ]
             let pipeline = IncrementalPipelineStub(states: states)
             let controller = ScrollingScreenshotSessionController(
                 automaticScrolling: { true },
@@ -518,19 +519,29 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
             )
             for i in states.indices {
                 if i > 0 { harness.pendingSteps.removeLast()() }
+                if i == 1 {
+                    // Hold stitching while pulses continue, then hit the safety bound.
+                    for _ in 0..<30 { controller.advanceWheelPulse() }
+                    XCTAssertEqual(harness.directions.count, 20)
+                }
                 harness.pendingWork.removeFirst()()
                 await settleMainActor()
+                if i == 1 {
+                    for _ in 0..<30 { controller.advanceWheelPulse() }
+                }
+                if i == 2 || i == 3 {
+                    controller.advanceWheelPulse()
+                    XCTAssertEqual(harness.directions.count, 20 + pipeline.shifts[1]!)
+                }
             }
-            XCTAssertEqual(Array(harness.directions.prefix(4)), [false, false, true, true])
-            XCTAssertEqual(Array(pipeline.shifts.prefix(9)), [nil, 20, 20, 20, 20, 10, 10, 10, 5])
+            XCTAssertEqual(Array(pipeline.shifts.suffix(3)), [20, 20, 20])
             XCTAssertEqual(controller.isAutoScrollingEnabledForTesting(), recovers)
-            if recovers {
-                XCTAssertEqual(pipeline.shifts.last!, 20)
-                XCTAssertNil(controller.hudNoticeForTesting())
-            } else {
-                XCTAssertEqual(harness.directions.count, 4)
-                XCTAssertEqual(controller.hudNoticeForTesting(), "请往回滚一点")
-            }
+            XCTAssertEqual(controller.hudNoticeForTesting(), recovers ? nil : "请往回滚一点")
+            XCTAssertFalse(harness.directions.contains(true))
+            if recovers { controller.toggleAutoScroll() }
+            let count = harness.directions.count
+            controller.advanceWheelPulse()
+            XCTAssertEqual(harness.directions.count, count)
             controller.cancel()
         }
     }

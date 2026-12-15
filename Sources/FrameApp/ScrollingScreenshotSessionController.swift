@@ -88,7 +88,15 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     private let openAccessibilitySettings: @MainActor () -> Void
     private let previewPresenter: (any ScrollingScreenshotPreviewPresenting)?
     private let boundaryOverlayController = RecordingBoundaryOverlayController()
-    private var activeSession: ScrollingScreenshotSession?
+    private var pulseTimer: Timer?
+    private var activeSession: ScrollingScreenshotSession? {
+        didSet {
+            if activeSession?.isAutoScrollingEnabled != true || activeSession?.wheelUnit != .pixel {
+                pulseTimer?.invalidate()
+                pulseTimer = nil
+            }
+        }
+    }
     private var scheduledStepGeneration = 0
     private let streamsManualFrames: Bool
     private var manualStream: ScrollingFrameStream?
@@ -362,8 +370,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         session.didPauseAutoScroll = session.isAutoScrollingEnabled
         session.isAutoScrollingEnabled.toggle()
         session.notice = nil
-        session.reducedDistance = nil
-        session.stableSteps = 0
+        session.sampledWheelPoints = 0
         session.didWarnAboutOverlap = false
         session.firstMissTime = nil
         if session.isAutoScrollingEnabled { stopManualStream() }
@@ -457,6 +464,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                     return Int((CGFloat(points) * scale).rounded())
                 }
             )
+            activeSession?.sampledWheelPoints = session.pendingWheelPoints ?? 0
             incrementalProcessingSessionID = session.id
             let input = ScrollingScreenshotIncrementalIngestInput(
                 pipeline: pipeline,
@@ -649,16 +657,14 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         switch progress.state {
         case .initialized, .appended, .retracing:
             session.rejectedSamples = 0
-            session.pendingWheelPoints = nil
+            // Pulses delivered during stitching belong to the next snapshot.
+            let remaining = (session.pendingWheelPoints ?? 0) - session.sampledWheelPoints
+            session.pendingWheelPoints = remaining == 0 ? nil : remaining
             if progress.state != .initialized, session.completedScrollSteps > 0 {
                 if session.wheelUnit == .line, let delta = progress.verticalDisplacement {
                     session.lineStepPixels = abs(delta)
                 }
                 session.hasAutoScrollProgress = true
-                if session.reducedDistance != nil {
-                    session.stableSteps += 1
-                    if session.stableSteps >= 3 { session.reducedDistance = nil }
-                }
             }
             session.consecutiveAutoScrollNoProgressSamples = 0
             activeSession = session
@@ -695,30 +701,6 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             // Sample again without advancing the page while animations settle.
             session.rejectedSamples += 1
             if session.rejectedSamples < 3 {
-                activeSession = session
-                scheduleNextIncrementalSample()
-                return
-            }
-            // Undo only part of a known pixel step. Never guess a line height,
-            // reverse a user gesture, or keep oscillating around a failed match.
-            if progress.state == .unreliableOverlap, session.hasAutoScrollProgress,
-               session.wheelUnit == .pixel, session.completedScrollSteps < maximumScrollSteps,
-               let pending = session.pendingWheelPoints, (pending < 0) == session.scrollsUp,
-               abs(pending) >= 10,
-               directedScroll != nil || CGEventSource.secondsSinceLastEventType(
-                   .hidSystemState, eventType: .scrollWheel
-               ) > ProcessInfo.processInfo.systemUptime - session.lastWheelTime {
-                let rollback = abs(pending) / 2
-                guard sendScroll(for: session, reversing: true, distance: rollback) else {
-                    scheduleNextIncrementalSample()
-                    return
-                }
-                // The reference frame is still the last accepted one.
-                session.pendingWheelPoints = pending - pending.signum() * rollback
-                session.reducedDistance = rollback
-                session.stableSteps = 0
-                session.rejectedSamples = 0
-                session.completedScrollSteps += 1
                 activeSession = session
                 scheduleNextIncrementalSample()
                 return
@@ -781,6 +763,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                 return
             }
             current.scrollPoint = point
+            current.pendingWheelPoints = nil
             current.wheelUnit = .pixel
             current.consecutiveAutoScrollNoProgressSamples = 0
             self.activeSession = current
@@ -824,16 +807,50 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             return
         }
         session.targetRetries = 0
-        let distance = session.reducedDistance ?? Self.scrollWheelDelta(for: session.selection.rect)
-        session.lastWheelTime = ProcessInfo.processInfo.systemUptime
-        guard sendScroll(for: session, distance: distance) else {
-            scheduleNextIncrementalSample()
-            return
+        if let pending = session.pendingWheelPoints, (pending < 0) != session.scrollsUp {
+            session.pendingWheelPoints = nil
         }
-        session.pendingWheelPoints = session.scrollsUp ? -distance : distance
+        if session.wheelUnit == .line || session.pendingWheelPoints == nil {
+            guard sendScroll(for: session, distance: 1) else {
+                scheduleNextIncrementalSample()
+                return
+            }
+            session.pendingWheelPoints = session.scrollsUp ? -1 : 1
+        }
         session.completedScrollSteps += 1
         activeSession = session
+        if session.wheelUnit == .pixel, pulseTimer == nil {
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
+                guard let self else {
+                    timer.invalidate()
+                    return
+                }
+                MainActor.assumeIsolated { self.advanceWheelPulse() }
+            }
+            timer.fireDate = Date(timeIntervalSinceNow: timer.timeInterval)
+            RunLoop.main.add(timer, forMode: .common)
+            pulseTimer = timer
+        }
         scheduleNextIncrementalSample()
+    }
+
+    // Never catch up with a large jump after a slow snapshot. Bound all motion
+    // since the last accepted frame, including while its successor is in flight.
+    func advanceWheelPulse() {
+        guard var session = activeSession, session.isAutoScrollingEnabled,
+              session.phase == .running, session.wheelUnit == .pixel,
+              session.visibilityRetries == 0, session.captureRetries == 0, session.targetRetries == 0,
+              session.rejectedSamples == 0, session.consecutiveAutoScrollNoProgressSamples == 0,
+              let pending = session.pendingWheelPoints, (pending < 0) == session.scrollsUp,
+              abs(pending) < Self.scrollWheelDelta(for: session.selection.rect) else { return }
+        if let window = targetWindow {
+            let rect = session.selection.rect
+            let point = session.scrollPoint ?? CGPoint(x: rect.midX, y: rect.midY)
+            guard NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == Int(window.id) else { return }
+        }
+        guard postWheel(for: session, distance: 1) else { return }
+        session.pendingWheelPoints = pending + pending.signum()
+        activeSession = session
     }
 
     private func stopManualStream() {
@@ -1459,10 +1476,6 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         guard var session = activeSession, session.phase == .running,
               session.notice != .captureLimit, session.notice != .automaticLimit,
               session.notice != .captureFailure else { return }
-        if session.scrollsUp != up {
-            session.reducedDistance = nil
-            session.stableSteps = 0
-        }
         session.scrollsUp = up
         session.consecutiveAutoScrollNoProgressSamples = 0
         activeSession = session
@@ -1796,25 +1809,31 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     }
 
     private func sendScroll(
-        for session: ScrollingScreenshotSession, reversing: Bool = false, distance: Int32? = nil
+        for session: ScrollingScreenshotSession, distance: Int32? = nil
     ) -> Bool {
-        let up = session.scrollsUp != reversing
         let rect = session.selection.rect
         guard targetIsVisible(in: rect),
               session.scrollPoint.map({ windowAtPoint?($0) == targetWindow }) ?? true else {
             pauseForMissingTarget(session)
             return false
         }
+        guard postWheel(for: session, distance: distance) else {
+            pauseForMissingTarget(session)
+            return false
+        }
+        return true
+    }
+
+    private func postWheel(for session: ScrollingScreenshotSession, distance: Int32?) -> Bool {
+        let rect = session.selection.rect
+        let up = session.scrollsUp
         if let directedScroll {
             directedScroll(rect, up, session.wheelUnit)
             return true
         }
         guard let targetWindow, let event = Self.scrollEvent(
             for: rect, window: targetWindow, up: up, unit: session.wheelUnit, pixelDistance: distance, point: session.scrollPoint
-        ) else {
-            pauseForMissingTarget(session)
-            return false
-        }
+        ) else { return false }
         event.postToPid(targetWindow.ownerProcessID)
         return true
     }
@@ -2019,9 +2038,7 @@ private struct ScrollingScreenshotSession {
     var canvasHeight = 0
     var didWarnAboutOverlap = false
     var firstMissTime: TimeInterval?
-    var reducedDistance: Int32?
-    var stableSteps = 0
-    var lastWheelTime: TimeInterval = 0
+    var sampledWheelPoints: Int32 = 0
     var scrollsUp = false
     var processedSampleCount = 0
     var didPauseAutoScroll = false
