@@ -126,6 +126,27 @@ struct AppStrings {
         captureHistoryTitle
     }
 
+    var recordingSettings: String { language == .zhHans ? "录屏" : "Recording" }
+    var preparingRecording: String { language == .zhHans ? "准备录制…" : "Preparing…" }
+    func recordingStartsIn(_ seconds: Int) -> String {
+        language == .zhHans ? "\(seconds) 秒后开始录制" : "Starting in \(seconds)s"
+    }
+
+    var recordingCountdown: String { language == .zhHans ? "开始倒计时" : "Start countdown" }
+    var recordingCursor: String { language == .zhHans ? "显示鼠标指针" : "Show cursor" }
+    var recordingClicks: String { language == .zhHans ? "高亮鼠标点击" : "Highlight clicks" }
+    var recordingGIFSize: String { language == .zhHans ? "GIF 分辨率" : "GIF resolution" }
+    var recordingGIFOption: String { language == .zhHans ? "GIF · 适合短演示" : "GIF · Short demos" }
+    var recordingVideoOption: String { language == .zhHans ? "MP4 · 视频" : "MP4 · Video" }
+    func countdownLabel(_ seconds: Int) -> String {
+        if seconds == 0 { return language == .zhHans ? "关闭" : "Off" }
+        return language == .zhHans ? "\(seconds) 秒" : "\(seconds) seconds"
+    }
+    func gifScaleLabel(_ percent: Int) -> String {
+        if percent == 100 { return language == .zhHans ? "原始尺寸" : "Original size" }
+        return "\(percent)%"
+    }
+
     var pauseRecording: String { language == .zhHans ? "暂停录制" : "Pause Recording" }
     var resumeRecording: String { language == .zhHans ? "继续录制" : "Resume Recording" }
     var restartRecording: String { language == .zhHans ? "重新开始" : "Restart Recording" }

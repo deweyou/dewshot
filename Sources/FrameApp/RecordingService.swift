@@ -158,6 +158,7 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
     private var overlayEventMonitors: [Any] = []
     private var keyboardEventTap: RecordingKeyboardEventTap?
     private var liveOverlayController: RecordingLiveOverlayController!
+    private var outputSize = CGSize.zero
     private var thumbnail: CGImage?
     var previewFrame: CGImage? { stateLock.withLock { thumbnail } }
     private var startedAt: TimeInterval?
@@ -180,7 +181,12 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
     }
 
     func start() async throws {
-        let pixelSize = normalizedRecordingPixelSize(for: resolvedSelection.selectionRect)
+        let original = recordingPixelSize(for: resolvedSelection.selectionRect)
+        let factor = request.options.format == .gif ? CGFloat(SettingsStore.gifScale()) / 100 : 1
+        let pixelSize = RecordingPixelDimensions.normalizedForVideo(
+            CGSize(width: original.width * factor, height: original.height * factor)
+        )
+        outputSize = pixelSize
         let overlayConfiguration = RecordingOverlayConfiguration(options: request.options)
         let overlayEventStore: RecordingOverlayEventStore?
         let liveOverlayWindowNumber: Int?
@@ -245,7 +251,17 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
                     liveOverlayWindowNumber: liveOverlayWindowNumber
                 )
             }
-            let filter = SCContentFilter(display: display, excludingWindows: excludedWindows)
+            // Exclude utility panels even when the recording HUD appears after
+            // capture starts. Keep ordinary DewShot document windows recordable.
+            let filter: SCContentFilter
+            if let app = content.applications.first(where: { $0.processID == ProcessInfo.processInfo.processIdentifier }) {
+                let normalWindows = content.windows.filter {
+                    $0.owningApplication?.processID == app.processID && $0.windowLayer == 0
+                }
+                filter = SCContentFilter(display: display, excludingApplications: [app], exceptingWindows: normalWindows)
+            } else {
+                filter = SCContentFilter(display: display, excludingWindows: excludedWindows)
+            }
             let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
             try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: sampleQueue)
             self.stream = stream
@@ -330,7 +346,7 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
             fileURL: finalizedURL,
             format: request.options.format,
             rect: request.selection.rect,
-            pixelSize: normalizedRecordingPixelSize(for: resolvedSelection.selectionRect),
+            pixelSize: outputSize,
             byteSize: byteSize,
             duration: duration
         )
@@ -390,10 +406,6 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
             ?? NSScreen.main?.backingScaleFactor
             ?? 1
         return CGSize(width: rect.width * scale, height: rect.height * scale)
-    }
-
-    private func normalizedRecordingPixelSize(for rect: CGRect) -> CGSize {
-        RecordingPixelDimensions.normalizedForVideo(recordingPixelSize(for: rect))
     }
 
     @MainActor

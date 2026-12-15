@@ -418,6 +418,27 @@ final class AppDelegateRecordingTests: XCTestCase {
         XCTAssertEqual(recordingService.recordedRequests.count, 1)
     }
 
+    func testCancelCountdownNeverStartsCaptureAndReleasesBusyState() async throws {
+        let defaults = UserDefaults.standard
+        let key = SettingsStore.recordingCountdownKey
+        let old = defaults.object(forKey: key)
+        defer { defaults.set(old, forKey: key) }
+        defaults.set(3, forKey: key)
+        let service = SpyRecordingService()
+        let delegate = AppDelegate(recordingService: service)
+        defer { delegate.finishActiveRecordingForTesting() }
+        let region = SelectionCapture(rect: CGRect(x: 80, y: 80, width: 320, height: 180), kind: .region)
+        delegate.startRecordingForTesting(selection: region, options: .defaults)
+        try await Task.sleep(for: .milliseconds(50))
+        delegate.cancelPreparationForTesting()
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(service.sessions.isEmpty)
+        defaults.set(0, forKey: key)
+        delegate.startRecordingForTesting(selection: region, options: .defaults)
+        try await waitUntil { delegate.hasActiveRecordingForTesting() }
+        XCTAssertEqual(service.sessions.count, 1)
+    }
+
     func testStoppingRecordingFreezesElapsedHUDAndCopiesCompletedFile() async throws {
         _ = NSApplication.shared
         let recordingURL = try makeTemporaryMP4File()

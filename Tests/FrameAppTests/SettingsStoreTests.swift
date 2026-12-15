@@ -387,7 +387,7 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(SettingsStore.recordingOptions(defaults: defaults), options)
     }
 
-    func testRecordingOptionsMergePersistedCursorAndClickHighlightValues() {
+    func testRecordingOptionsKeepIndependentCursorAndClickSettings() {
         let options = RecordingOptions(
             format: .mp4,
             showsCursor: false,
@@ -398,16 +398,26 @@ final class SettingsStoreTests: XCTestCase {
 
         SettingsStore.setRecordingOptions(options, defaults: defaults)
 
-        XCTAssertEqual(
-            SettingsStore.recordingOptions(defaults: defaults),
-            RecordingOptions(
-                format: .mp4,
-                showsCursor: true,
-                showsMouseClickHighlights: true,
-                showsKeyboardHints: false,
-                audioSource: .none
-            )
-        )
+        XCTAssertEqual(SettingsStore.recordingOptions(defaults: defaults), options)
+        let off = SettingsStore.toggleMouseHints(options, defaults: defaults)
+        XCTAssertFalse(off.0 || off.1)
+        let restored = SettingsStore.toggleMouseHints(RecordingOptions(format: .mp4, showsCursor: false,
+            showsMouseClickHighlights: false, showsKeyboardHints: false, audioSource: .none), defaults: defaults)
+        XCTAssertFalse(restored.0)
+        XCTAssertTrue(restored.1)
+    }
+
+    func testRecordingCountdownAndGIFScaleAreBounded() {
+        for invalid in [0, 23, -1] {
+            defaults.set(invalid, forKey: SettingsStore.recordingCountdownKey)
+            defaults.set(invalid, forKey: SettingsStore.gifScaleKey)
+            XCTAssertEqual(SettingsStore.recordingCountdown(defaults: defaults), 0)
+            XCTAssertEqual(SettingsStore.gifScale(defaults: defaults), 100)
+        }
+        defaults.set(3, forKey: SettingsStore.recordingCountdownKey)
+        defaults.set(75, forKey: SettingsStore.gifScaleKey)
+        XCTAssertEqual(SettingsStore.recordingCountdown(defaults: defaults), 3)
+        XCTAssertEqual(SettingsStore.gifScale(defaults: defaults), 75)
     }
 
     func testRecordingOptionsFallbackWhenPersistedFormatIsInvalid() {

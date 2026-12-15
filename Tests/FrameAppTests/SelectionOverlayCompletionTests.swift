@@ -643,7 +643,10 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         )
         XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["Start Recording", "MP4", "Mouse", "Keys"])
         XCTAssertTrue(window.startRecordingButtonIsPrimaryForTesting())
-        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "MP4"))
+        let menu = window.recordingFormatMenuForTesting()
+        XCTAssertEqual(menu.items.first?.state, .on)
+        let gif = try XCTUnwrap(menu.items.last)
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(gif.action), to: gif.target, from: gif))
         XCTAssertEqual(window.hudButtonVisibleTitlesForTesting(), ["Start Recording", "GIF", "Mouse", "Keys"])
         XCTAssertEqual(window.hudButtonSlashStatesForTesting()["Show Keyboard Hints"], true)
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "Show Mouse Hints"))
@@ -809,7 +812,10 @@ final class SelectionOverlayCompletionTests: XCTestCase {
 
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "录屏"))
         XCTAssertTrue(window.hudButtonVisibleTitlesForTesting().contains("MP4"))
-        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "MP4"))
+        let menu = window.recordingFormatMenuForTesting()
+        XCTAssertEqual(menu.items.first?.state, .on)
+        let gif = try XCTUnwrap(menu.items.last)
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(gif.action), to: gif.target, from: gif))
 
         XCTAssertTrue(window.hudButtonAccessibilityLabelsForTesting().contains("GIF"))
         XCTAssertTrue(window.hudButtonVisibleTitlesForTesting().contains("GIF"))

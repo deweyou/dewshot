@@ -58,6 +58,30 @@ enum SettingsStore {
     static let captureHistoryEnabledKey = "captureHistoryEnabled"
     static let captureHistoryRetentionKey = "captureHistoryRetention"
     static let captureHistorySizeLimitKey = "captureHistorySizeLimit"
+    static let recordingCountdownKey = "recordingCountdown"
+    static let gifScaleKey = "recordingGIFScale"
+    private static let rememberedMouseHintsKey = "recordingMouseHintCombination"
+
+    static func recordingCountdown(defaults: UserDefaults = .standard) -> Int {
+        let seconds = defaults.integer(forKey: recordingCountdownKey)
+        return [3, 5].contains(seconds) ? seconds : 0
+    }
+
+    static func gifScale(defaults: UserDefaults = .standard) -> Int {
+        let value = defaults.integer(forKey: gifScaleKey)
+        return [50, 75].contains(value) ? value : 100
+    }
+
+    static func toggleMouseHints(_ options: RecordingOptions, defaults: UserDefaults = .standard) -> (Bool, Bool) {
+        let flags = (options.showsCursor ? 1 : 0) | (options.showsMouseClickHighlights ? 2 : 0)
+        if flags != 0 {
+            defaults.set(flags, forKey: rememberedMouseHintsKey)
+            return (false, false)
+        }
+        let previous = defaults.integer(forKey: rememberedMouseHintsKey)
+        return (previous == 0 || previous & 1 != 0, previous == 0 || previous & 2 != 0)
+    }
+
     static let recordingFormatKey = "recordingFormat"
     static let recordingShowsCursorKey = "recordingShowsCursor"
     static let recordingShowsMouseClickHighlightsKey = "recordingShowsMouseClickHighlights"
@@ -309,7 +333,6 @@ enum SettingsStore {
         let showsMouseClickHighlights = defaults.object(forKey: recordingShowsMouseClickHighlightsKey) == nil
             ? defaultOptions.showsMouseClickHighlights
             : defaults.bool(forKey: recordingShowsMouseClickHighlightsKey)
-        let showsMouseHints = showsCursor || showsMouseClickHighlights
         let showsKeyboardHints = defaults.object(forKey: recordingShowsKeyboardHintsKey) == nil
             ? defaultOptions.showsKeyboardHints
             : defaults.bool(forKey: recordingShowsKeyboardHintsKey)
@@ -319,8 +342,8 @@ enum SettingsStore {
 
         return RecordingOptions(
             format: format,
-            showsCursor: showsMouseHints,
-            showsMouseClickHighlights: showsMouseHints,
+            showsCursor: showsCursor,
+            showsMouseClickHighlights: showsMouseClickHighlights,
             showsKeyboardHints: showsKeyboardHints,
             audioSource: audioSource,
             mouseHintColor: mouseHintColor

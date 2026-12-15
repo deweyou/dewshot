@@ -53,7 +53,8 @@ and a letter or number. DewShot checks for known conflicts before saving.
 
 ### Record
 
-- Record a selected area as MP4 or GIF.
+- Choose MP4 or GIF from the recording toolbar. In Settings → Recording, choose a 3- or 5-second countdown or start immediately.
+- GIFs capture up to 15 frames per second. Choose the original dimensions, 75%, or 50% in Settings.
 - Choose whether to show the cursor, clicks, and pressed keys.
 - Pause or resume from the toolbar or menu bar. Restart and discard both ask for confirmation. Play it from the corner preview.
 

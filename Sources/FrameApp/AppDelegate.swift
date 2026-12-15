@@ -51,6 +51,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var activeRecordingClock: RecordingElapsedClock?
     private var activeRecordingElapsedTimer: Timer?
     private var activeRecordingQuickAccessAnchor: CGRect?
+    private let preparationPanel = RecordingPreparationPanel()
     private var pendingRecordingStartTask: Task<Void, Never>?
     private var isStoppingActiveRecording = false
     private var isCapturingFullScreen = false
@@ -645,46 +646,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlayWindow: SelectionOverlayWindow?,
         anchor: CGRect?
     ) {
-        let preparationStart = ContinuousClock.now
         activeRecordingQuickAccessAnchor = anchor
-        recordingBoundaryOverlayController.show(rect: selection.rect, preparationState: .loading)
-        if overlayWindow != nil {
-            selectionOverlayController.dismissSelectionForRecording()
+        recordingBoundaryOverlayController.show(rect: selection.rect)
+        if overlayWindow != nil { selectionOverlayController.dismissSelectionForRecording() }
+        let countdown = SettingsStore.recordingCountdown()
+        preparationPanel.show(in: selection.rect, strings: strings) { [weak self] in
+            self?.pendingRecordingStartTask?.cancel()
+            self?.preparationPanel.close()
+            self?.recordingBoundaryOverlayController.close()
         }
-
-        pendingRecordingStartTask = Task { @MainActor [weak self, weak overlayWindow] in
-            try? await Task.sleep(nanoseconds: 250_000_000)
-            guard let self, !Task.isCancelled else {
-                return
+        pendingRecordingStartTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer {
+                self.pendingRecordingStartTask = nil
+                self.preparationPanel.close()
+                if self.activeRecordingSession == nil {
+                    self.quickAccessPanelController.setPreviewRestorationSuppressed(false)
+                    self.quickAccessPanelController.restoreTemporarilyHiddenPreviews()
+                    self.recordingBoundaryOverlayController.close()
+                }
             }
-            self.pendingRecordingStartTask = nil
-            self.recordingBoundaryOverlayController.updatePreparationState(nil)
-            beginRecordingNow(
-                preparationStart: preparationStart,
-                selection: selection,
-                options: options,
-                overlayWindow: overlayWindow,
-                anchor: anchor
-            )
-        }
-    }
-
-    private func beginRecordingNow(
-        preparationStart: ContinuousClock.Instant = .now,
-        selection: SelectionCapture,
-        options: RecordingOptions,
-        overlayWindow: SelectionOverlayWindow?,
-        anchor: CGRect?
-    ) {
-        Task { @MainActor [weak self] in
-            guard let self else {
-                return
+            for remaining in stride(from: countdown, to: 0, by: -1) {
+                self.preparationPanel.update(self.strings.recordingStartsIn(remaining))
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
-
+            let preparationStart = ContinuousClock.now
+            self.preparationPanel.update(self.strings.preparingRecording)
             do {
+                try Task.checkCancellation()
                 let session = try await self.recordingService.startRecording(
                     RecordingRequest(selection: selection, options: options)
                 )
+                if Task.isCancelled {
+                    await session.cancel()
+                    return
+                }
+                self.preparationPanel.close()
                 let startedAt = Date()
                 self.activeRecordingSession = session
                 self.activeRecordingSelection = selection
@@ -715,6 +712,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 AppTelemetry.capture(.recordingStart, since: preparationStart, fields: ["format": options.format.rawValue])
                 NSLog("DewShot 已开始录屏：rect=\(selection.rect.debugDescription), format=\(options.format.rawValue)")
             } catch {
+                guard !Task.isCancelled else { return }
+                self.preparationPanel.close()
                 AppTelemetry.capture(.recordingStart, since: preparationStart, fields: ["format": options.format.rawValue], failed: true)
                 self.quickAccessPanelController.setPreviewRestorationSuppressed(false)
                 self.quickAccessPanelController.restoreTemporarilyHiddenPreviews()
@@ -929,6 +928,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func startRecordingCaptureFlowForTesting() -> Bool {
         startRecordingCaptureFlow()
     }
+
+    func cancelPreparationForTesting() { preparationPanel.cancelClicked() }
 
     func finishActiveRecordingForTesting() {
         finishActiveRecording()

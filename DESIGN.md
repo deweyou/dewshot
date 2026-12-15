@@ -39,7 +39,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   the preview. Edit button visibility and order in 42 pt rows with circular
   checkboxes on the left and drag handles on the right. Align the reset icon
   with the handles.
-- Group screenshot style, recording mouse hints, and OCR languages under Capture.
+- Group screenshot style and OCR languages under Capture. Recording groups the optional countdown, GIF resolution, pointer, click highlights and their color.
   Put the save folder, clipboard, and preview delay under After Capture. Display
   the abbreviated save path on one line with middle truncation. Open the folder
   chooser from the whole row. Give custom locations a separate reset icon.
@@ -161,9 +161,8 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   capture toolbar label preference. Keep MP4/GIF visible in either mode.
 - The screenshot HUD may switch into recording setup without closing the
   selection overlay. Setup controls stay compact and cover start recording,
-  MP4/GIF format, cursor visibility, and keyboard hint visibility. The MP4/GIF
-  format toggle shows the selected format as visible short text so GIF is not
-  mistaken for MP4.
+  MP4/GIF format, cursor visibility, and keyboard hint visibility. The format menu shows MP4 or GIF and a chevron. The mouse button
+  toggles the last enabled combination of cursor and click highlights.
 - Mouse hint color is a recording output preference in Settings. Keep the
   recording setup HUD focused on showing or hiding mouse hints, while Settings
   owns a small curated preset set. In Settings, present it as a quiet preset-only
@@ -172,9 +171,8 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 - Keyboard hint visibility is retained as a setup option, but recording start
   must not show a static placeholder hint. Reintroduce a keyboard hint overlay
   only when it reflects real key activity.
-- Starting a recording enters a short preparation/loading state before frames
-  are written, giving DewShot time to settle transient HUD state without making
-  the user wait through a visible countdown.
+- Start immediately by default. Offer three and five seconds in Settings.
+  The preparation panel stays cancellable through the first accepted frame.
 - Active recording freezes the selected rectangle and replaces size editing
   with elapsed recording time. The action group contains pause/resume, stop, restart, and
   delete. Pause turns the timer orange. Restart and delete pause while

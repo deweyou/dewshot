@@ -140,6 +140,8 @@ final class SelectionOverlayWindow {
         overlayView.hudButtonLayoutMetricsForTesting()
     }
 
+    func recordingFormatMenuForTesting() -> NSMenu { overlayView.recordingFormatMenu() }
+
     func performHUDActionForTesting(accessibilityLabel: String) -> Bool {
         overlayView.performHUDActionForTesting(accessibilityLabel: accessibilityLabel)
     }
@@ -1158,10 +1160,11 @@ private final class SelectionOverlayView: NSView {
             symbolName: currentRecordingOptions.format == .mp4 ? "film" : "gif",
             accessibilityDescription: label
         )
-        button.preferredHUDWidth = 48
+        button.preferredHUDWidth = 58
         button.isFormatToggle = true
-        button.image = nil
-        button.imagePosition = .noImage
+        button.image = NSImage(systemSymbolName: "chevron.down", accessibilityDescription: nil)
+        button.symbolConfiguration = .init(pointSize: 9, weight: .semibold)
+        button.imagePosition = .imageRight
         button.title = label
         button.attributedTitle = formatButtonTitle(label, color: hudTheme.foregroundColor)
         button.target = self
@@ -1555,14 +1558,33 @@ private final class SelectionOverlayView: NSView {
         onStartRecording(activeSelection, options)
     }
 
-    @objc private func recordingFormatButtonClicked() {
-        let newFormat: RecordingFormat = currentRecordingOptions.format == .mp4 ? .gif : .mp4
-        updateRecordingOptions(format: newFormat)
+    func recordingFormatMenu() -> NSMenu {
+        let menu = NSMenu()
+        for format in RecordingFormat.allCases {
+            let item = NSMenuItem(title: format == .mp4 ? strings.recordingVideoOption : strings.recordingGIFOption,
+                                  action: #selector(selectRecordingFormat), keyEquivalent: "")
+            item.state = format == currentRecordingOptions.format ? .on : .off
+            item.representedObject = format.rawValue
+            item.target = self
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func recordingFormatButtonClicked(_ sender: NSButton) {
+        pendingTooltipTask?.cancel()
+        tooltipView.isHidden = true
+        recordingFormatMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.maxY + 4), in: sender)
+    }
+
+    @objc private func selectRecordingFormat(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let format = RecordingFormat(rawValue: raw) else { return }
+        updateRecordingOptions(format: format)
     }
 
     @objc private func showMouseClickHighlightsButtonClicked() {
-        let showsMouseHints = currentRecordingOptions.showsCursor || currentRecordingOptions.showsMouseClickHighlights
-        updateRecordingOptions(showsCursor: !showsMouseHints, showsMouseClickHighlights: !showsMouseHints)
+        let (cursor, clicks) = SettingsStore.toggleMouseHints(currentRecordingOptions)
+        updateRecordingOptions(showsCursor: cursor, showsMouseClickHighlights: clicks)
     }
 
     @objc private func showKeyboardHintsButtonClicked() {
