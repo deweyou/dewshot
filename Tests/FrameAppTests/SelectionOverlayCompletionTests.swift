@@ -697,7 +697,7 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
-    func testRecordingSetupHUDIsCenteredInSelectionWithPrimaryStartAction() throws {
+    func testRecordingSetupHUDStaysBelowSelectionWithPrimaryStartAction() throws {
         let screen = try XCTUnwrap(NSScreen.screens.first)
         let selectionRect = CGRect(
             x: screen.frame.minX + 80,
@@ -707,12 +707,24 @@ final class SelectionOverlayCompletionTests: XCTestCase {
         )
         let window = try makeOverlayWindowForTesting(initialGlobalRect: selectionRect)
 
+        let screenshotHUD = window.recordingHUDFrameForTesting()
         XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "录屏"))
 
         let hudFrame = window.recordingHUDFrameForTesting()
-        XCTAssertEqual(hudFrame.midX, selectionRect.midX, accuracy: 1)
-        XCTAssertEqual(hudFrame.midY, selectionRect.midY, accuracy: 1)
+        XCTAssertEqual(hudFrame.midX, selectionRect.midX - screen.frame.minX, accuracy: 1)
+        XCTAssertEqual(hudFrame.maxY, selectionRect.minY - screen.frame.minY - 10, accuracy: 1)
+        XCTAssertEqual(hudFrame.maxY, screenshotHUD.maxY)
         XCTAssertTrue(window.startRecordingButtonIsPrimaryForTesting())
+    }
+
+    @MainActor
+    func testRecordingSetupUsesScreenshotPlacementAtScreenEdges() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let bottom = CGRect(x: screen.frame.midX - 240, y: screen.frame.minY + 20, width: 480, height: 180)
+        let window = try makeOverlayWindowForTesting(initialGlobalRect: bottom, initialMode: .recordingSetup)
+        XCTAssertEqual(window.recordingHUDFrameForTesting().minY, bottom.maxY - screen.frame.minY + 10)
+        let full = try makeOverlayWindowForTesting(initialGlobalRect: screen.frame, initialMode: .recordingSetup)
+        XCTAssertEqual(full.recordingHUDFrameForTesting().minY, 18)
     }
 
     @MainActor

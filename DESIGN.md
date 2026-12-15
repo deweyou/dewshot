@@ -156,7 +156,8 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
 ## Recording HUD
 
 - The recording setup inherits the screenshot HUD appearance, with compact
-  controls and delayed tooltips. Both setup capsules are 44 pt high. Inset
+  controls and delayed tooltips. Keep setup below the selection with a 10 pt gap.
+  Use the same edge fallbacks as the screenshot toolbar. Both setup capsules are 44 pt high. Inset
   the 36 pt red Start Recording capsule by 4 pt and size it to its localized
   white title. Use adjacent 40 pt mouse and keyboard controls and follow the
   capture toolbar label preference. Keep MP4/GIF visible in either mode.

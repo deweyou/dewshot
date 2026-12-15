@@ -1985,19 +1985,6 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
-        if recordingHUDMode == .setup {
-            let centeredOrigin = CGPoint(
-                x: displayedLocalRect.midX - visibleSize.width / 2,
-                y: displayedLocalRect.midY - visibleSize.height / 2
-            )
-            let origin = CGPoint(
-                x: min(max(centeredOrigin.x, bounds.minX + 12), bounds.maxX - visibleSize.width - 12),
-                y: min(max(centeredOrigin.y, bounds.minY + 18), bounds.maxY - visibleSize.height - 18)
-            )
-            setHUDFrame(CGRect(origin: origin, size: visibleSize))
-            return
-        }
-
         let inset: CGFloat = 10
         let spacing: CGFloat = 10
         let horizontalCenter = displayedLocalRect.midX - visibleSize.width / 2
@@ -2009,7 +1996,7 @@ private final class SelectionOverlayView: NSView {
         let canFitAbove = aboveY + visibleSize.height <= bounds.maxY - 18
         let y = if canFitBelow {
             belowY
-        } else if canFitAbove && recordingHUDMode == .screenshot {
+        } else if canFitAbove && !isActiveRecordingHUD {
             aboveY
         } else if canFitInside {
             insideBottomY
