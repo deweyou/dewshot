@@ -203,14 +203,6 @@ struct FirstRunSetupView: View {
             } else {
                 hero
                 permissions.padding(.top, 28)
-                TelemetryConsentToggle(
-                    strings: strings, expandsLabel: true,
-                    defaultSelection: AppTelemetry.defaultWelcomeSharing(bundleID: Bundle.main.bundleIdentifier)
-                ) {
-                    AppTelemetry.setup(granted: state.phase == .ready)
-                }
-                .padding(.horizontal, 68)
-                .padding(.top, 24)
             }
             Spacer(minLength: 8)
             HStack {

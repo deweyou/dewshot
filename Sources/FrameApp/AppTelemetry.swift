@@ -232,19 +232,14 @@ enum AppTelemetry {
 
 struct TelemetryConsentToggle: View {
     let strings: AppStrings
-    var expandsLabel = false
-    var defaultSelection = false
-    var enabled: (() -> Void)?
     @AppStorage(AppTelemetry.consentKey) private var consent: Bool?
 
     var body: some View {
-        Toggle(isOn: Binding(get: { consent ?? defaultSelection }, set: { value in
+        Toggle(isOn: Binding(get: { consent ?? false }, set: { value in
             consent = value
             AppTelemetry.refresh()
-            if value { enabled?() }
         })) {
             Text(strings.shareUsageAndDiagnostics)
-                .frame(maxWidth: expandsLabel ? .infinity : nil, alignment: .leading)
         }
         .toggleStyle(.switch)
         .controlSize(.small)

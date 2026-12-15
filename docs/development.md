@@ -256,7 +256,7 @@ before signing. Never place an administrative token in this directory.
 
 Every ordinary launch of the local Dev app starts with sharing off, including
 after a previous connectivity test. To test delivery, start Dev with
-`-FIRDebugEnabled` and turn on sharing in the welcome window or Settings → Privacy & Permissions. This enables both SDKs for that run. For a crash test that needs
+`-FIRDebugEnabled` and turn on sharing in Settings → Privacy & Permissions. This enables both SDKs for that run. For a crash test that needs
 collection on the following launch too, explicitly launch the Dev app with
 `-shareUsageAndDiagnostics YES` on both runs. Inspect the Dev property's DebugView. Verify the
 three custom event names and their documented parameters. Use the identical
