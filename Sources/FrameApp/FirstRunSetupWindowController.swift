@@ -194,13 +194,11 @@ struct FirstRunSetupView: View {
         VStack(spacing: 0) {
             if state.showingTutorial {
                 CaptureLesson(strings: strings, toolbar: SettingsStore.captureToolbar())
-                Text(chinese ? "拖动框选，截取屏幕" : "Drag to capture an area")
-                    .font(.system(size: 23, weight: .bold))
-                    .padding(.top, 24)
                 if requiresShortcuts {
-                    shortcutHints.padding(.top, 16)
+                    shortcutHints.frame(maxHeight: .infinity)
+                } else {
+                    captureHint.frame(maxHeight: .infinity)
                 }
-                Spacer(minLength: 8)
             } else {
                 hero.fixedSize(horizontal: false, vertical: true)
                 ScrollView {
@@ -230,6 +228,9 @@ struct FirstRunSetupView: View {
                     .accessibilityLabel(chinese ? "返回" : "Back")
                 }
                 Spacer()
+                if state.showingTutorial && requiresShortcuts && canStartCapture {
+                    captureHint.padding(.trailing, 4)
+                }
                 primaryButton
             }
             .padding(14)
@@ -288,6 +289,12 @@ struct FirstRunSetupView: View {
                 .foregroundStyle(.secondary)
         }
         .padding(.top, 34)
+    }
+
+    private var captureHint: some View {
+        Text(chinese ? "下一步，试试框选截图" : "Next, try selecting an area to capture")
+            .font(.callout)
+            .foregroundStyle(.secondary)
     }
 
     private var shortcutHints: some View {
