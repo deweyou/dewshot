@@ -495,6 +495,43 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         XCTAssertNil(controller.hudNoticeForTesting())
     }
 
+    func testDirectionChangeCapturesPulsesPostedDuringStitchingBeforeReversing() async throws {
+        let harness = IncrementalControllerHarness()
+        let pipeline = IncrementalPipelineStub(states: [.initialized, .appended, .appended, .retracing])
+        let controller = ScrollingScreenshotSessionController(
+            automaticScrolling: { true },
+            directedScroll: { _, up, _ in harness.directions.append(up) },
+            showsInterface: false,
+            captureRegion: { try self.makeCapturedFrame(rect: $0) },
+            scheduleStep: { _, step in harness.pendingSteps.append(step) },
+            performStitch: { harness.pendingWork.append($0) },
+            incrementalPipelineFactory: { pipeline }, canAutoScroll: { true }
+        )
+        controller.start(
+            selection: .init(rect: CGRect(x: 10, y: 20, width: 4, height: 224), kind: .region),
+            strings: .init(language: .zhHans), onComplete: { _ in }, onCancel: {},
+            onFailure: { XCTFail(String(describing: $0)) }
+        )
+        defer { controller.cancel() }
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        harness.pendingSteps.removeLast()()
+        controller.advanceWheelPulse()
+        controller.setScrollDirection(up: true)
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        XCTAssertFalse(harness.directions.contains(true))
+        harness.pendingSteps.removeLast()()
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        XCTAssertEqual(pipeline.shifts.last ?? nil, 2)
+        XCTAssertEqual(harness.directions.last, true)
+        harness.pendingSteps.removeLast()()
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        XCTAssertLessThan(try XCTUnwrap(pipeline.shifts.last ?? nil), 0)
+    }
+
     func testSmoothWheelBoundsPendingMotionAndNeverReversesOnAMiss() async {
         for recovers in [true, false] {
             let harness = IncrementalControllerHarness()
@@ -522,7 +559,7 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
                 if i == 1 {
                     // Hold stitching while pulses continue, then hit the safety bound.
                     for _ in 0..<30 { controller.advanceWheelPulse() }
-                    XCTAssertEqual(harness.directions.count, 20)
+                    XCTAssertEqual(harness.directions.count, 18) // 17 × 2 pt plus the last 1 pt
                 }
                 harness.pendingWork.removeFirst()()
                 await settleMainActor()
@@ -531,10 +568,10 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
                 }
                 if i == 2 || i == 3 {
                     controller.advanceWheelPulse()
-                    XCTAssertEqual(harness.directions.count, 20 + pipeline.shifts[1]!)
+                    XCTAssertEqual(harness.directions.count, 18 + pipeline.shifts[1]! / 2)
                 }
             }
-            XCTAssertEqual(Array(pipeline.shifts.suffix(3)), [20, 20, 20])
+            XCTAssertEqual(Array(pipeline.shifts.suffix(3)), [35, 35, 35])
             XCTAssertEqual(controller.isAutoScrollingEnabledForTesting(), recovers)
             XCTAssertEqual(controller.hudNoticeForTesting(), recovers ? nil : "请往回滚一点")
             XCTAssertFalse(harness.directions.contains(true))

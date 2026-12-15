@@ -9,7 +9,7 @@
 
 - Pause quietly at the end of a scrolling screenshot and skip previously captured rows when scrolling back manually. Retry brief window obstructions and failed captures before asking for help. Shorter hints explain when to retry, scroll manually or finish.
 
-- Capture manual scrolling continuously and refresh the preview up to five times a second. Automatic scrolling now moves in a steady stream of small steps on supported pages and no longer scrolls backward to retry a missed match. Brief hints disappear on their own.
+- Capture manual scrolling continuously and refresh the preview up to five times a second. Automatic scrolling now targets 120 pt/s on supported pages. It limits movement based on selection height and no longer scrolls backward to retry a missed match. Brief hints disappear on their own.
 
 - Keep scrolling automatically when reversing direction through captured content. Only newly revealed rows extend the screenshot.
 

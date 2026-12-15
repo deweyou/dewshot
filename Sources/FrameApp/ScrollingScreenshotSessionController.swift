@@ -88,6 +88,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     private let openAccessibilitySettings: @MainActor () -> Void
     private let previewPresenter: (any ScrollingScreenshotPreviewPresenting)?
     private let boundaryOverlayController = RecordingBoundaryOverlayController()
+    private static let pointsPerPulse: Int32 = 2
     private var pulseTimer: Timer?
     private var activeSession: ScrollingScreenshotSession? {
         didSet {
@@ -515,6 +516,12 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             session.captureRetries = 0
             session.processedSampleCount += 1
             session.canvasHeight = sample.progress.totalPixelHeight
+            // Account for in-flight pulses even when Finish was clicked during stitching.
+            if let pending = session.pendingWheelPoints,
+               sample.progress.state == .appended || sample.progress.state == .retracing {
+                let remaining = pending - session.sampledWheelPoints
+                session.pendingWheelPoints = remaining == 0 ? nil : remaining
+            }
             activeSession = session
             applyIncrementalProgress(sample, sessionID: sessionID)
             guard let currentSession = activeSession,
@@ -657,9 +664,6 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         switch progress.state {
         case .initialized, .appended, .retracing:
             session.rejectedSamples = 0
-            // Pulses delivered during stitching belong to the next snapshot.
-            let remaining = (session.pendingWheelPoints ?? 0) - session.sampledWheelPoints
-            session.pendingWheelPoints = remaining == 0 ? nil : remaining
             if progress.state != .initialized, session.completedScrollSteps > 0 {
                 if session.wheelUnit == .line, let delta = progress.verticalDisplacement {
                     session.lineStepPixels = abs(delta)
@@ -668,6 +672,12 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             }
             session.consecutiveAutoScrollNoProgressSamples = 0
             activeSession = session
+            // Capture the last strip before changing direction. Otherwise the first
+            // reverse pulse can erase motion sent while the last frame was in flight.
+            if let pending = session.pendingWheelPoints, (pending < 0) != session.scrollsUp {
+                retrySnapshot(after: 0.04)
+                return
+            }
             postIncrementalAutoScrollAndScheduleCapture(sessionID: sessionID)
         case .noProgress:
             if let pending = session.pendingWheelPoints, (pending < 0) != session.scrollsUp {
@@ -811,11 +821,12 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             session.pendingWheelPoints = nil
         }
         if session.wheelUnit == .line || session.pendingWheelPoints == nil {
-            guard sendScroll(for: session, distance: 1) else {
+            let distance = session.wheelUnit == .line ? 1 : Self.nextPulseDistance(for: session.selection.rect, pending: 0)
+            guard sendScroll(for: session, distance: distance) else {
                 scheduleNextIncrementalSample()
                 return
             }
-            session.pendingWheelPoints = session.scrollsUp ? -1 : 1
+            session.pendingWheelPoints = session.scrollsUp ? -distance : distance
         }
         session.completedScrollSteps += 1
         activeSession = session
@@ -841,15 +852,16 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
               session.phase == .running, session.wheelUnit == .pixel,
               session.visibilityRetries == 0, session.captureRetries == 0, session.targetRetries == 0,
               session.rejectedSamples == 0, session.consecutiveAutoScrollNoProgressSamples == 0,
-              let pending = session.pendingWheelPoints, (pending < 0) == session.scrollsUp,
-              abs(pending) < Self.scrollWheelDelta(for: session.selection.rect) else { return }
+              let pending = session.pendingWheelPoints, (pending < 0) == session.scrollsUp else { return }
+        let distance = Self.nextPulseDistance(for: session.selection.rect, pending: pending)
+        guard distance > 0 else { return }
         if let window = targetWindow {
             let rect = session.selection.rect
             let point = session.scrollPoint ?? CGPoint(x: rect.midX, y: rect.midY)
             guard NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == Int(window.id) else { return }
         }
-        guard postWheel(for: session, distance: 1) else { return }
-        session.pendingWheelPoints = pending + pending.signum()
+        guard postWheel(for: session, distance: distance) else { return }
+        session.pendingWheelPoints = pending + pending.signum() * distance
         activeSession = session
     }
 
@@ -1848,7 +1860,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         let local = window.ownerProcessID == getpid()
             ? CGPoint(x: offset.x, y: center.y - window.bounds.minY)
             : CGPoint(x: offset.x, y: primary.frame.maxY - offset.y)
-        let distance: Int32 = unit == .line ? 1 : (pixelDistance ?? scrollWheelDelta(for: rect))
+        let distance: Int32 = unit == .line ? 1 : (pixelDistance ?? min(20, maximumPendingWheelPoints(for: rect)))
         guard let source = CGEventSource(stateID: .privateState),
               let wheel = CGEvent(scrollWheelEvent2Source: source, units: unit, wheelCount: 2,
                                   wheel1: up ? distance : -distance, wheel2: 0, wheel3: 0),
@@ -1867,8 +1879,12 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         return event
     }
 
-    private static func scrollWheelDelta(for rect: CGRect) -> Int32 {
-        Int32(max(1, min(20, rect.height * 0.22)))
+    private static func nextPulseDistance(for rect: CGRect, pending: Int32) -> Int32 {
+        min(pointsPerPulse, max(0, maximumPendingWheelPoints(for: rect) - abs(pending)))
+    }
+
+    static func maximumPendingWheelPoints(for rect: CGRect) -> Int32 {
+        Int32(max(1, min(48, rect.height * 0.22)))
     }
 
     private static func defaultScheduleStep(after delay: TimeInterval, _ step: @escaping @MainActor @Sendable () -> Void) {
@@ -1956,10 +1972,6 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                     bezelStyle: button.bezelStyle
                 )
             } ?? []
-    }
-
-    static func scrollWheelDeltaForTesting(rect: CGRect) -> Int32 {
-        scrollWheelDelta(for: rect)
     }
 
     private static let waitingHUDPanelSize = CGSize(width: 118, height: 42)

@@ -709,6 +709,7 @@ private struct PixelFrame {
         var evidence = 0
         var worstErrorRate = 0.0
         var totalShifted = 0, totalStationary = 0, totalSamples = 0
+        var shiftedError = 0, stationaryError = 0
         for band in 0..<8 {
             var stationary = 0, shifted = 0, samples = 0
             for y in stride(from: band * overlap / 8, to: (band + 1) * overlap / 8, by: yStep) {
@@ -719,15 +720,19 @@ private struct PixelFrame {
                     let b = (new + x) * Self.bytesPerPixel
                     for channel in 0..<3 {
                         let value = Int(next.pixels[b + channel])
-                        if abs(Int(pixels[a + channel]) - value) > 24 { shifted += 1 }
-                        if abs(Int(pixels[b + channel]) - value) > 24 { stationary += 1 }
+                        let moved = abs(Int(pixels[a + channel]) - value)
+                        let still = abs(Int(pixels[b + channel]) - value)
+                        shiftedError += moved
+                        stationaryError += still
+                        if moved > 24 { shifted += 1 }
+                        if still > 24 { stationary += 1 }
                     }
                     samples += 3
                 }
             }
             // A small repaint in one band can exceed the normal 2% limit.
             // Never ignore a large mismatch or a band that clearly stayed fixed.
-            guard shifted * 100 <= samples * 6 else { return nil }
+            guard shifted * 100 <= samples * 12 else { return nil }
             if shifted * 50 > samples, shifted > stationary * 2 { return nil }
             totalShifted += shifted
             totalStationary += stationary
@@ -738,8 +743,13 @@ private struct PixelFrame {
         if evidence >= 4, worstErrorRate <= 0.02 { return 1 - worstErrorRate }
         // Sparse chat text needs positive evidence in multiple bands and a
         // stronger whole-frame win over the stationary hypothesis.
-        guard evidence >= 2, totalShifted * 100 <= totalSamples,
-              totalStationary > totalShifted * 8 else { return nil }
+        if evidence >= 2, worstErrorRate <= 0.06, totalShifted * 100 <= totalSamples,
+           totalStationary > totalShifted * 8 { return 1 - worstErrorRate }
+
+        // Dense text can repaint many antialiased edges by a few shades.
+        // Require broad support and low absolute error before trusting the step.
+        guard evidence >= 3, shiftedError <= totalSamples * 2,
+              stationaryError > shiftedError * 8 else { return nil }
         return 1 - worstErrorRate
     }
 

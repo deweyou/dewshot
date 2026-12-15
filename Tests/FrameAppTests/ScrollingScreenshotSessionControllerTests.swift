@@ -438,16 +438,16 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         XCTAssertFalse(controller.isActive)
     }
 
-    func testDefaultScrollDeltaKeepsGenerousOverlapBetweenSamples() {
+    func testPendingScrollLimitScalesWithSelectionHeight() {
         XCTAssertEqual(
-            ScrollingScreenshotSessionController.scrollWheelDeltaForTesting(
-                rect: CGRect(x: 0, y: 0, width: 320, height: 1_000)
+            ScrollingScreenshotSessionController.maximumPendingWheelPoints(
+                for: CGRect(x: 0, y: 0, width: 320, height: 1_000)
             ),
-            20
+            48
         )
         XCTAssertEqual(
-            ScrollingScreenshotSessionController.scrollWheelDeltaForTesting(
-                rect: CGRect(x: 0, y: 0, width: 320, height: 80)
+            ScrollingScreenshotSessionController.maximumPendingWheelPoints(
+                for: CGRect(x: 0, y: 0, width: 320, height: 80)
             ),
             17
         )

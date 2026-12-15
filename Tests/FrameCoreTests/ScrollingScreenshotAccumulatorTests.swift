@@ -192,6 +192,37 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
         )
     }
 
+    func testTwoPointPulsesKeepDenseTextAlignedAcrossShadeChanges() throws {
+        let width = 400, height = 320
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        let accumulator = ScrollingScreenshotAccumulator()
+        func sample(_ top: Int, shift: Int, shade: CGFloat) throws -> ScrollingScreenshotIngestResult {
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            for line in 0..<13 {
+                let y = height + top - 20 - line * 34
+                for column in 0..<(16 + line % 5) {
+                    let x = 24 + column * 17
+                    context.setFillColor(gray: 0.1, alpha: 1)
+                    context.fill(CGRect(x: x, y: y, width: 7, height: 14))
+                    context.setFillColor(gray: shade, alpha: 1)
+                    context.fill(CGRect(x: x + 7, y: y, width: 1, height: 14))
+                }
+            }
+            let frame = ScrollingScreenshotFrame(image: try XCTUnwrap(context.makeImage()), scale: 2)
+            return try accumulator.ingest(frame, expectedPixelShift: shift)
+        }
+        _ = try sample(0, shift: 0, shade: 0.4)
+        XCTAssertEqual(try sample(44, shift: 44, shade: 0.55).verticalDisplacement, 44)
+        let back = try sample(4, shift: -40, shade: 0.4)
+        XCTAssertEqual(back.state, .retracing)
+        XCTAssertEqual(back.verticalDisplacement, -40)
+        XCTAssertEqual(back.totalPixelHeight, height + 44)
+    }
+
     func testRetraceThroughTextWithLocalizedRenderingChanges() throws {
         let width = 400, height = 320
         let context = try XCTUnwrap(CGContext(
