@@ -140,10 +140,10 @@ final class FirstRunSetupTests: XCTestCase {
                     state.refresh()
                 }
                 let host = NSHostingView(rootView: view)
-                XCTAssertEqual(host.fittingSize, CGSize(width: 580, height: 550))
+                XCTAssertEqual(host.fittingSize, CGSize(width: 580, height: 610))
             }
             state.showingTutorial = true
-            XCTAssertEqual(NSHostingView(rootView: view).fittingSize, CGSize(width: 580, height: 550))
+            XCTAssertEqual(NSHostingView(rootView: view).fittingSize, CGSize(width: 580, height: 610))
         }
     }
 
@@ -254,6 +254,6 @@ final class FirstRunSetupTests: XCTestCase {
         let host = NSHostingView(rootView: view)
 
         XCTAssertEqual(host.fittingSize.width, 580)
-        XCTAssertEqual(host.fittingSize.height, 550)
+        XCTAssertEqual(host.fittingSize.height, 610)
     }
 }

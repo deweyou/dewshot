@@ -203,7 +203,7 @@ struct FirstRunSetupView: View {
                 ScrollView {
                     setupCards
                         .padding(.horizontal, 48)
-                        .padding(.top, 18)
+                        .padding(.top, 32)
                         .padding(.bottom, 12)
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -231,7 +231,7 @@ struct FirstRunSetupView: View {
             }
             .padding(14)
         }
-        .frame(width: 580, height: 550)
+        .frame(width: 580, height: 610)
         .background(.regularMaterial)
         .ignoresSafeArea()
         .onAppear { AppTelemetry.setup(granted: state.phase == .ready) }
@@ -284,17 +284,17 @@ struct FirstRunSetupView: View {
                 .font(.system(size: 14))
                 .foregroundStyle(.secondary)
         }
-        .padding(.top, 22)
+        .padding(.top, 38)
     }
 
     private var shortcutCard: some View {
-        HStack(spacing: 0) {
-            shortcutEditor(.screenshot, title: strings.firstRunScreenshot)
-                .frame(maxWidth: .infinity)
-            Divider().frame(height: 24)
-            shortcutEditor(.recording, title: strings.firstRunRecording)
-                .frame(maxWidth: .infinity)
+        HStack(spacing: 16) {
+            cardIcon("keyboard", tint: .gray)
+            shortcutEditor(.screenshot, title: chinese ? strings.firstRunScreenshot : "Capture")
+            Spacer(minLength: 0)
+            shortcutEditor(.recording, title: chinese ? strings.firstRunRecording : "Record")
         }
+        .padding(.horizontal, 20)
         .frame(height: 66)
         .background(cardBackground)
     }
@@ -303,8 +303,8 @@ struct FirstRunSetupView: View {
         let isScreenshot = kind == .screenshot
         let current = isScreenshot ? screenshotShortcut : recordingShortcut
         let message = shortcutErrors[kind] ?? shortcutControls.status.messages[kind]
-        return HStack(spacing: 14) {
-            Text(title).font(.system(size: 14, weight: .medium))
+        return HStack(spacing: chinese ? 14 : 8) {
+            Text(title).font(.system(size: 14, weight: .medium)).fixedSize()
             ShortcutRecorderControl(
                 strings: strings, accessibilityLabel: title, shortcut: current,
                 validationMessage: message,
@@ -348,6 +348,10 @@ struct FirstRunSetupView: View {
 
     private var setupCards: some View {
         VStack(spacing: 10) {
+            if requiresShortcuts {
+                shortcutCard
+                Divider().padding(.vertical, 10)
+            }
             permissionRow(
                 .screenRecording, title: chinese ? "屏幕录制" : "Screen Recording",
                 purpose: chinese ? "允许 DewShot 截图和录制屏幕。" : "Let DewShot take screenshots and record your screen.",
@@ -363,7 +367,6 @@ struct FirstRunSetupView: View {
                 purpose: chinese ? "允许 DewShot 在录屏时显示按键。" : "Let DewShot show keystrokes in recordings.",
                 icon: "keyboard.badge.eye"
             )
-            if requiresShortcuts { shortcutCard }
         }
     }
 
