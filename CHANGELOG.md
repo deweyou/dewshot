@@ -10,7 +10,7 @@
 
 - Copy recordings to history in the background and preserve existing files when save names collide.
 
-- Stream GIF frames at up to 15 fps, combine unchanged images, and reuse recording overlay buffers.
+- Stream GIFs at up to 15 fps and encode only changed areas. Reuse recording overlay buffers.
 
 - Reduce peak memory while scrolling in either direction and exporting long screenshots as PNG.
 

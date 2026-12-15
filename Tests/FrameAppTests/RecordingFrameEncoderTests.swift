@@ -49,6 +49,33 @@ final class RecordingFrameEncoderTests: XCTestCase {
         }
     }
 
+    func testSmallGIFUpdateKeepsUnchangedAreaAndTopLeftOffsets() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".gif")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let encoder = try GIFRecordingFrameEncoder(outputURL: url)
+        try encoder.append(sample(0, shade: 255), overlayRenderer: nil)
+        let next = try sample(1, shade: 255)
+        let image = try XCTUnwrap(CMSampleBufferGetImageBuffer(next))
+        CVPixelBufferLockBaseAddress(image, [])
+        let address = try XCTUnwrap(CVPixelBufferGetBaseAddress(image))
+        let stride = CVPixelBufferGetBytesPerRow(image)
+        for row in 7..<15 {
+            address.advanced(by: row * stride + 89 * 4).storeBytes(of: UInt32(0xff000000), as: UInt32.self)
+        }
+        CVPixelBufferUnlockBaseAddress(image, [])
+        try encoder.append(next, overlayRenderer: nil)
+        _ = try await encoder.finish()
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(url as CFURL, nil))
+        let result = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 1, nil))
+        let context = try XCTUnwrap(CGContext(data: nil, width: 128, height: 72, bitsPerComponent: 8,
+            bytesPerRow: 512, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(result, in: CGRect(x: 0, y: 0, width: 128, height: 72))
+        let decoded = try XCTUnwrap(context.data)
+        XCTAssertEqual(decoded.load(fromByteOffset: 7 * 512 + 89 * 4, as: UInt8.self), 0)
+        XCTAssertEqual(decoded.load(fromByteOffset: 7 * 512 + 90 * 4, as: UInt8.self), 255)
+        XCTAssertEqual(decoded.load(fromByteOffset: 50 * 512, as: UInt32.self), UInt32.max)
+    }
+
     func testMP4ExcludesFiveSecondPause() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
         defer { try? FileManager.default.removeItem(at: url) }

@@ -15,6 +15,8 @@ final class GIFRecordingFrameEncoder: RecordingFrameEncoding {
     private let context = CIContext(options: [.cacheIntermediates: false])
     private let file: FileHandle
     private var previous: Data?
+    private var pixels = Data()
+    private var canvas: CGSize?
     private var firstTime: Double?
     private var writtenTicks = 0
     private var lastTime = 0.0
@@ -31,16 +33,27 @@ final class GIFRecordingFrameEncoder: RecordingFrameEncoding {
             guard let source = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
             let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
             let buffer = overlayRenderer?.render(pixelBuffer: source, at: time) ?? source
+            lastTime = time.seconds - (firstTime ?? time.seconds) - pausedDuration
+            guard let region = try changedRegion(buffer) else { return }
             let input = CIImage(cvPixelBuffer: buffer)
             let frame = input.settingAlphaOne(in: input.extent)
-            guard let image = context.createCGImage(frame, from: frame.extent) else { throw failure }
+            // GIF offsets are top-down, Core Image extents are bottom-up.
+            var crop = region
+            crop.origin.y = frame.extent.height - region.maxY
+            guard let image = context.createCGImage(frame, from: crop) else { throw failure }
             let bytes = NSMutableData()
             guard let destination = CGImageDestinationCreateWithData(bytes, UTType.gif.identifier as CFString, 1, nil)
             else { throw failure }
             CGImageDestinationAddImage(destination, image, nil)
             guard CGImageDestinationFinalize(destination) else { throw failure }
             let data = bytes as Data
-            let block = try imageBlock(data)
+            var block = try imageBlock(data)
+            let x = Int(region.minX)
+            let y = Int(region.minY)
+            block[1] = UInt8(x & 255)
+            block[2] = UInt8(x >> 8)
+            block[3] = UInt8(y & 255)
+            block[4] = UInt8(y >> 8)
             if firstTime == nil {
                 firstTime = time.seconds
                 var header = Data("GIF89a".utf8)
@@ -50,10 +63,50 @@ final class GIFRecordingFrameEncoder: RecordingFrameEncoding {
                 header.append(contentsOf: [3, 1, 0, 0, 0])
                 try file.write(contentsOf: header)
             }
-            lastTime = time.seconds - (firstTime ?? time.seconds) - pausedDuration
             guard previous != block else { return }
             try flush(until: lastTime)
             previous = block
+        }
+    }
+
+    // Keep one tight BGRA snapshot independent of the capture pool. Compare
+    // rows first, then trim unchanged 16-pixel strips on each side.
+    private func changedRegion(_ buffer: CVPixelBuffer) throws -> CGRect? {
+        let width = CVPixelBufferGetWidth(buffer)
+        let height = CVPixelBufferGetHeight(buffer)
+        let size = CGSize(width: width, height: height)
+        guard width <= 65535, height <= 65535, canvas == nil || canvas == size,
+              CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
+              CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { throw failure }
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let source = CVPixelBufferGetBaseAddress(buffer) else { throw failure }
+        let stride = CVPixelBufferGetBytesPerRow(buffer)
+        let bytes = width * 4
+        let initial = canvas == nil
+        if initial {
+            canvas = size
+            pixels = Data(count: bytes * height)
+        }
+        return pixels.withUnsafeMutableBytes { old -> CGRect? in
+            guard let base = old.baseAddress else { return nil }
+            var left = bytes, right = 0, top = height, bottom = 0
+            for row in 0..<height {
+                let current = source.advanced(by: row * stride)
+                let prior = base.advanced(by: row * bytes)
+                if !initial && memcmp(current, prior, bytes) == 0 { continue }
+                var start = 0, end = bytes
+                if !initial {
+                    while start + 64 <= left && memcmp(current + start, prior + start, 64) == 0 { start += 64 }
+                    while end - 64 >= right && memcmp(current + end - 64, prior + end - 64, 64) == 0 { end -= 64 }
+                }
+                left = min(left, start)
+                right = max(right, end)
+                top = min(top, row)
+                bottom = row + 1
+                memcpy(prior, current, bytes)
+            }
+            guard top < bottom else { return nil }
+            return CGRect(x: left / 4, y: top, width: (right - left) / 4, height: bottom - top)
         }
     }
 
