@@ -652,7 +652,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
 
         if !session.hasAutoScrollProgress || progress.state == .unreliableOverlap || progress.state == .historicalRepeat {
-            Self.devLog?.notice("Wheel result=\(String(describing: progress.state), privacy: .public) steps=\(session.completedScrollSteps, privacy: .public)")
+            Self.devLog?.notice("Wheel result=\(String(describing: progress.state), privacy: .public) points=\(session.sampledWheelPoints, privacy: .public) steps=\(session.completedScrollSteps, privacy: .public)")
         }
         switch progress.state {
         case .initialized, .appended, .retracing:
@@ -1375,12 +1375,12 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                 stackView.addArrangedSubview(toggle)
             }
             let direction = makeHUDButton(
-                title: strings.language == .zhHans ? "滚动方向" : "Scroll Direction",
+                title: session.scrollsUp ? (chinese ? "切换为向下滚动" : "Switch to Scrolling Down")
+                                         : (chinese ? "切换为向上滚动" : "Switch to Scrolling Up"),
                 symbolName: session.scrollsUp ? "arrow.up" : "arrow.down",
-                action: #selector(showDirectionMenu(_:)),
+                action: #selector(toggleScrollDirection),
                 caption: session.scrollsUp ? (chinese ? "向上" : "Up") : (chinese ? "向下" : "Down")
             )
-            direction.setAccessibilityValue(scrollDirectionTitles(strings)[session.scrollsUp ? 1 : 0])
             direction.isEnabled = enabled && !retry && !settings
             stackView.addArrangedSubview(direction)
         }
@@ -1451,31 +1451,16 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         noticePanel.orderFrontRegardless()
     }
 
-    private func scrollDirectionTitles(_ strings: AppStrings) -> [String] {
-        strings.language == .zhHans ? ["向下滚动", "向上滚动"] : ["Scroll Down", "Scroll Up"]
-    }
-
-    @objc private func showDirectionMenu(_ sender: NSButton) {
+    @objc private func toggleScrollDirection() {
         guard let session = activeSession else { return }
-        let menu = NSMenu()
-        let labels = scrollDirectionTitles(session.strings)
-        for (index, title) in labels.enumerated() {
-            let item = menu.addItem(withTitle: title, action: #selector(selectDirection(_:)), keyEquivalent: "")
-            item.target = self
-            item.tag = index
-            item.state = session.scrollsUp == (index == 1) ? .on : .off
-        }
-        menu.popUp(positioning: nil, at: .zero, in: sender)
-    }
-
-    @objc private func selectDirection(_ item: NSMenuItem) {
-        setScrollDirection(up: item.tag == 1)
+        setScrollDirection(up: !session.scrollsUp)
     }
 
     func setScrollDirection(up: Bool) {
         guard var session = activeSession, session.phase == .running,
               session.notice != .captureLimit, session.notice != .automaticLimit,
               session.notice != .captureFailure else { return }
+        Self.devLog?.notice("Direction up=\(up, privacy: .public) steps=\(session.completedScrollSteps, privacy: .public)")
         session.scrollsUp = up
         session.consecutiveAutoScrollNoProgressSamples = 0
         activeSession = session
@@ -1518,7 +1503,6 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         button.identifier = NSUserInterfaceItemIdentifier(symbolName)
         button.target = self
         button.action = action
-        button.toolTip = title
         button.contentTintColor = .labelColor
         button.hoverColor = HUDTheme(appearance: NSApp.effectiveAppearance).hoverColor
         button.translatesAutoresizingMaskIntoConstraints = false
@@ -1531,6 +1515,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             button.title = title
             button.font = .systemFont(ofSize: 13, weight: .semibold)
             button.imagePosition = .imageLeading
+        } else {
+            button.toolTip = title
         }
         return button
     }
@@ -1940,6 +1926,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     }
 
     var scrollPanelForTesting: NSPanel? { scrollPanel }
+
+    var hudButtonsForTesting: [NSButton] {
+        hudStackView?.arrangedSubviews.compactMap { $0 as? NSButton } ?? []
+    }
 
     var pauseButtonForTesting: NSButton? {
         let controls = (scrollPanel?.contentView as? HUDGlassCapsule)?.controls.subviews ?? hudStackView?.arrangedSubviews ?? []

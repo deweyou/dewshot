@@ -47,7 +47,7 @@ and a letter or number. DewShot checks for known conflicts before saving.
 
 - Select an area with `Command+Shift+A`.
 - Capture a window, or, with nothing selected, click the desktop and press Return to capture that display.
-- Capture long pages or chat threads with a live side preview. In Scrolling Screenshot, click a highlighted scroll area marked with an arrow, or drag a region to begin. Center the selection on the list you want to scroll. You can leave the pointer on the controls or outside the selection. Choose Pause to scroll manually, or choose Scroll Up from the direction menu. Scroll back manually or switch direction to revisit captured rows without duplicating them. Auto Scroll pauses quietly at the end. To start manually, turn off Auto Scroll in Settings → Capture Toolbar.
+- Capture long pages or chat threads with a live side preview. In Scrolling Screenshot, click a highlighted scroll area marked with an arrow, or drag a region to begin. Center the selection on the list you want to scroll. You can leave the pointer on the controls or outside the selection. Click the direction arrow to switch between scrolling down and up. Choose Pause to scroll manually. Scroll back manually or switch direction to revisit captured rows without duplicating them. Auto Scroll pauses quietly at the end. To start manually, turn off Auto Scroll in Settings → Capture Toolbar.
 - Drag a selection to another display or draw a new one there.
 - Save screenshots as PNG files.
 

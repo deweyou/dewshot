@@ -173,13 +173,13 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         XCTAssertEqual(frames.map(\.width), [36, 36, 36, 36])
         XCTAssertEqual(frames.map(\.height), [36, 36, 36, 36])
 
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "自动滚动", "滚动方向", "取消"])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "自动滚动", "切换为向上滚动", "取消"])
         XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.symbolName), ["checkmark", "play.fill", "arrow.down", "xmark"])
 
         controller.toggleAutoScroll()
         XCTAssertNil(controller.hudNoticeForTesting())
 
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "停止滚动", "滚动方向", "取消"])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "停止滚动", "切换为向上滚动", "取消"])
         XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.symbolName), ["checkmark", "pause.fill", "arrow.down", "xmark"])
         controller.setScrollDirection(up: true)
         XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.symbolName), ["checkmark", "pause.fill", "arrow.up", "xmark"])
@@ -214,7 +214,14 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
             let pause = try XCTUnwrap(controller.pauseButtonForTesting)
             XCTAssertEqual(pause.window?.frame.height, enabled ? 44 : 42)
             XCTAssertEqual(controller.hoverFramesForTesting.first?.width, enabled ? 40 : 36)
-            controller.setScrollDirection(up: true)
+            let buttons = controller.hudButtonsForTesting
+            XCTAssertEqual(buttons.compactMap(\.toolTip).count, enabled ? 0 : buttons.count)
+            try XCTUnwrap(buttons.first { $0.identifier?.rawValue == "arrow.down" }).performClick(nil)
+            let up = try XCTUnwrap(controller.hudButtonsForTesting.first { $0.identifier?.rawValue == "arrow.up" })
+            XCTAssertEqual(up.accessibilityLabel(), "切换为向下滚动")
+            XCTAssertEqual(up.toolTip, enabled ? nil : "切换为向下滚动")
+            up.performClick(nil)
+            try XCTUnwrap(controller.hudButtonsForTesting.first { $0.identifier?.rawValue == "arrow.down" }).performClick(nil)
             controller.toggleAutoScroll()
             XCTAssertEqual(controller.hudCaptionsForTesting, enabled ? ["完成", "继续", "向上", "取消"] : [])
             controller.cancel()
@@ -256,7 +263,7 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
         XCTAssertTrue(controller.isActive)
         XCTAssertEqual(controller.hudNoticeForTesting(), AppStrings(language: .en).autoScrollPermissionMessage)
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["Finish", "Open Settings", "Scroll Direction", "Cancel"])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["Finish", "Open Settings", "Switch to Scrolling Up", "Cancel"])
 
         XCTAssertEqual(controller.hudCaptionsForTesting, ["Finish", "Settings", "Down", "Cancel"])
         controller.openAutoScrollSettings()
@@ -344,7 +351,7 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
 
         wait(for: [retryExpectation], timeout: 1)
 
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "自动滚动", "滚动方向", "取消"])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "自动滚动", "切换为向上滚动", "取消"])
         XCTAssertNotNil(controller.boundaryOverlayFrameForTesting())
         controller.cancel()
     }

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Click the direction arrow once to reverse automatic scrolling. Returning through captured content now tolerates small differences in scroll distance on pages with fixed headers and footers.
+- Hide redundant tooltips on buttons with captions in the capture toolbar, scrolling screenshots and recording setup.
+
 - Show a compact, labeled Auto Scroll, Pause or Resume button inside the scrolling screenshot selection, even when toolbar labels are hidden.
 
 - Pause quietly at the end of a scrolling screenshot and skip previously captured rows when scrolling back manually. Retry brief window obstructions and failed captures before asking for help. Shorter hints explain when to retry, scroll manually or finish.

@@ -95,7 +95,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   with captions. Space labeled button centers 40 pt apart so adjacent 40 pt
   hover circles touch. Keep a 2 pt inset along each end arc and reserve
   extra space only for the recording divider.
-  Describe actions with tooltips and accessibility labels.
+  Keep accessibility labels for all actions. Omit hover tooltips when a caption appears below the icon.
   Prefer placing the screenshot HUD outside
   the selection, below when space allows and above for bottom-edge selections.
 - Use a dashed selection rectangle for area capture and a framed vertical
@@ -103,7 +103,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   it follows all other visible actions. Use the same tint for all six icons
   and reserve red for Start Recording in setup. Show screenshot tooltips
   after 350 ms of hover.
-- The scrolling screenshot toolbar follows the capture toolbar label setting. Keep it 42 pt high for icons and 44 pt high with captions. Label the current scroll direction and the available auto-scroll action. The separate in-selection control always pairs a 12 pt symbol with a 13 pt action label. Use 32 pt height, 12 pt horizontal padding, 8 pt corners and a 12 pt bottom inset.
+- The scrolling screenshot toolbar follows the capture toolbar label setting. Keep it 42 pt high for icons and 44 pt high with captions. Show the current direction on the arrow button. One click switches direction without opening a menu. Label the available auto-scroll action. The separate in-selection control always pairs a 12 pt symbol with a 13 pt action label. Use 32 pt height, 12 pt horizontal padding, 8 pt corners and a 12 pt bottom inset.
 - Default to six icons without captions. In Settings → Capture Toolbar,
   preview changes to order, visibility and optional captions below the icons.
   Keep at least one button visible. Preserve the position of hidden buttons

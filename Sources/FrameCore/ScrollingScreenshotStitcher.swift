@@ -127,13 +127,15 @@ public final class ScrollingScreenshotAccumulator {
         // between rows can otherwise look like fixed headers.
         // The compositor may present a snapshot a pulse early or late. Check
         // nearby whole-point offsets before falling back to the full search.
-        if shift != 0, shift.magnitude <= pixelFrame.height / 4 {
-            let point = frame.scale >= 1.5 ? 2 : 1
-            for offset in [0, -point, point, -2 * point, 2 * point] {
-                let candidate = shift + offset
-                guard candidate.signum() == shift.signum(), (abs(candidate) + 3) / 4 <= abs(shift),
-                      let confidence = previousAcceptedFrame.confidence(forShift: candidate, to: pixelFrame)
-                else { continue }
+        let point = frame.scale >= 1.5 ? 2 : 1
+        let candidates = [0, -point, point, -2 * point, 2 * point].compactMap { offset -> Int? in
+            guard shift != 0, shift.magnitude <= pixelFrame.height / 2 else { return nil }
+            let candidate = shift + offset
+            guard candidate.signum() == shift.signum(), (abs(candidate) + 3) / 4 <= abs(shift) else { return nil }
+            return candidate
+        }
+        for candidate in candidates {
+            if let confidence = previousAcceptedFrame.confidence(forShift: candidate, to: pixelFrame) {
                 return try advance(with: pixelFrame, fingerprint: fingerprint, shift: candidate,
                                    covered: covered, fixedRows: 0, confidence: confidence)
             }
@@ -160,19 +162,12 @@ public final class ScrollingScreenshotAccumulator {
         let bytesPerRow = outputWidth * PixelFrame.bytesPerPixel
         // Sparse views and pinned headers may fail the full-frame motion check.
         // Verify the predicted intersection with the canvas before crossing it.
-        if shift != 0, covered > 0, previousAcceptedFrame.height == pixelFrame.height,
-           shift.magnitude <= contentFrame.height / 2 {
-            let start = viewportTop + shift + fixedTopRows
-            let end = start + contentFrame.height
-            let lower = max(fixedTopRows, start)
-            let upper = min(totalPixelHeight - fixedBottomRows, end)
-            try rows.read((lower * bytesPerRow)..<(upper * bytesPerRow), into: &window)
-            let range = ((lower - start) * bytesPerRow)..<((upper - start) * bytesPerRow)
-            if window.prefix(range.count).elementsEqual(contentFrame.pixels[range]) {
-                return try advance(with: pixelFrame, fingerprint: fingerprint, shift: shift,
-                                   covered: covered, fixedRows: shift < 0 ? fixedTopRows : fixedBottomRows,
-                                   confidence: 1)
-            }
+        if covered > 0, previousAcceptedFrame.height == pixelFrame.height,
+           let movement = try retracedShift(matching: contentFrame, candidates: candidates,
+                                             top: fixedTopRows, bottom: fixedBottomRows) {
+            return try advance(with: pixelFrame, fingerprint: fingerprint, shift: movement,
+                               covered: covered, fixedRows: movement < 0 ? fixedTopRows : fixedBottomRows,
+                               confidence: 1)
         }
         if historical && shift != 0 { return progress(state: .historicalRepeat, confidence: 1) }
 
@@ -359,6 +354,27 @@ public final class ScrollingScreenshotAccumulator {
             throw ScrollingScreenshotStitchingError.outputEncodingFailed
         }
         return image
+    }
+
+    // A return can land between earlier snapshots, far from the canvas tail.
+    // Read all candidate intersections once, excluding the fixed header and footer.
+    private func retracedShift(matching content: PixelFrame, candidates: [Int], top: Int, bottom: Int) throws -> Int? {
+        let offsets = candidates.filter { abs($0) <= content.height / 2 }
+        guard let first = offsets.min(), let last = offsets.max() else { return nil }
+        let stride = outputWidth * PixelFrame.bytesPerPixel
+        let origin = viewportTop + top
+        let lower = max(top, origin + first)
+        let upper = min(totalPixelHeight - bottom, origin + last + content.height)
+        try rows.read((lower * stride)..<(upper * stride), into: &window)
+        for candidate in offsets {
+            let start = origin + candidate
+            let from = max(lower, start)
+            let to = min(upper, start + content.height)
+            let source = ((from - lower) * stride)..<((to - lower) * stride)
+            let target = ((from - start) * stride)..<((to - start) * stride)
+            if window[source].elementsEqual(content.pixels[target]) { return candidate }
+        }
+        return nil
     }
 
     private func advance(

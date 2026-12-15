@@ -192,6 +192,28 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
         )
     }
 
+    func testAutomaticRetraceAllowsSmallPredictionErrorsAcrossPinnedRows() throws {
+        let rows = (0..<52).map { TestColor(r: UInt8($0 * 4), g: UInt8($0 * 47 % 256), b: 100) }
+        let accumulator = ScrollingScreenshotAccumulator()
+        func sample(_ top: Int, _ predicted: Int) throws -> ScrollingScreenshotIngestResult {
+            let visible = [.white] + Array(rows[top..<(top + 10)]) + [.black]
+            return try accumulator.ingest(makeFrame(rows: visible), expectedPixelShift: predicted)
+        }
+        for top in stride(from: 4, through: 40, by: 4) {
+            _ = try sample(top, 4)
+        }
+        for top in stride(from: 37, through: 7, by: -3) {
+            let result = try sample(top, -4)
+            XCTAssertEqual(result.state, .retracing)
+            XCTAssertEqual(result.verticalDisplacement, -3)
+            XCTAssertEqual(result.totalPixelHeight, 48)
+        }
+        XCTAssertEqual(try sample(3, -3).appendedPixelHeight, 1)
+        XCTAssertEqual(try sample(6, 2).state, .retracing)
+        let expected = [.white] + Array(rows[3..<50]) + [.black]
+        XCTAssertEqual(try rowColors(in: accumulator.makeImage()), expected)
+    }
+
     func testManualReturnBeyondThreeViewsThenResumeAutomatically() throws {
         let rows = (0..<48).map { TestColor(r: UInt8($0 * 5), g: UInt8($0 * 47 % 256), b: 100) }
         let accumulator = ScrollingScreenshotAccumulator()

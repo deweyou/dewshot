@@ -1472,7 +1472,8 @@ private final class SelectionOverlayView: NSView {
         pendingTooltipTask?.cancel()
         pendingTooltipTask = nil
 
-        guard let text, let anchorView, !hudPresentationView.isHidden else {
+        guard let text, let anchorView, !hudPresentationView.isHidden,
+              (anchorView as? HUDIconButton)?.captionView == nil else {
             tooltipView.isHidden = true
             return
         }
