@@ -718,7 +718,8 @@ final class QuickAccessPanelController: NSObject {
 
         let duration = DurationBadgeLabel(text: formattedDuration(recording.duration))
 
-        let stackView = NSStackView()
+        // Give the arranged buttons their actual space before the first layout pass.
+        let stackView = NSStackView(frame: CGRect(x: 7, y: 4, width: 82, height: 20))
         stackView.orientation = .horizontal
         stackView.alignment = .centerY
         stackView.distribution = .fillEqually

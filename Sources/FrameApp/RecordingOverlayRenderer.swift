@@ -55,7 +55,8 @@ final class RecordingOverlayEventStore: @unchecked Sendable {
     private let lock = NSLock()
     private let clickDuration: TimeInterval
     private let keyDuration: TimeInterval
-    private let keyboardState = RecordingOverlayKeyboardState()
+    private var keyboardState = RecordingOverlayKeyboardState()
+    private var suspended = false
     private var clicks: [ClickEvent] = []
     private var transientKeyEvents: [KeyEvent] = []
 
@@ -64,12 +65,30 @@ final class RecordingOverlayEventStore: @unchecked Sendable {
         self.keyDuration = keyDuration
     }
 
-    func recordClick(at point: CGPoint, time: TimeInterval) {
+    func setSuspended(_ value: Bool) {
         lock.withLock {
+            suspended = value
+            clicks.removeAll()
+            transientKeyEvents.removeAll()
+            keyboardState = RecordingOverlayKeyboardState()
+        }
+        onActivity?()
+    }
+
+    private func record(_ update: () -> Void) {
+        let changed = lock.withLock {
+            guard !suspended else { return false }
+            update()
+            return true
+        }
+        if changed { onActivity?() }
+    }
+
+    func recordClick(at point: CGPoint, time: TimeInterval) {
+        record {
             clicks.append(ClickEvent(point: point, time: time))
             prune(before: time - max(clickDuration, keyDuration))
         }
-        onActivity?()
     }
 
     func recordTransientKey(label: String, time: TimeInterval) {
@@ -77,35 +96,31 @@ final class RecordingOverlayEventStore: @unchecked Sendable {
             return
         }
 
-        lock.withLock {
+        record {
             transientKeyEvents.append(KeyEvent(label: label, time: time))
             prune(before: time - max(clickDuration, keyDuration))
         }
-        onActivity?()
     }
 
     func updateKeyboardModifierFlags(_ modifierFlags: NSEvent.ModifierFlags, time: TimeInterval) {
-        lock.withLock {
+        record {
             keyboardState.updateModifierFlags(modifierFlags, time: time)
             prune(before: time - max(clickDuration, keyDuration))
         }
-        onActivity?()
     }
 
     func recordKeyDown(keyCode: UInt16, label: String, modifierFlags: NSEvent.ModifierFlags, time: TimeInterval) {
-        lock.withLock {
+        record {
             keyboardState.keyDown(keyCode: keyCode, label: label, modifierFlags: modifierFlags, time: time)
             prune(before: time - max(clickDuration, keyDuration))
         }
-        onActivity?()
     }
 
     func recordKeyUp(keyCode: UInt16, modifierFlags: NSEvent.ModifierFlags, time: TimeInterval) {
-        lock.withLock {
+        record {
             keyboardState.keyUp(keyCode: keyCode, modifierFlags: modifierFlags, time: time)
             prune(before: time - max(clickDuration, keyDuration))
         }
-        onActivity?()
     }
 
     func snapshot(at time: TimeInterval) -> RecordingOverlaySnapshot {

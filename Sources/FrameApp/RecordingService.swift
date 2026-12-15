@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import VideoToolbox
 import ApplicationServices
 import CoreMedia
@@ -292,6 +293,7 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
     func pause() async throws {
         stateLock.withLock {
             guard currentState == .recording else { return }
+            overlayEventStore?.setSuspended(true)
             pausedAt = now
             currentState = .paused
         }
@@ -303,6 +305,7 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
             let time = now
             pausedDuration += time - pausedAt
             self.pausedAt = nil
+            overlayEventStore?.setSuspended(false)
             resumedAt = time
             currentState = .recording
         }
@@ -376,12 +379,26 @@ final class ScreenCaptureRecordingSession: NSObject, RecordingSessionControlling
         )
     }
 
+    static func outOfSpace(_ error: Error) -> Bool {
+        var candidate = error as NSError
+        for _ in 0..<5 {
+            if (candidate.domain == NSCocoaErrorDomain && candidate.code == CocoaError.fileWriteOutOfSpace.rawValue)
+                || (candidate.domain == NSPOSIXErrorDomain && candidate.code == Int(ENOSPC))
+                || (candidate.domain == AVFoundationErrorDomain && candidate.code == AVError.diskFull.rawValue) {
+                return true
+            }
+            guard let next = candidate.userInfo[NSUnderlyingErrorKey] as? NSError else { break }
+            candidate = next
+        }
+        return false
+    }
+
     private func fail(_ error: Error) {
         stateLock.withLock {
             guard currentState == .recording || currentState == .paused else { return }
             failedAt = now
-            let diskFull = (error as? CocoaError)?.code == .fileWriteOutOfSpace ||
-                (error as? POSIXError)?.code == .ENOSPC
+            overlayEventStore?.setSuspended(true)
+            let diskFull = Self.outOfSpace(error)
             currentState = .failed(diskFull ? AppStrings.current().recordingDiskFull : error.localizedDescription)
         }
     }

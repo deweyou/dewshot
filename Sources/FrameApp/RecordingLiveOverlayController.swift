@@ -144,7 +144,8 @@ private final class RecordingLiveOverlayView: NSView {
 
     var isAnimating: Bool {
         let snapshot = eventStore.snapshot(at: ProcessInfo.processInfo.systemUptime)
-        return !snapshot.clicks.isEmpty || snapshot.keyHint?.isTransient == true
+        // Released keys can linger for 140 ms while a modifier stays held.
+        return !snapshot.clicks.isEmpty || snapshot.keyHint?.isTransient == true || (snapshot.keyHint?.age ?? 1) < 0.16
     }
 
     override func draw(_ dirtyRect: NSRect) {

@@ -71,7 +71,7 @@ final class MP4RecordingFrameEncoder: RecordingFrameEncoding {
         let presentationTime = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         if writer.status == .unknown {
             guard writer.startWriting() else {
-                throw RecordingServiceError.outputFailed(writer.error?.localizedDescription ?? "MP4 写入启动失败。")
+                throw writer.error ?? RecordingServiceError.outputFailed("MP4 写入启动失败。")
             }
         }
 
@@ -81,7 +81,7 @@ final class MP4RecordingFrameEncoder: RecordingFrameEncoding {
         }
 
         guard writer.status == .writing else {
-            throw RecordingServiceError.outputFailed(writer.error?.localizedDescription ?? "MP4 写入失败。")
+            throw writer.error ?? RecordingServiceError.outputFailed("MP4 写入失败。")
         }
 
         if input.isReadyForMoreMediaData {
@@ -90,7 +90,7 @@ final class MP4RecordingFrameEncoder: RecordingFrameEncoding {
             let normalizedPresentationTime = adjusted - (firstPresentationTime ?? adjusted)
             let outputBuffer = overlayRenderer?.render(pixelBuffer: imageBuffer, at: presentationTime) ?? imageBuffer
             guard adaptor.append(outputBuffer, withPresentationTime: normalizedPresentationTime) else {
-                throw RecordingServiceError.outputFailed(writer.error?.localizedDescription ?? "MP4 帧写入失败。")
+                throw writer.error ?? RecordingServiceError.outputFailed("MP4 帧写入失败。")
             }
             hasFrames = true
         }
@@ -107,7 +107,7 @@ final class MP4RecordingFrameEncoder: RecordingFrameEncoding {
         input.markAsFinished()
         await writer.finishWriting()
         guard writer.status == .completed else {
-            throw RecordingServiceError.outputFailed(writer.error?.localizedDescription ?? "MP4 写入完成失败。")
+            throw writer.error ?? RecordingServiceError.outputFailed("MP4 写入完成失败。")
         }
         return outputURL
     }

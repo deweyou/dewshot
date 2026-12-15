@@ -23,7 +23,7 @@ final class ActiveRecordingHUDPanelController {
     private let chromeView = HUDGlassCapsule(cornerRadius: layout.height / 2)
     private let buttonStackView = NSStackView()
     private let elapsedLabel = NSTextField(labelWithString: "00:00")
-    private let strings: AppStrings
+    private var strings: AppStrings
     private var onPauseChange: (Bool) -> Void = { _ in }
     private let divider = NSBox()
     private var paused = false
@@ -47,6 +47,12 @@ final class ActiveRecordingHUDPanelController {
         self.strings = strings
         configurePanel()
         configureContent()
+    }
+
+    func updateLanguage(_ strings: AppStrings) {
+        self.strings = strings
+        renderedButtonState = nil
+        if panel.isVisible { installButtonsIfNeeded() }
     }
 
     func show(

@@ -35,6 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let hasScreenRecordingAccess: () -> Bool
     private let showMissingScreenRecordingPermission: (() -> Void)?
     private let playInvalidActionFeedback: () -> Void
+    enum InterruptionChoice { case keep, restart, discard }
+    var interruptionChoice: ((String) -> InterruptionChoice)?
     private let activeRecordingHUDPanelController = ActiveRecordingHUDPanelController()
     private let recordingBoundaryOverlayController = RecordingBoundaryOverlayController()
     private let settingsWindowController = SettingsWindowController()
@@ -867,21 +869,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             activeRecordingHUDPanelController.close()
             recordingBoundaryOverlayController.close()
             statusItemController?.setRecordingState(.idle)
-            let alert = NSAlert()
-            alert.messageText = strings.interruptedRecording
-            alert.informativeText = reason
-            alert.addButton(withTitle: strings.keepPartialRecording)
-            alert.addButton(withTitle: strings.restartRecording)
-            alert.addButton(withTitle: strings.discardRecording)
-            switch alert.runModal() {
-            case .alertFirstButtonReturn: stopActiveRecording()
-            case .alertSecondButtonReturn: restartActiveRecording()
-            default: deleteActiveRecording()
+            switch interruptionChoice?(reason) ?? askAboutInterruption(reason) {
+            case .keep: stopActiveRecording()
+            case .restart: restartActiveRecording()
+            case .discard: deleteActiveRecording()
             }
             return
         }
         let isPaused = session.state == .paused
         activeRecordingHUDPanelController.update(elapsed: currentRecordingElapsed(), isPaused: isPaused)
+    }
+
+    private func askAboutInterruption(_ reason: String) -> InterruptionChoice {
+        let alert = NSAlert()
+        alert.messageText = strings.interruptedRecording
+        alert.informativeText = reason
+        alert.addButton(withTitle: strings.keepPartialRecording)
+        alert.addButton(withTitle: strings.restartRecording)
+        alert.addButton(withTitle: strings.discardRecording)
+        switch alert.runModal() {
+        case .alertSecondButtonReturn: return .restart
+        case .alertThirdButtonReturn: return .discard
+        default: return .keep
+        }
     }
 
     private func currentRecordingElapsed() -> TimeInterval {
@@ -1780,6 +1790,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func changeLanguage(to language: AppLanguage) {
         SettingsStore.setAppLanguage(language)
         strings = AppStrings.current()
+        activeRecordingHUDPanelController.updateLanguage(strings)
         statusItemController?.reloadMenu(strings: strings)
         settingsWindowController.update(strings: strings)
     }
@@ -1882,7 +1893,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showCaptureFailedAlert(_ error: Error) {
         let alert = NSAlert()
         alert.messageText = strings.captureFailedTitle
-        alert.informativeText = error.localizedDescription
+        alert.informativeText = ScreenCaptureRecordingSession.outOfSpace(error)
+            ? strings.recordingDiskFull : error.localizedDescription
         alert.addButton(withTitle: strings.ok)
         alert.runModal()
     }

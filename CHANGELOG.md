@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Clear click and keyboard hints on pause and report disk space errors during recording.
+
 - Choose MP4 or GIF from the toolbar. Set an optional countdown, GIF resolution, cursor visibility and click highlighting in Recording settings. Cancel preparation before the first frame.
 
 - Pause or resume from the recording controls or menu bar. Confirm before restarting or discarding. See a preview while the file finishes and keep usable footage after interruptions.
