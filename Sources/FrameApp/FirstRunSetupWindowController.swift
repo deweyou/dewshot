@@ -290,13 +290,11 @@ struct FirstRunSetupView: View {
     private var shortcutCard: some View {
         HStack(spacing: 16) {
             cardIcon("keyboard", tint: .gray)
-            HStack(spacing: 28) {
-                shortcutEditor(.screenshot, title: chinese ? strings.firstRunScreenshot : "Capture")
-                shortcutEditor(.recording, title: chinese ? strings.firstRunRecording : "Record")
-            }
+            shortcutEditor(.screenshot, title: chinese ? strings.firstRunScreenshot : "Capture")
+            Spacer(minLength: 0)
+            shortcutEditor(.recording, title: chinese ? strings.firstRunRecording : "Record")
         }
         .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity, alignment: .leading)
         .frame(height: 66)
         .background(cardBackground)
     }
