@@ -38,7 +38,7 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         XCTAssertNil(controller.boundaryOverlaySelectionRectForTesting())
     }
 
-    func testHUDUsesSharedDeepGlassChromeAndIconButtons() throws {
+    func testHUDUsesSharedRegularGlassAndIconButtons() throws {
         let screenFrame = try XCTUnwrap(NSScreen.screens.first?.frame)
         let selectionRect = CGRect(
             x: screenFrame.minX + 40,
@@ -60,15 +60,13 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
             onFailure: { error in XCTFail("Unexpected failure: \(error)") }
         )
 
-        let chromeColors = try XCTUnwrap(controller.hudChromeColorsForTesting())
-        XCTAssertEqual(colorComponents(chromeColors.background), colorComponents(HUDChromePalette.deepGlassBackgroundColor))
-        XCTAssertEqual(colorComponents(chromeColors.border), colorComponents(HUDChromePalette.deepGlassBorderColor))
+        if #available(macOS 26.0, *) { XCTAssertTrue(controller.hudUsesGlassForTesting()) }
 
         let buttons = controller.hudButtonAttributesForTesting()
         XCTAssertEqual(buttons.map(\.label), ["开始", "取消"])
-        XCTAssertEqual(buttons.map(\.imagePosition), [.noImage, .imageOnly])
+        XCTAssertEqual(buttons.map(\.imagePosition), [.imageLeading, .imageOnly])
         for button in buttons {
-            XCTAssertEqual(colorComponents(try XCTUnwrap(button.tintColor)), colorComponents(HUDChromePalette.deepGlassForegroundColor))
+            XCTAssertEqual(colorComponents(try XCTUnwrap(button.tintColor)), colorComponents(.labelColor))
             XCTAssertEqual(button.bezelStyle, .regularSquare)
         }
 
@@ -98,16 +96,16 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         )
         controller.beginScrolling()
         XCTAssertEqual(controller.hudNoticeForTesting(), "请缓慢滚动")
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.imagePosition), [.noImage, .imageOnly, .imageOnly])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.imagePosition), [.imageLeading, .imageOnly, .imageOnly, .imageOnly])
 
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "自动滚动", "取消"])
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.symbolName), ["checkmark", "arrow.down.circle.fill", "xmark"])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "自动滚动", "滚动方向", "取消"])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.symbolName), ["checkmark", "arrow.down", "chevron.down", "xmark"])
 
         controller.toggleAutoScroll()
         XCTAssertNil(controller.hudNoticeForTesting())
 
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "停止滚动", "取消"])
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.symbolName), ["checkmark", "stop.circle.fill", "xmark"])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "停止滚动", "滚动方向", "取消"])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.symbolName), ["checkmark", "pause.fill", "chevron.down", "xmark"])
 
         controller.cancel()
     }
@@ -146,7 +144,7 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
         XCTAssertTrue(controller.isActive)
         XCTAssertEqual(controller.hudNoticeForTesting(), AppStrings(language: .en).autoScrollPermissionMessage)
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["Finish", "Open Settings", "Cancel"])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["Finish", "Open Settings", "Scroll Direction", "Cancel"])
 
         controller.openAutoScrollSettings()
         XCTAssertTrue(didOpenSettings)
@@ -233,7 +231,7 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
 
         wait(for: [retryExpectation], timeout: 1)
 
-        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "自动滚动", "取消"])
+        XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["完成", "自动滚动", "滚动方向", "取消"])
         XCTAssertNotNil(controller.boundaryOverlayFrameForTesting())
         controller.cancel()
     }
@@ -331,7 +329,7 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
             ScrollingScreenshotSessionController.scrollWheelDeltaForTesting(
                 rect: CGRect(x: 0, y: 0, width: 320, height: 80)
             ),
-            24
+            17
         )
     }
 
@@ -958,7 +956,7 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         XCTAssertEqual(scrolledCount, 4)
         pendingStep?()
         XCTAssertEqual(scrolledCount, 4)
-        XCTAssertEqual(controller.hudNoticeForTesting(), "没有检测到新内容")
+        XCTAssertEqual(controller.hudNoticeForTesting(), "未发现新内容，可以完成")
         XCTAssertTrue(controller.isActive)
         controller.cancel()
     }

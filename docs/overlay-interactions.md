@@ -68,6 +68,7 @@ clicks. Cursor shape and drag behavior must stay aligned.
 - Locked-ratio or Shift resize applies to corners and edges. Edge resize keeps
   the dragged edge fixed on its axis and adjusts the other dimension from the
   selection center.
+- In scrolling mode, releasing a valid newly drawn region starts capture immediately. Moving or resizing a remembered selection keeps it editable. The scrolling action in the standard screenshot toolbar starts capture directly.
 - HUD controls use pointer cursors. Overlay-owned tooltips are delayed and
   default below the control, falling back above only when needed.
 

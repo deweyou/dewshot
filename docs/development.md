@@ -130,6 +130,10 @@ additional event.
    current production process in place. Verify the running paths and retry
    safely if quit or restoration fails.
 
+## Scrolling capture checks
+
+In the signed Dev app use a numbered test page with pinned header and footer in Safari and Chrome. Repeat with a synthetic chat and a sparse document. Choose scrolling capture from the menu and drag a region, then repeat through the regular toolbar. Check the first frame, automatic movement, pause, manual continuation, direction menu, bounce, a fast jump and recovery. Finish immediately after a small scroll. Compare first and last rows and check for missing or repeated text, controls and fixed bars in the PNG. Check the full side preview and independent notices in both appearances. Repeat off center on Retina and secondary displays. Disable Auto Scroll in Capture Toolbar, reopen capture and verify manual start, then restore the preference. Use a test identity without Accessibility to verify fallback. At the canvas limit check peak memory, time to final preview, and preservation of accepted content.
+
 ## Manual Smoke Test
 
 1. Choose an Apple Development signing identity from

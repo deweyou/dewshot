@@ -11,7 +11,7 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         let controller = ScrollingScreenshotSessionController(
             showsInterface: false,
             captureRegion: { rect in try self.makeCapturedFrame(rect: rect) },
-            scheduleStep: { _, _ in },
+            scheduleStep: { delay, step in if delay < 0.2 { step() } },
             incrementalPipelineFactory: {
                 ScrollingScreenshotIncrementalPipeline(previewMaximumPixelWidth: 4)
             }
@@ -30,20 +30,93 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
             onFailure: { error in XCTFail("Unexpected failure: \(error)") }
         )
 
-        controller.beginScrolling()
         await fulfillment(of: [previewExpectation], timeout: 1)
         controller.finish()
         await fulfillment(of: [completionExpectation], timeout: 1)
         XCTAssertFalse(controller.isActive)
     }
 
-    func testDefaultControllerUsesIncrementalPipeline() {
-        let controller = ScrollingScreenshotSessionController()
+    func testDefaultPreferenceAndExplicitOptOut() throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        XCTAssertTrue(SettingsStore.automaticScrolling(defaults: defaults))
+        defaults.set(false, forKey: SettingsStore.automaticScrollingKey)
+        XCTAssertFalse(SettingsStore.automaticScrolling(defaults: defaults))
+    }
 
+    func testScrollTargetUsesDisplayLocalQuartzCoordinates() {
+        let target = CaptureService.quartzRect(
+            CGRect(x: -900, y: 1200, width: 200, height: 100),
+            screenFrame: CGRect(x: -1000, y: 800, width: 1000, height: 600),
+            displayBounds: CGRect(x: -1000, y: -600, width: 1000, height: 600)
+        )
+        XCTAssertEqual(target.midX, -800)
+        XCTAssertEqual(target.midY, -450)
+    }
+
+    func testAutomaticStartAndUpwardDirectionAdaptToProgress() async {
+        let harness = IncrementalControllerHarness()
+        let pipeline = IncrementalPipelineStub(states: [.initialized, .appended, .appended, .appended, .noProgress])
+        let controller = ScrollingScreenshotSessionController(
+            automaticScrolling: { true },
+            directedScroll: { _, fraction in harness.fractions.append(fraction) },
+            showsInterface: false,
+            captureRegion: { try self.makeCapturedFrame(rect: $0) },
+            scheduleStep: { delay, step in harness.delays.append(delay); harness.pendingSteps.append(step) },
+            performStitch: { harness.pendingWork.append($0) },
+            incrementalPipelineFactory: { pipeline }, canAutoScroll: { true }
+        )
         start(controller)
-
-        XCTAssertTrue(controller.usesIncrementalPipelineForTesting())
+        XCTAssertTrue(controller.isAutoScrollingEnabledForTesting())
+        XCTAssertTrue(harness.fractions.isEmpty)
+        for index in 0...4 {
+            if index > 0 { harness.pendingSteps.removeLast()() }
+            harness.pendingWork.removeFirst()()
+            await settleMainActor()
+            if index == 0 { controller.setScrollDirection(up: true) }
+        }
+        XCTAssertEqual(harness.fractions, [0.22, -0.22, -0.22, -0.36])
+        XCTAssertLessThan(harness.delays[3], harness.delays[0])
+        XCTAssertGreaterThan(harness.delays[4], harness.delays[3])
         controller.cancel()
+    }
+
+    func testMissingPermissionAndTransientCaptureErrorPreserveCanvas() async {
+        let harness = IncrementalControllerHarness()
+        let pipeline = IncrementalPipelineStub(states: [.initialized, .appended])
+        let controller = ScrollingScreenshotSessionController(
+            automaticScrolling: { true }, showsInterface: false,
+            captureRegion: { rect in
+                harness.captures += 1
+                if harness.captures == 2 || harness.captures == 4 {
+                    throw ScrollingScreenshotStitchingError.outputEncodingFailed
+                }
+                return try self.makeCapturedFrame(rect: rect)
+            },
+            scheduleStep: { _, step in harness.pendingSteps.append(step) },
+            performStitch: { harness.pendingWork.append($0) },
+            incrementalPipelineFactory: { pipeline }, canAutoScroll: { false }
+        )
+        start(controller)
+        XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
+        XCTAssertEqual(controller.hudNoticeForTesting(), AppStrings(language: .zhHans).autoScrollPermissionMessage)
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        harness.pendingSteps.removeLast()()
+        XCTAssertTrue(controller.isActive)
+        XCTAssertEqual(controller.hudNoticeForTesting(), "捕获中断，可重试或完成")
+        controller.retrySample()
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        XCTAssertNil(controller.hudNoticeForTesting())
+        XCTAssertEqual(controller.scrollingDiagnostics["interruption"], "recovered")
+        controller.finish()
+        harness.pendingSteps.removeLast()()
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        XCTAssertEqual(pipeline.finishCallCount, 1)
+        XCTAssertFalse(controller.isActive)
     }
 
     func testAutomaticScrollWaitsForCurrentFrameClassification() async throws {
@@ -52,7 +125,6 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         let controller = makeController(pipeline: pipeline, harness: harness)
 
         start(controller)
-        controller.beginScrolling()
         XCTAssertEqual(harness.pendingWork.count, 1)
         XCTAssertEqual(harness.scrolledRects.count, 0)
 
@@ -82,7 +154,6 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         let controller = makeController(pipeline: pipeline, harness: harness)
 
         start(controller)
-        controller.beginScrolling()
         harness.pendingWork.removeFirst()()
         await settleMainActor()
         controller.toggleAutoScroll()
@@ -106,7 +177,6 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         let controller = makeController(pipeline: pipeline, harness: harness)
 
         start(controller)
-        controller.beginScrolling()
         harness.pendingWork.removeFirst()()
         await settleMainActor()
         controller.toggleAutoScroll()
@@ -125,7 +195,6 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         let controller = makeController(pipeline: pipeline, harness: harness)
 
         start(controller)
-        controller.beginScrolling()
         harness.pendingWork.removeFirst()()
         await settleMainActor()
         controller.toggleAutoScroll()
@@ -139,18 +208,62 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         controller.cancel()
     }
 
+    func testFinishDuringFirstIngestDrainsItBeforeTheFinalSample() async {
+        let pipeline = IncrementalPipelineStub(states: [.initialized, .appended])
+        let harness = IncrementalControllerHarness()
+        let controller = makeController(pipeline: pipeline, harness: harness)
+        start(controller)
+        controller.toggleAutoScroll()
+        controller.finish()
+        XCTAssertTrue(harness.pendingSteps.isEmpty)
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        XCTAssertEqual(pipeline.ingestCount, 1)
+        XCTAssertTrue(harness.scrolledRects.isEmpty)
+        harness.pendingSteps.removeLast()()
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        XCTAssertEqual(pipeline.ingestCount, 2)
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        XCTAssertEqual(pipeline.finishCallCount, 1)
+        XCTAssertFalse(controller.isActive)
+    }
+
+    func testCancelledFinalSampleCannotCaptureInReplacementSession() async {
+        let pipeline = IncrementalPipelineStub(states: [.initialized, .initialized])
+        let harness = IncrementalControllerHarness()
+        let controller = makeController(pipeline: pipeline, harness: harness)
+        start(controller)
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        controller.finish()
+        let stale = harness.pendingSteps.removeLast()
+        controller.cancel()
+        start(controller)
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        stale()
+        XCTAssertTrue(harness.pendingWork.isEmpty)
+        XCTAssertEqual(pipeline.finishCallCount, 0)
+        controller.cancel()
+    }
+
     func testFinishUsesAcceptedAccumulatorWithoutCallingBatchStitcher() async throws {
-        let pipeline = IncrementalPipelineStub(states: [.initialized])
+        let pipeline = IncrementalPipelineStub(states: [.initialized, .appended])
         let harness = IncrementalControllerHarness()
         var completedScreenshot: CapturedScreenshot?
         let controller = makeController(pipeline: pipeline, harness: harness)
 
         start(controller, onComplete: { completedScreenshot = $0 })
-        controller.beginScrolling()
         harness.pendingWork.removeFirst()()
         await settleMainActor()
 
         controller.finish()
+        harness.pendingSteps.removeLast()()
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        XCTAssertEqual(pipeline.ingestCount, 2)
         XCTAssertEqual(harness.pendingWork.count, 1)
         harness.pendingWork.removeFirst()()
         await settleMainActor()
@@ -231,12 +344,16 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
 private final class IncrementalControllerHarness {
     var pendingSteps: [@MainActor @Sendable () -> Void] = []
     var pendingWork: [() -> Void] = []
+    var captures = 0
+    var fractions: [CGFloat] = []
+    var delays: [TimeInterval] = []
     var scrolledRects: [CGRect] = []
 }
 
 private final class IncrementalPipelineStub: ScrollingScreenshotIncrementalProcessing, @unchecked Sendable {
     private var states: [ScrollingScreenshotIngestState]
     private let previewImage: NSImage
+    private(set) var ingestCount = 0
     private(set) var finishCallCount = 0
 
     init(states: [ScrollingScreenshotIngestState]) {
@@ -245,6 +362,7 @@ private final class IncrementalPipelineStub: ScrollingScreenshotIncrementalProce
     }
 
     func ingest(_ frame: ScrollingScreenshotProcessingFrame) throws -> ScrollingScreenshotProcessedSample {
+        ingestCount += 1
         let state = states.removeFirst()
         let totalHeight = state == .appended ? 6 : 4
         return ScrollingScreenshotProcessedSample(

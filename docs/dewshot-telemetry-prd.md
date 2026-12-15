@@ -38,10 +38,12 @@ GA 使用安装实例维度，不传邮箱、序列号、iCloud ID 或自建用�
 | `overlay_ready` | 应用收到并接受快捷键或菜单等捕获请求 | 目标屏上的选区窗口已显示、可以操作 | 入口与初始模式，含 `screenshot`、`recording`、`delayed_screenshot`、`scrolling`、`ocr`。被权限引导拦截或直接执行全屏截屏时没有此样本 |
 | `selection_drag` | 每次绘制前最早待处理的鼠标拖动事件 | AppKit 完成本次选区绘制。一次有效拖动只报最大耗时，松手后仍有待绘制事件时等最后一次绘制 | `drag_kind` 取 `create`、`move`、`resize`。不含用户停顿或显示器呈现时间。点击、取消、无效选区、未绘制的拖动不计。不上传坐标或屏幕标识 |
 | `screenshot_preview_ready` | 用户确认普通截图选区或全屏截图，开始撤掉浮层 | 第一张可用的最终角落预览已显示 | 区域、窗口、全屏。包含浮层消失等待、捕获和预览前的处理；多屏只取首张 |
-| `scroll_finalize` | 用户确认完成滚动截图 | 最终长图预览替换临时预览，可以复制或保存 | 手动或自动滚动。排除用户滚动和阅读的时间 |
+| `scroll_finalize` | 用户确认完成滚动截图 | 最终长图预览替换临时预览，可以复制或保存 | 沿用 `scroll_mode` 和 `outcome`，耗时含末帧补采，排除用户滚动和阅读的时间 |
 | `recording_start` | 用户确认开始录制 | 录屏会话成功启动，HUD 进入录制状态 | MP4、GIF。此指标衡量启动反馈，不代表首帧已写入 |
 | `recording_finalize` | 用户点击停止且请求被接受 | 编码器完成封装并返回成品文件 | 格式及录制时长分档。排除录制过程本身 |
 | `save_to_folder` | 目标目录已获得授权，开始执行本次保存 | 成品写入结束，或确认已有相同文件可复用 | 媒体类型、操作来源；截图区分新写入与复用。包含目录扫描、内容比较和磁盘写入，排除文件夹选择器中的等待 |
+
+为判断用户能否在拼接中断后拿到成图，复用 `scroll_finalize`，不新增逐帧事件。实际发出过自动滚动指令记为 `automatic`，其余为 `manual`。最后停止原因 `stop_reason` 取 `finish`、`no_motion`、`repeat`、`unmatched`、`limit`、`step_limit`、`capture_error` 或 `encode_error`。成功追加后恢复为 `finish`。`interruption` 取 `none`（无中断）、`unresolved`（中断后没有再追加）或 `recovered`（中断后再次追加）。保留部分截图并成功导出仍记为成功。首帧失败无完成耗时，用户取消不上报。不记录图像、文字和窗口信息。
 
 `capture_step` 和 `capture_action` 都带 `build_number`。拖动耗时按 8、16、33、50、100、300、1000 毫秒分桶，`lt_N` 表示小于上界 N，最后一档为 `ge_1000`。其他阶段分桶不变。跨屏重框按新建选区计一次。按住选区连续移过多块屏幕只计一次移动，保留整次拖动的最大耗时。
 

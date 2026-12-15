@@ -85,7 +85,7 @@ final class CaptureService {
             throw CaptureServiceError.invalidSelectionRect(rect)
         }
 
-        let captureRect = quartzCaptureRect(for: rect)
+        let captureRect = Self.quartzCaptureRect(for: rect)
         guard let cgImage = CGWindowListCreateImage(
             captureRect,
             .optionOnScreenOnly,
@@ -98,7 +98,7 @@ final class CaptureService {
     }
 
     private func captureWindow(id: UInt32, rect: CGRect) async throws -> CapturedScreenshot {
-        let scale = screen(for: rect)?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+        let scale = Self.screen(for: rect)?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
 
         if let cgImage = try? await captureWindowWithScreenCaptureKit(id: id, rect: rect, scale: scale),
            let screenshot = try? screenshot(from: cgImage, rect: rect, scale: scale) {
@@ -149,7 +149,7 @@ final class CaptureService {
         )
     }
 
-    private func quartzCaptureRect(for cocoaRect: CGRect) -> CGRect {
+    static func quartzCaptureRect(for cocoaRect: CGRect) -> CGRect {
         guard let screen = screen(for: cocoaRect),
               let displayNumber = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
             return cocoaRect
@@ -157,8 +157,12 @@ final class CaptureService {
 
         let displayID = CGDirectDisplayID(displayNumber.uint32Value)
         let displayBounds = CGDisplayBounds(displayID)
-        let localMinX = cocoaRect.minX - screen.frame.minX
-        let localMinY = cocoaRect.minY - screen.frame.minY
+        return quartzRect(cocoaRect, screenFrame: screen.frame, displayBounds: displayBounds)
+    }
+
+    static func quartzRect(_ cocoaRect: CGRect, screenFrame: CGRect, displayBounds: CGRect) -> CGRect {
+        let localMinX = cocoaRect.minX - screenFrame.minX
+        let localMinY = cocoaRect.minY - screenFrame.minY
 
         return CGRect(
             x: displayBounds.minX + localMinX,
@@ -168,7 +172,7 @@ final class CaptureService {
         )
     }
 
-    private func screen(for rect: CGRect) -> NSScreen? {
+    private static func screen(for rect: CGRect) -> NSScreen? {
         let rectCenter = CGPoint(x: rect.midX, y: rect.midY)
         if let containingScreen = NSScreen.screens.first(where: { $0.frame.contains(rectCenter) }) {
             return containingScreen

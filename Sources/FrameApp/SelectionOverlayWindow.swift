@@ -677,6 +677,10 @@ private final class SelectionOverlayView: NSView {
             return
         }
         reportDrag(dragLatency.finish(kind: operation.kind))
+        if initialMode == .scrollingScreenshot, recordingHUDMode == .screenshot,
+           case .create = operation {
+            confirmSelection(as: .scrollingScreenshot)
+        }
     }
 
     private func reportDrag(_ sample: SelectionDragLatency.Sample?) {
@@ -2063,7 +2067,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     func mouseUpForTesting(atLocalPoint localPoint: CGPoint) {
-        handleMouseUp()
+        finishDrag()
     }
 
     func cursorNameForTesting(atLocalPoint localPoint: CGPoint) -> String {

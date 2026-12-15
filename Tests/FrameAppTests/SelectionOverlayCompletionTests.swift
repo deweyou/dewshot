@@ -920,6 +920,25 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
+    func testScrollingMenuCommitsNewRegionOnMouseUp() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let start = CGPoint(x: screen.frame.minX + 80, y: screen.frame.minY + 80)
+        let end = CGPoint(x: start.x + 240, y: start.y + 160)
+        let box = CompletionBox()
+        let window = try makeOverlayWindowForTesting(initialMode: .scrollingScreenshot, onComplete: {
+            box.completion = $0
+        })
+        window.mouseDownForTesting(atGlobalPoint: start)
+        window.mouseDraggedForTesting(toGlobalPoint: end)
+        XCTAssertNil(box.completion)
+        window.mouseUpForTesting(atGlobalPoint: end)
+        guard case let .scrollingScreenshot(selection) = box.completion else {
+            return XCTFail("Expected capture at release")
+        }
+        XCTAssertEqual(selection.rect, CGRect(origin: start, size: CGSize(width: 240, height: 160)))
+    }
+
+    @MainActor
     func testScrollingScreenshotButtonCompletesWithActiveSelection() throws {
         let screen = try XCTUnwrap(NSScreen.screens.first)
         let selectionRect = CGRect(

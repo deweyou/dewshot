@@ -8,6 +8,7 @@ typealias ScrollingScreenshotPreviewStitch = ([CapturedScreenshot]) throws -> Sc
 protocol ScrollingScreenshotSessionControlling: AnyObject {
     var isActive: Bool { get }
     var usedAutomaticScrolling: Bool { get }
+    var scrollingDiagnostics: [String: String] { get }
 
     func start(
         selection: SelectionCapture,
@@ -23,6 +24,7 @@ protocol ScrollingScreenshotSessionControlling: AnyObject {
 
 extension ScrollingScreenshotSessionControlling {
     var usedAutomaticScrolling: Bool { false }
+    var scrollingDiagnostics: [String: String] { [:] }
 
     func start(
         selection: SelectionCapture,
@@ -54,6 +56,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     typealias IncrementalPipelineFactory = () -> any ScrollingScreenshotIncrementalProcessing
     typealias PermissionCheck = @MainActor () -> Bool
 
+    private let automaticScrolling: @MainActor () -> Bool
+    private(set) var scrollingDiagnostics: [String: String] = [:]
     private let stepDelay: TimeInterval
     private let maximumScrollSteps: Int
     private let maximumConsecutiveAutoScrollNoProgressSamples = 2
@@ -79,9 +83,9 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     private var scheduledStepGeneration = 0
     private var hudPanel: NSPanel?
     private var hudStackView: NSStackView?
-    private var hudChromeView: ScrollingScreenshotHUDChromeView?
+    private var hudChromeView: HUDGlassCapsule?
     private var hudNoticeLabel: NSTextField?
-    private var hudActionsWidth: NSLayoutConstraint?
+    private var noticePanel: NSPanel?
     private var previewRenderGeneration = 0
     private var isPreviewRendering = false
     private var pendingPreviewSamples: [CapturedScreenshot]?
@@ -96,7 +100,9 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     }
 
     init(
-        stepDelay: TimeInterval = 0.65,
+        stepDelay: TimeInterval = 0.30,
+        automaticScrolling: @escaping @MainActor () -> Bool = { false },
+        directedScroll: ScrollRegionWithFraction? = nil,
         maximumScrollSteps: Int = 200,
         showsInterface: Bool = true,
         captureRegion: @escaping CaptureRegion,
@@ -112,6 +118,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         canAutoScroll: PermissionCheck? = nil,
         openAccessibilitySettings: @escaping @MainActor () -> Void = AccessibilityPermission.openSettings
     ) {
+        self.automaticScrolling = automaticScrolling
         self.stepDelay = stepDelay
         self.maximumScrollSteps = maximumScrollSteps
         self.showsInterface = showsInterface
@@ -123,7 +130,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             self.scrollRegion = { rect in
                 ScrollingScreenshotSessionController.defaultScroll(rect, scrollFraction: 0.22)
             }
-            self.scrollRegionWithFraction = ScrollingScreenshotSessionController.defaultScroll
+            self.scrollRegionWithFraction = directedScroll ?? ScrollingScreenshotSessionController.defaultScroll
         }
         self.stitchScreenshots = stitch ?? Self.defaultStitch
         self.recoverScreenshots = recoverStitch ?? Self.defaultRecoveringStitch
@@ -143,6 +150,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
     convenience init(captureService: CaptureService = CaptureService()) {
         self.init(
+            automaticScrolling: { SettingsStore.automaticScrolling() },
             captureRegion: { rect in
                 try captureService.captureScrollingFrame(rect: rect)
             },
@@ -163,10 +171,12 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         onFailure: @escaping (Error) -> Void
     ) {
         closeInterface()
+        scheduledStepGeneration += 1
         previewRenderGeneration += 1
         isPreviewRendering = false
         pendingPreviewSamples = nil
         lastPreviewPixelHeight = 0
+        scrollingDiagnostics = ["stop_reason": "finish", "interruption": "none"]
         incrementalPipeline = incrementalPipelineFactory?()
         incrementalProcessingSessionID = nil
         activeSession = ScrollingScreenshotSession(
@@ -180,8 +190,20 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             onFailure: onFailure
         )
 
+        if incrementalPipeline != nil {
+            activeSession?.phase = .running
+            let requested = automaticScrolling()
+            let enabled = requested && canAutoScroll()
+            activeSession?.isAutoScrollingEnabled = enabled
+            activeSession?.showsAutoScrollPermissionHelp = requested && !enabled
+            activeSession?.notice = enabled ? nil : .manualHint
+        }
         if showsInterface {
             showInterface(selection: selection, strings: strings)
+        }
+        if incrementalPipeline != nil {
+            previewPresenter?.show(selectionRect: selection.rect)
+            captureIncrementalSample()
         }
     }
 
@@ -213,6 +235,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         previewRenderGeneration += 1
         isPreviewRendering = false
         pendingPreviewSamples = nil
+        session.needsFinalSample = session.notice != .captureFailure && session.notice != .captureLimit
         session.phase = .finishing
         session.isAutoScrollingEnabled = false
         session.showsAutoScrollPermissionHelp = false
@@ -223,7 +246,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
         if incrementalPipeline != nil {
             if incrementalProcessingSessionID != session.id {
-                scheduleIncrementalFinalization(for: session)
+                finishIncrementalCapture(session)
             }
             return
         }
@@ -305,9 +328,23 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
     }
 
-    private func captureIncrementalSample() {
+    private func finishIncrementalCapture(_ session: ScrollingScreenshotSession) {
+        guard session.needsFinalSample else {
+            scheduleIncrementalFinalization(for: session)
+            return
+        }
+        activeSession?.needsFinalSample = false
+        // Let the last wheel event settle after removing the HUD. Never send a new event.
+        let id = session.id
+        scheduleStep(0.16) { [weak self] in
+            guard let self, self.activeSession?.id == id, self.activeSession?.phase == .finishing else { return }
+            self.captureIncrementalSample(final: true)
+        }
+    }
+
+    private func captureIncrementalSample(final: Bool = false) {
         guard let session = activeSession,
-              session.phase == .running,
+              session.phase == (final ? .finishing : .running),
               let pipeline = incrementalPipeline,
               incrementalProcessingSessionID == nil else {
             return
@@ -339,8 +376,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             }
             performStitch(work)
         } catch {
-            finishSession()
-            session.onFailure(error)
+            handleSamplingFailure(error, session: session)
         }
     }
 
@@ -365,33 +401,56 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                 return
             }
             if currentSession.phase == .finishing {
-                scheduleIncrementalFinalization(for: currentSession)
+                finishIncrementalCapture(currentSession)
             } else {
                 advanceIncrementalCapture(after: sample.progress, sessionID: sessionID)
             }
         case let .failure(error):
-            session.isAutoScrollingEnabled = false
-            let isResourceLimit = error as? ScrollingScreenshotStitchingError == .resourceLimitExceeded
-            session.notice = isResourceLimit ? .captureLimit : .captureFailure
-            activeSession = session
-            previewPresenter?.update(image: nil, status: .unreliableOverlap)
-            updateHUDControls()
-            if session.phase == .finishing {
-                if session.processedSampleCount > 0 {
-                    scheduleIncrementalFinalization(for: session)
-                } else {
-                    resumeAfterFinalStitchFailure(error, sessionID: sessionID)
-                }
-            } else if !isResourceLimit {
-                scheduleNextIncrementalSample()
-            }
+            handleSamplingFailure(error, session: session)
         }
+    }
+
+    private func handleSamplingFailure(_ error: Error, session: ScrollingScreenshotSession) {
+        let limit = error as? ScrollingScreenshotStitchingError == .resourceLimitExceeded
+        scrollingDiagnostics["stop_reason"] = limit ? "limit" : "capture_error"
+        scrollingDiagnostics["interruption"] = "unresolved"
+        guard session.processedSampleCount > 0 else {
+            finishSession()
+            session.onFailure(error)
+            return
+        }
+        if session.phase == .finishing {
+            scheduleIncrementalFinalization(for: session)
+            return
+        }
+        activeSession?.isAutoScrollingEnabled = false
+        activeSession?.showsAutoScrollPermissionHelp = false
+        activeSession?.notice = limit ? .captureLimit : .captureFailure
+        updateHUDControls()
+    }
+
+    @objc func retrySample() {
+        guard activeSession?.phase == .running, activeSession?.notice == .captureFailure else { return }
+        activeSession?.notice = .manualHint
+        updateHUDControls()
+        captureIncrementalSample()
     }
 
     private func applyIncrementalProgress(
         _ sample: ScrollingScreenshotProcessedSample,
         sessionID: UUID
     ) {
+        switch sample.progress.state {
+        case .unreliableOverlap, .historicalRepeat:
+            scrollingDiagnostics["interruption"] = "unresolved"
+            scrollingDiagnostics["stop_reason"] = sample.progress.state == .historicalRepeat ? "repeat" : "unmatched"
+        case .appended:
+            if scrollingDiagnostics["interruption"] == "unresolved" {
+                scrollingDiagnostics["interruption"] = "recovered"
+            }
+            scrollingDiagnostics["stop_reason"] = "finish"
+        default: break
+        }
         let status: ScrollingScreenshotPreviewStatus
         switch sample.progress.state {
         case .initialized, .appended:
@@ -427,16 +486,19 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             let previousNotice = session.notice
             switch progress.state {
             case .appended where previousNotice != .automaticLimit:
+                session.showsAutoScrollPermissionHelp = false
                 session.notice = nil
             case .unreliableOverlap:
-                session.notice = .unmatched
+                session.notice = previousNotice == .unmatched ? .unmatched : .tooFast
                 if session.notice != previousNotice {
                     session.showsAutoScrollPermissionHelp = false
                 }
-            case .initialized, .appended, .noProgress, .historicalRepeat:
+            case .historicalRepeat:
+                session.notice = .earlierContent
+            case .initialized, .appended, .noProgress:
                 break
             }
-            if session.notice != previousNotice {
+            if session.notice != previousNotice || session.showsAutoScrollPermissionHelp != activeSession?.showsAutoScrollPermissionHelp {
                 activeSession = session
                 updateHUDControls()
             }
@@ -446,8 +508,12 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
         switch progress.state {
         case .initialized, .appended:
+            let delayed = session.consecutiveAutoScrollNoProgressSamples > 0
             session.consecutiveAutoScrollNoProgressSamples = 0
-            session.autoScrollFraction = Self.autoScrollFraction(for: progress.confidence)
+            session.reliableSteps = !delayed && progress.confidence >= 0.9 ? session.reliableSteps + 1 : 0
+            session.autoScrollFraction = delayed ? 0.12 : Self.autoScrollFraction(
+                for: progress.confidence, streak: session.reliableSteps
+            )
             activeSession = session
             postIncrementalAutoScrollAndScheduleCapture(sessionID: sessionID)
         case .noProgress:
@@ -455,9 +521,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             if session.consecutiveAutoScrollNoProgressSamples >= maximumConsecutiveIncrementalNoProgressSamples {
                 session.isAutoScrollingEnabled = false
                 session.notice = .noNewContent
+                scrollingDiagnostics["stop_reason"] = "no_motion"
             }
             activeSession = session
-            updateHUDControls()
+            if !session.isAutoScrollingEnabled { updateHUDControls() }
             scheduleNextIncrementalSample()
         case .historicalRepeat, .unreliableOverlap:
             session.isAutoScrollingEnabled = false
@@ -479,23 +546,33 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         if session.completedScrollSteps >= maximumScrollSteps {
             session.isAutoScrollingEnabled = false
             session.notice = .automaticLimit
+            scrollingDiagnostics["stop_reason"] = "step_limit"
             activeSession = session
             updateHUDControls()
             scheduleNextIncrementalSample()
             return
         }
 
-        scrollRegionWithFraction(session.selection.rect, session.autoScrollFraction)
+        scrollRegionWithFraction(session.selection.rect, session.scrollsUp ? -session.autoScrollFraction : session.autoScrollFraction)
         session.completedScrollSteps += 1
         activeSession = session
-        updateHUDControls()
         scheduleNextIncrementalSample()
     }
 
     private func scheduleNextIncrementalSample() {
         scheduledStepGeneration += 1
         let generation = scheduledStepGeneration
-        scheduleStep(stepDelay) { [weak self] in
+        let delay: TimeInterval
+        if let session = activeSession, session.isAutoScrollingEnabled {
+            if session.consecutiveAutoScrollNoProgressSamples > 0 || session.reliableSteps == 0 {
+                delay = stepDelay * 1.8
+            } else {
+                delay = session.reliableSteps >= 3 ? stepDelay * 0.75 : stepDelay
+            }
+        } else {
+            delay = stepDelay
+        }
+        scheduleStep(delay) { [weak self] in
             guard let self,
                   self.scheduledStepGeneration == generation else {
                 return
@@ -641,16 +718,14 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
 
         session.phase = .running
+        scrollingDiagnostics["interruption"] = "unresolved"
+        scrollingDiagnostics["stop_reason"] = "encode_error"
         session.notice = .captureFailure
         activeSession = session
         restoreInterfaceAfterFinalizationFailure(for: session)
         previewPresenter?.show(selectionRect: session.selection.rect)
         previewPresenter?.update(image: session.latestPreview?.image, status: .unreliableOverlap)
-        if incrementalPipeline != nil {
-            scheduleNextIncrementalSample()
-        } else {
-            scheduleNextSample()
-        }
+        if incrementalPipeline == nil { scheduleNextSample() }
         session.onRetryableFailure(error)
     }
 
@@ -810,54 +885,41 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         panel.isReleasedWhenClosed = false
         panel.sharingType = .none
 
-        let contentView = ScrollingScreenshotHUDRootView(frame: CGRect(origin: .zero, size: Self.waitingHUDPanelSize))
-        contentView.autoresizingMask = [.width, .height]
-        let chromeView = ScrollingScreenshotHUDChromeView(frame: contentView.bounds)
-        chromeView.translatesAutoresizingMaskIntoConstraints = false
-        contentView.chromeView = chromeView
-
+        let chrome = HUDGlassCapsule(cornerRadius: 21)
+        panel.contentView = chrome
         let stackView = NSStackView()
         stackView.translatesAutoresizingMaskIntoConstraints = false
         stackView.orientation = .horizontal
         stackView.alignment = .centerY
-        stackView.distribution = .fillEqually
         stackView.spacing = 0
-        let noticeLabel = NSTextField(labelWithString: "")
-        noticeLabel.translatesAutoresizingMaskIntoConstraints = false
-        noticeLabel.font = .systemFont(ofSize: 12, weight: .medium)
-        noticeLabel.textColor = HUDChromePalette.deepGlassForegroundColor
-        noticeLabel.alignment = .center
-        noticeLabel.maximumNumberOfLines = 2
-        noticeLabel.lineBreakMode = .byWordWrapping
-        chromeView.addSubview(noticeLabel)
-        chromeView.addSubview(stackView)
-        contentView.addSubview(chromeView)
-        panel.contentView = contentView
-
-        let actionsWidth = stackView.widthAnchor.constraint(equalToConstant: 80)
+        chrome.controls.addSubview(stackView)
         NSLayoutConstraint.activate([
-            actionsWidth,
-            chromeView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            chromeView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            chromeView.topAnchor.constraint(equalTo: contentView.topAnchor),
-            chromeView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-
-            stackView.centerXAnchor.constraint(equalTo: chromeView.centerXAnchor),
-            stackView.leadingAnchor.constraint(greaterThanOrEqualTo: chromeView.leadingAnchor, constant: 6),
-            stackView.heightAnchor.constraint(equalToConstant: 42),
-            stackView.bottomAnchor.constraint(equalTo: chromeView.bottomAnchor),
-            noticeLabel.leadingAnchor.constraint(equalTo: chromeView.leadingAnchor, constant: 12),
-            noticeLabel.trailingAnchor.constraint(equalTo: chromeView.trailingAnchor, constant: -12),
-            noticeLabel.topAnchor.constraint(equalTo: chromeView.topAnchor, constant: 8),
+            stackView.centerXAnchor.constraint(equalTo: chrome.controls.centerXAnchor),
+            stackView.centerYAnchor.constraint(equalTo: chrome.controls.centerYAnchor)
         ])
 
+        let notice = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                             backing: .buffered, defer: false)
+        notice.isReleasedWhenClosed = false
+        notice.backgroundColor = .clear
+        notice.isOpaque = false
+        notice.ignoresMouseEvents = true
+        notice.sharingType = .none
+        notice.collectionBehavior = panel.collectionBehavior
+        notice.level = panel.level
+        let bubble = HUDGlassCapsule(cornerRadius: 14)
+        notice.contentView = bubble
+        let label = NSTextField(wrappingLabelWithString: "")
+        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.alignment = .center
+        label.textColor = .labelColor
+        bubble.controls.addSubview(label)
+        noticePanel = notice
+        hudNoticeLabel = label
+        hudChromeView = chrome
         self.hudPanel = panel
         self.hudStackView = stackView
-        self.hudChromeView = chromeView
-        self.hudNoticeLabel = noticeLabel
-        self.hudActionsWidth = actionsWidth
         updateHUDControls()
-        panel.setFrame(positionedHUDFrame(near: selection.rect, size: panel.frame.size), display: false)
         panel.orderFrontRegardless()
     }
 
@@ -869,7 +931,9 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         hudStackView = nil
         hudChromeView = nil
         hudNoticeLabel = nil
-        hudActionsWidth = nil
+        noticePanel?.orderOut(nil)
+        noticePanel?.close()
+        noticePanel = nil
     }
 
     private func hideInterfaceForFinalization() {
@@ -895,54 +959,103 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             view.removeFromSuperview()
         }
 
-        switch session.phase {
-        case .waiting:
-            stackView.addArrangedSubview(makeHUDButton(title: session.strings.scrollingScreenshotStart, symbolName: "play.fill", action: #selector(startButtonClicked), showsTitle: true))
-            stackView.addArrangedSubview(makeHUDButton(title: session.strings.scrollingScreenshotCancel, symbolName: "xmark", action: #selector(cancelButtonClicked)))
-            updateHUDNotice(nil, baseSize: Self.waitingHUDPanelSize)
-        case .running:
-            stackView.addArrangedSubview(makeHUDButton(title: session.strings.scrollingScreenshotFinish, symbolName: "checkmark", action: #selector(finishButtonClicked), showsTitle: true))
-            let canAttemptAutoScroll = session.notice != .captureLimit && session.notice != .automaticLimit
-            let showsPermissionHelp = canAttemptAutoScroll && session.showsAutoScrollPermissionHelp
-            let autoScrollTitle = session.isAutoScrollingEnabled
-                ? session.strings.scrollingScreenshotStopAutoScroll
-                : session.strings.scrollingScreenshotAutoScroll
-            let autoScrollButton = makeHUDButton(
-                title: showsPermissionHelp ? session.strings.settingsOpenSystemSettings : autoScrollTitle,
-                symbolName: session.isAutoScrollingEnabled ? "stop.circle.fill" : "arrow.down.circle.fill",
-                action: showsPermissionHelp ? #selector(openAutoScrollSettings) : #selector(autoScrollButtonClicked),
-                showsTitle: showsPermissionHelp
+        guard let panel = hudPanel else { return }
+        let strings = session.strings
+        let waiting = session.phase == .waiting
+        let size = waiting ? Self.waitingHUDPanelSize : Self.runningHUDPanelSize
+        panel.setFrame(positionedHUDFrame(near: session.selection.rect, size: size), display: true)
+        stackView.addArrangedSubview(makeHUDButton(
+            title: waiting ? strings.scrollingScreenshotStart : strings.scrollingScreenshotFinish,
+            symbolName: waiting ? "play.fill" : "checkmark",
+            action: waiting ? #selector(startButtonClicked) : #selector(finishButtonClicked), showsTitle: true
+        ))
+        if !waiting {
+            let retry = session.notice == .captureFailure && incrementalPipeline != nil
+            let settings = session.showsAutoScrollPermissionHelp
+            let enabled = session.notice != .captureLimit && session.notice != .automaticLimit
+            let toggle: NSButton
+            if retry {
+                toggle = makeHUDButton(title: strings.language == .zhHans ? "重试" : "Retry",
+                                       symbolName: "arrow.clockwise", action: #selector(retrySample))
+            } else if settings {
+                toggle = makeHUDButton(title: strings.settingsOpenSystemSettings,
+                                       symbolName: "gearshape", action: #selector(openAutoScrollSettings))
+            } else {
+                let automatic = session.isAutoScrollingEnabled
+                toggle = makeHUDButton(
+                    title: automatic ? strings.scrollingScreenshotStopAutoScroll : strings.scrollingScreenshotAutoScroll,
+                    symbolName: automatic ? "pause.fill" : (session.scrollsUp ? "arrow.up" : "arrow.down"),
+                    action: #selector(autoScrollButtonClicked)
+                )
+            }
+            toggle.isEnabled = enabled
+            stackView.addArrangedSubview(toggle)
+            let direction = makeHUDButton(
+                title: strings.language == .zhHans ? "滚动方向" : "Scroll Direction",
+                symbolName: "chevron.down", action: #selector(showDirectionMenu(_:))
             )
-            autoScrollButton.isEnabled = canAttemptAutoScroll
-            stackView.addArrangedSubview(autoScrollButton)
-            stackView.addArrangedSubview(makeHUDButton(title: session.strings.scrollingScreenshotCancel, symbolName: "xmark", action: #selector(cancelButtonClicked)))
-            updateHUDNotice(
-                hudNotice(for: session),
-                baseSize: showsPermissionHelp ? CGSize(width: 312, height: Self.runningHUDPanelSize.height) : Self.runningHUDPanelSize
-            )
-        case .finishing:
-            return
+            direction.isEnabled = enabled && !retry && !settings
+            stackView.addArrangedSubview(direction)
         }
-        if let panel = hudPanel {
-            panel.setFrame(positionedHUDFrame(near: session.selection.rect, size: panel.frame.size), display: false)
-        }
+        stackView.addArrangedSubview(makeHUDButton(
+            title: strings.scrollingScreenshotCancel, symbolName: "xmark", action: #selector(cancelButtonClicked)
+        ))
+        updateHUDNotice(hudNotice(for: session), relativeTo: panel, selection: session.selection.rect)
     }
 
-    private func updateHUDNotice(_ message: String?, baseSize: CGSize) {
-        guard let label = hudNoticeLabel else { return }
-        hudActionsWidth?.constant = baseSize.width - 12
+    private func updateHUDNotice(_ message: String?, relativeTo panel: NSPanel, selection: CGRect) {
+        guard let label = hudNoticeLabel, let noticePanel else { return }
         label.stringValue = message ?? ""
-        label.isHidden = message == nil
-        guard let message else {
-            hudPanel?.setContentSize(baseSize)
+        guard message != nil else {
+            noticePanel.orderOut(nil)
             return
         }
+        let font = label.font ?? NSFont.systemFont(ofSize: 12)
+        let textWidth = (label.stringValue as NSString).size(withAttributes: [.font: font]).width
+        let width = min(320, ceil(textWidth) + 28)
+        let textBounds = CGRect(x: 0, y: 0, width: width - 24, height: 200)
+        let height = ceil(label.cell?.cellSize(forBounds: textBounds).height ?? 16) + 14
+        let screen = panel.screen?.frame ?? NSScreen.main?.frame ?? selection
+        let x = min(max(panel.frame.midX - width / 2, screen.minX + 8), screen.maxX - width - 8)
+        let below = panel.frame.minY - height - 6
+        let above = panel.frame.maxY + 6
+        let useBelow = (panel.frame.midY < selection.midY && below >= screen.minY) || above + height > screen.maxY
+        noticePanel.setFrame(CGRect(x: x, y: useBelow ? below : above, width: width, height: height), display: true)
+        label.frame = CGRect(x: 12, y: 7, width: width - 24, height: height - 14)
+        noticePanel.orderFrontRegardless()
+    }
 
-        let font = label.font ?? .systemFont(ofSize: 12)
-        let textWidth = ceil((message as NSString).size(withAttributes: [.font: font]).width)
-        let width = min(320, max(baseSize.width, textWidth + 24))
-        let height: CGFloat = textWidth > width - 24 ? 36 : 23
-        hudPanel?.setContentSize(CGSize(width: width, height: baseSize.height + height))
+    @objc private func showDirectionMenu(_ sender: NSButton) {
+        guard let session = activeSession else { return }
+        let menu = NSMenu()
+        let labels = session.strings.language == .zhHans ? ["向下滚动", "向上滚动"] : ["Scroll Down", "Scroll Up"]
+        for (index, title) in labels.enumerated() {
+            let item = menu.addItem(withTitle: title, action: #selector(selectDirection(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            item.state = session.scrollsUp == (index == 1) ? .on : .off
+        }
+        menu.popUp(positioning: nil, at: .zero, in: sender)
+    }
+
+    @objc private func selectDirection(_ item: NSMenuItem) {
+        setScrollDirection(up: item.tag == 1)
+    }
+
+    func setScrollDirection(up: Bool) {
+        guard var session = activeSession, session.phase == .running,
+              session.notice != .captureLimit, session.notice != .automaticLimit,
+              session.notice != .captureFailure else { return }
+        session.scrollsUp = up
+        session.reliableSteps = 0
+        session.autoScrollFraction = 0.16
+        session.consecutiveAutoScrollNoProgressSamples = 0
+        activeSession = session
+        if session.isAutoScrollingEnabled {
+            updateHUDControls()
+        } else {
+            toggleAutoScroll()
+        }
     }
 
     func hudNoticeForTesting() -> String? {
@@ -972,31 +1085,21 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         action: Selector,
         showsTitle: Bool = false
     ) -> NSButton {
-        let button = ScrollingScreenshotHUDButton(
-            image: NSImage(systemSymbolName: symbolName, accessibilityDescription: title) ?? NSImage(),
-            target: self,
-            action: action
-        )
+        let button = HUDIconButton(symbolName: symbolName, accessibilityDescription: title, iconPointSize: 15)
         button.identifier = NSUserInterfaceItemIdentifier(symbolName)
-        button.title = showsTitle ? title : ""
-        button.imagePosition = showsTitle ? .noImage : .imageOnly
-        if showsTitle {
-            button.image = nil
-            let font = NSFont.systemFont(ofSize: 12, weight: .semibold)
-            button.font = font
-            button.attributedTitle = NSAttributedString(
-                string: title,
-                attributes: [.foregroundColor: HUDChromePalette.deepGlassForegroundColor, .font: font]
-            )
-        }
-        button.imageScaling = .scaleNone
-        button.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
-        button.bezelStyle = .regularSquare
-        button.isBordered = false
-        button.contentTintColor = HUDChromePalette.deepGlassForegroundColor
+        button.target = self
+        button.action = action
         button.toolTip = title
-        button.setAccessibilityLabel(title)
-        button.setButtonType(.momentaryChange)
+        button.contentTintColor = .labelColor
+        button.hoverColor = HUDTheme(appearance: NSApp.effectiveAppearance).hoverColor
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.widthAnchor.constraint(equalToConstant: showsTitle ? 66 : 40).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 40).isActive = true
+        if showsTitle {
+            button.title = title
+            button.font = .systemFont(ofSize: 13, weight: .semibold)
+            button.imagePosition = .imageLeading
+        }
         return button
     }
 
@@ -1250,7 +1353,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     }
 
     private static func defaultScroll(_ rect: CGRect, scrollFraction: CGFloat) {
-        let currentMouseLocation = CGEvent(source: nil)?.location
+        let target = CaptureService.quartzCaptureRect(for: rect)
         guard let event = CGEvent(
             scrollWheelEvent2Source: nil,
             units: .pixel,
@@ -1262,23 +1365,21 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             return
         }
 
-        event.location = CGPoint(x: rect.midX, y: rect.midY)
+        event.location = CGPoint(x: target.midX, y: target.midY)
         event.post(tap: .cghidEventTap)
-        if let currentMouseLocation {
-            CGWarpMouseCursorPosition(currentMouseLocation)
-        }
     }
 
     private static func scrollWheelDelta(
         for rect: CGRect,
         scrollFraction: CGFloat = 0.22
     ) -> Int32 {
-        Int32(max(24, rect.height * min(max(scrollFraction, 0.08), 0.28)))
+        let distance = Int32(max(1, rect.height * min(max(abs(scrollFraction), 0.08), 0.40)))
+        return scrollFraction < 0 ? -distance : distance
     }
 
-    private static func autoScrollFraction(for confidence: Double) -> CGFloat {
+    private static func autoScrollFraction(for confidence: Double, streak: Int) -> CGFloat {
         if confidence >= 0.9 {
-            return 0.22
+            return streak >= 3 ? 0.36 : 0.22
         }
         if confidence >= 0.7 {
             return 0.16
@@ -1307,8 +1408,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         boundaryOverlayController.selectionRectForTesting()
     }
 
-    func hudChromeColorsForTesting() -> (background: NSColor, border: NSColor)? {
-        hudChromeView?.colorsForTesting()
+    func hudUsesGlassForTesting() -> Bool {
+        hudChromeView?.usesUntintedRegularGlass == true
     }
 
     func hudPanelExistsForTesting() -> Bool {
@@ -1352,8 +1453,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         scrollWheelDelta(for: rect)
     }
 
-    private static let waitingHUDPanelSize = CGSize(width: 154, height: 42)
-    private static let runningHUDPanelSize = CGSize(width: 200, height: 42)
+    private static let waitingHUDPanelSize = CGSize(width: 118, height: 42)
+    private static let runningHUDPanelSize = CGSize(width: 198, height: 42)
     private nonisolated static let previewMaximumPixelWidth = 440
 }
 
@@ -1406,6 +1507,9 @@ private struct ScrollingScreenshotSession {
     var phase: ScrollingScreenshotSessionPhase = .waiting
     var samples: [CapturedScreenshot] = []
     var latestPreview: CapturedScreenshot?
+    var needsFinalSample = false
+    var reliableSteps = 0
+    var scrollsUp = false
     var processedSampleCount = 0
     var completedScrollSteps = 0
     var isAutoScrollingEnabled = false
@@ -1420,6 +1524,7 @@ private enum ScrollingScreenshotNotice {
     case noNewContent
     case earlierContent
     case unmatched
+    case tooFast
     case captureFailure
     case captureLimit
     case automaticLimit
@@ -1427,17 +1532,19 @@ private enum ScrollingScreenshotNotice {
     func message(strings: AppStrings) -> String {
         switch (strings.language, self) {
         case (.zhHans, .manualHint): "请缓慢滚动"
-        case (.zhHans, .noNewContent): "没有检测到新内容"
-        case (.zhHans, .earlierContent): "已回到截过的位置。向下滚动或点「完成」。"
-        case (.zhHans, .unmatched): "后续内容未接上。往回滚一点，再慢慢往下滚；也可点「完成」。"
-        case (.zhHans, .captureFailure): "捕获未能继续。可以点「完成」保留已捕获部分。"
+        case (.zhHans, .noNewContent): "未发现新内容，可以完成"
+        case (.zhHans, .earlierContent): "已回到截过的位置，可继续滚动或完成"
+        case (.zhHans, .tooFast): "可能滚动太快，请往回滚一点"
+        case (.en, .tooFast): "Scrolling too fast? Scroll back a little."
+        case (.zhHans, .unmatched): "请往回滚一点，继续截图"
+        case (.zhHans, .captureFailure): "捕获中断，可重试或完成"
         case (.zhHans, .captureLimit): "已达到长截图上限。点「完成」保留已捕获部分。"
         case (.zhHans, .automaticLimit): "已达到自动滚动上限。可手动继续或点「完成」。"
         case (.en, .manualHint): "Scroll slowly"
-        case (.en, .noNewContent): "No new content detected"
-        case (.en, .earlierContent): "Earlier content detected. Scroll down or choose Finish."
+        case (.en, .noNewContent): "No new content. You can finish."
+        case (.en, .earlierContent): "Already captured. Keep scrolling or choose Finish."
         case (.en, .unmatched): "Couldn't stitch the next part. Scroll back and retry slowly, or choose Finish."
-        case (.en, .captureFailure): "Capture stopped. Choose Finish to keep what was captured."
+        case (.en, .captureFailure): "Capture interrupted. Retry or finish."
         case (.en, .captureLimit): "Capture limit reached. Choose Finish to keep what was captured."
         case (.en, .automaticLimit): "Auto-scroll limit reached. Scroll manually or choose Finish."
         }
@@ -1448,55 +1555,4 @@ private enum ScrollingScreenshotSessionPhase {
     case waiting
     case running
     case finishing
-}
-
-private final class ScrollingScreenshotHUDRootView: NSView {
-    weak var chromeView: NSView?
-
-    override var isOpaque: Bool {
-        false
-    }
-
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        guard let chromeView,
-              chromeView.frame.contains(point) else {
-            return nil
-        }
-
-        return super.hitTest(point)
-    }
-}
-
-private final class ScrollingScreenshotHUDChromeView: NSView {
-    override var isOpaque: Bool {
-        false
-    }
-
-    func colorsForTesting() -> (background: NSColor, border: NSColor) {
-        (HUDChromePalette.deepGlassBackgroundColor, HUDChromePalette.deepGlassBorderColor)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        super.draw(dirtyRect)
-
-        let path = NSBezierPath(
-            roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
-            xRadius: 20.5,
-            yRadius: 20.5
-        )
-        HUDChromePalette.deepGlassBackgroundColor.setFill()
-        path.fill()
-        HUDChromePalette.deepGlassBorderColor.setStroke()
-        path.lineWidth = 0.5
-        path.stroke()
-    }
-}
-
-private final class ScrollingScreenshotHUDButton: NSButton {
-    override func resetCursorRects() {
-        super.resetCursorRects()
-        if isEnabled {
-            addCursorRect(bounds, cursor: .pointingHand)
-        }
-    }
 }

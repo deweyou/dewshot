@@ -15,6 +15,12 @@ enum QuickAccessDismissal: Int, CaseIterable, Identifiable {
 }
 
 enum SettingsStore {
+    static let automaticScrollingKey = "automaticScrolling"
+
+    static func automaticScrolling(defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: automaticScrollingKey) as? Bool ?? true
+    }
+
     private static let captureToolbarKey = "captureToolbar"
 
     static func captureToolbar(defaults: UserDefaults = .standard) -> CaptureToolbarConfiguration {

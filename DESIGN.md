@@ -203,8 +203,8 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   standalone actions pill backgrounds and keep the window header aligned
   with the native window controls. Center the text and chevron as one group
   inside menu pills, with equal padding at both ends.
-- Use short visible labels for starting and finishing scrolling capture, starting
-  recording, and the recording format. Keep secondary actions compact and give
+- Scrolling capture starts on selection. Use the same Regular Liquid Glass capsule as the capture toolbar. Keep Finish visible alongside the pause/resume, direction and cancel controls. Show guidance separately so controls stay in place. Fit the complete image inside the side preview without a dark backing or status dot.
+- Use short visible labels for starting recording and the recording format. Keep secondary actions compact and give
   icon-only buttons a tooltip and accessibility label.
 - Actions that are visible before their behavior is implemented stay disabled:
   no pointer cursor, no hover fill, and disabled tint.

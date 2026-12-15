@@ -71,9 +71,13 @@ final class ScrollingScreenshotPreviewPanelControllerTests: XCTestCase {
         XCTAssertIdentical(controller.previewImageForTesting(), image)
         XCTAssertEqual(controller.statusForTesting(), .unreliableOverlap)
         let visibleFrames = try XCTUnwrap(controller.visibleFramesForTesting())
-        XCTAssertTrue(visibleFrames.panel.contains(visibleFrames.status))
         XCTAssertTrue(visibleFrames.panel.contains(visibleFrames.preview))
-        XCTAssertEqual(visibleFrames.preview, visibleFrames.panel.insetBy(dx: 8, dy: 8))
+        XCTAssertEqual(visibleFrames.preview.height, 320)
+        controller.update(image: NSImage(size: CGSize(width: 400, height: 100)), status: .capturing)
+        let wide = try XCTUnwrap(controller.visibleFramesForTesting())
+        XCTAssertEqual(wide.preview.width, 220, accuracy: 0.001)
+        XCTAssertEqual(wide.preview.height, 55, accuracy: 0.001)
+        XCTAssertEqual(wide.preview.midY, wide.panel.midY)
 
         controller.close()
     }

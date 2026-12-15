@@ -391,6 +391,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activeRecordingSession.recordKeyboardHint(recordingHintLabel(for: shortcut))
     }
 
+    private func scrollFinalizeFields(mode: String) -> [String: String] {
+        var fields = scrollingScreenshotSessionController.scrollingDiagnostics
+        fields["kind"] = "scrolling"
+        fields["scroll_mode"] = mode
+        return fields
+    }
+
     private func startScrollingScreenshot(selection: SelectionCapture, anchor: CGRect?) {
         var latestPreview: CapturedScreenshot?
         var pendingPreview: CapturedScreenshot?
@@ -440,7 +447,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.showQuickAccess(for: screenshot, anchor: anchor, canAutoDismiss: copied || stored)
                 }
                 pendingPreview = nil
-                AppTelemetry.capture(.scrollFinalize, since: finishStart, fields: ["kind": "scrolling", "scroll_mode": scrollMode])
+                AppTelemetry.capture(.scrollFinalize, since: finishStart, fields: self.scrollFinalizeFields(mode: scrollMode))
                 NSLog("DewShot 已完成滚动长截图：rect=\(screenshot.rect.debugDescription)")
             },
             onCancel: { [weak self] in
@@ -476,7 +483,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self.endQuickAccessLifecycle(for: pendingPreview)
                 }
                 self.quickAccessPanelController.restoreTemporarilyHiddenPreviews()
-                AppTelemetry.capture(.scrollFinalize, since: finishStart, fields: ["kind": "scrolling", "scroll_mode": scrollMode], failed: true)
+                AppTelemetry.capture(.scrollFinalize, since: finishStart, fields: self.scrollFinalizeFields(mode: scrollMode), failed: true)
                 self.showScrollingScreenshotFailedAlert(error)
             }
         )
