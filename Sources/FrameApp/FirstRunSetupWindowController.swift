@@ -228,9 +228,6 @@ struct FirstRunSetupView: View {
                     .accessibilityLabel(chinese ? "返回" : "Back")
                 }
                 Spacer()
-                if state.showingTutorial && requiresShortcuts && canStartCapture {
-                    captureHint.padding(.trailing, 4)
-                }
                 primaryButton
             }
             .padding(14)
@@ -298,11 +295,11 @@ struct FirstRunSetupView: View {
     }
 
     private var shortcutHints: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 14) {
             shortcutEditor(.screenshot, title: strings.firstRunScreenshot)
             shortcutEditor(.recording, title: strings.firstRunRecording)
         }
-        .frame(width: 214)
+        .frame(width: 234)
     }
 
     private func shortcutEditor(_ kind: HotKeyController.HotKeyKind, title: String) -> some View {
@@ -310,8 +307,12 @@ struct FirstRunSetupView: View {
         let current = isScreenshot ? screenshotShortcut : recordingShortcut
         let message = shortcutErrors[kind] ?? shortcutControls.status.messages[kind]
         return HStack(spacing: 8) {
-            Text(title).font(.callout.weight(.medium))
-            Spacer(minLength: 10)
+            Image(systemName: isScreenshot ? "camera.viewfinder" : "video")
+                .font(.system(size: 16, weight: .medium))
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            Text(title).font(.system(size: 14, weight: .medium))
+            Spacer(minLength: 8)
             ShortcutRecorderControl(
                 strings: strings, accessibilityLabel: title, shortcut: current,
                 validationMessage: message,
