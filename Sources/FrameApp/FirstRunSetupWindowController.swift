@@ -200,11 +200,16 @@ struct FirstRunSetupView: View {
                 if requiresShortcuts {
                     shortcutHints.padding(.top, 16)
                 }
+                Spacer(minLength: 8)
             } else {
-                hero
-                permissions.padding(.top, 28)
+                hero.fixedSize(horizontal: false, vertical: true)
+                ScrollView {
+                    permissions
+                        .padding(.top, 28)
+                        .padding(.bottom, 20)
+                }
+                .scrollBounceBehavior(.basedOnSize)
             }
-            Spacer(minLength: 8)
             HStack {
                 if state.showingTutorial {
                     Button {
@@ -227,9 +232,9 @@ struct FirstRunSetupView: View {
                 Spacer()
                 primaryButton
             }
-            .padding(20)
+            .padding(14)
         }
-        .frame(width: 580, height: 590)
+        .frame(width: 580, height: 550)
         .background(.regularMaterial)
         .ignoresSafeArea()
         .onAppear { AppTelemetry.setup(granted: state.phase == .ready) }

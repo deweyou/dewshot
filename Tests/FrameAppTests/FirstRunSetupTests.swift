@@ -133,7 +133,6 @@ final class FirstRunSetupTests: XCTestCase {
                 onStartCapture: {}
             )
 
-            var fittedHeights: [CGFloat] = []
             for phase in [FirstRunSetupState.Phase.needsPermission, .waitingForPermission, .ready] {
                 if phase == .waitingForPermission { state.requestPermission() }
                 if phase == .ready {
@@ -141,12 +140,10 @@ final class FirstRunSetupTests: XCTestCase {
                     state.refresh()
                 }
                 let host = NSHostingView(rootView: view)
-                XCTAssertEqual(host.fittingSize.width, 580)
-                XCTAssertGreaterThan(host.fittingSize.height, 450)
-                XCTAssertLessThan(host.fittingSize.height, 620)
-                fittedHeights.append(host.fittingSize.height)
+                XCTAssertEqual(host.fittingSize, CGSize(width: 580, height: 550))
             }
-            XCTAssertEqual(Set(fittedHeights).count, 1, "\(strings.language) heights: \(fittedHeights)")
+            state.showingTutorial = true
+            XCTAssertEqual(NSHostingView(rootView: view).fittingSize, CGSize(width: 580, height: 550))
         }
     }
 
@@ -239,6 +236,6 @@ final class FirstRunSetupTests: XCTestCase {
         let host = NSHostingView(rootView: view)
 
         XCTAssertEqual(host.fittingSize.width, 580)
-        XCTAssertLessThan(host.fittingSize.height, 620)
+        XCTAssertEqual(host.fittingSize.height, 550)
     }
 }

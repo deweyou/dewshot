@@ -49,7 +49,9 @@ struct CaptureLesson: View {
                 .opacity(reduceMotion ? 1 : min(1, (5 - time) * 3, time * 4))
             }
         }
+        // Crop the scenery evenly without scaling the native controls.
         .frame(width: 580, height: 340)
+        .frame(height: 300)
         .clipped()
         .accessibilityHidden(true)
     }
