@@ -288,19 +288,14 @@ struct FirstRunSetupView: View {
     }
 
     private var shortcutCard: some View {
-        HStack(spacing: 16) {
-            cardIcon("keyboard", tint: .gray)
-            Text(chinese ? "快捷键" : "Shortcuts")
-                .font(.system(size: 16, weight: .semibold))
-            Spacer(minLength: 0)
-            VStack(spacing: 8) {
-                shortcutEditor(.screenshot, title: strings.firstRunScreenshot)
-                shortcutEditor(.recording, title: strings.firstRunRecording)
-            }
-            .frame(width: chinese ? 166 : 210)
+        HStack(spacing: 0) {
+            shortcutEditor(.screenshot, title: strings.firstRunScreenshot)
+                .frame(maxWidth: .infinity)
+            Divider().frame(height: 24)
+            shortcutEditor(.recording, title: strings.firstRunRecording)
+                .frame(maxWidth: .infinity)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
+        .frame(height: 66)
         .background(cardBackground)
     }
 
@@ -308,9 +303,8 @@ struct FirstRunSetupView: View {
         let isScreenshot = kind == .screenshot
         let current = isScreenshot ? screenshotShortcut : recordingShortcut
         let message = shortcutErrors[kind] ?? shortcutControls.status.messages[kind]
-        return HStack(spacing: 4) {
-            Text(title).font(.system(size: 13, weight: .medium))
-            Spacer(minLength: 0)
+        return HStack(spacing: 14) {
+            Text(title).font(.system(size: 14, weight: .medium))
             ShortcutRecorderControl(
                 strings: strings, accessibilityLabel: title, shortcut: current,
                 validationMessage: message,
