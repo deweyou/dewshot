@@ -28,11 +28,17 @@ final class RecordingFileWriter {
             isDirectory: false
         )
 
-        if fileManager.fileExists(atPath: destination.path) {
-            try fileManager.removeItem(at: destination)
+        var candidate = destination
+        var suffix = 2
+        while true {
+            do {
+                try fileManager.copyItem(at: sourceURL, to: candidate)
+                return candidate
+            } catch CocoaError.fileWriteFileExists {
+                let stem = destination.deletingPathExtension().lastPathComponent
+                candidate = directory.appendingPathComponent("\(stem) \(suffix).\(format.fileExtension)")
+                suffix += 1
+            }
         }
-
-        try fileManager.copyItem(at: sourceURL, to: destination)
-        return destination
     }
 }

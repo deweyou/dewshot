@@ -801,7 +801,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     byteSize: capturedRecording.byteSize,
                     duration: duration
                 )
-                let (stableRecording, stored) = self.storeInCaptureHistory(recording)
+                let (stableRecording, stored) = await self.storeInCaptureHistory(recording)
+                if stored, session is ScreenCaptureRecordingSession {
+                    try? FileManager.default.removeItem(at: recording.fileURL)
+                }
                 let anchor = self.activeRecordingQuickAccessAnchor
                 self.finishActiveRecording()
                 let copied = self.automaticallyCopiesCaptures()
@@ -1086,7 +1089,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .replaceCurrent:
                 _ = quickAccessPanelController.updatePreview(for: editedRecording)
             case .saveAsNew:
-                let (stableRecording, stored) = storeInCaptureHistory(editedRecording)
+                let (stableRecording, stored) = await storeInCaptureHistory(editedRecording)
                 showVideoQuickAccess(for: stableRecording, anchor: nil, canAutoDismiss: stored)
             }
 
@@ -1140,15 +1143,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func storeInCaptureHistory(_ recording: CapturedRecording) -> (CapturedRecording, Bool) {
+    private func storeInCaptureHistory(_ recording: CapturedRecording) async -> (CapturedRecording, Bool) {
         do {
-            let recordingData = try Data(contentsOf: recording.fileURL)
-            guard let record = try captureHistoryStore.addRecording(
-                data: recordingData,
-                filenameExtension: recording.format.fileExtension,
-                pixelSize: recording.pixelSize,
-                rect: recording.rect
-            ) else {
+            guard let record = try await captureHistoryStore.importRecording(recording) else {
                 return (recording, false)
             }
 
