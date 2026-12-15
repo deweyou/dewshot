@@ -24,6 +24,7 @@ final class ScrollingScreenshotPreviewPanelController: ScrollingScreenshotPrevie
     private let screenFrameProvider: (() -> CGRect?)?
     private var panel: NSPanel?
     private var previewImageView: ScrollingScreenshotPreviewImageView?
+    private var previewOnRight = true
     private var status: ScrollingScreenshotPreviewStatus = .waiting
 
     init(screenFrameProvider: (() -> CGRect?)? = nil) {
@@ -64,6 +65,7 @@ final class ScrollingScreenshotPreviewPanelController: ScrollingScreenshotPrevie
         rootView.addSubview(previewImageView)
         panel.contentView = rootView
 
+        previewOnRight = layout.frame.minX >= selectionRect.maxX
         self.panel = panel
         self.previewImageView = previewImageView
         update(image: nil, status: .waiting)
@@ -77,7 +79,9 @@ final class ScrollingScreenshotPreviewPanelController: ScrollingScreenshotPrevie
         }
         self.status = status
         if let image, let bounds = panel?.contentView?.bounds {
-            previewImageView?.frame = ScrollingScreenshotPreviewImageView.destinationRect(imageSize: image.size, bounds: bounds)
+            previewImageView?.frame = ScrollingScreenshotPreviewImageView.destinationRect(
+                imageSize: image.size, bounds: bounds, previewOnRight: previewOnRight
+            )
             previewImageView?.image = image
             panel?.invalidateShadow()
         }
@@ -177,7 +181,7 @@ final class ScrollingScreenshotPreviewImageView: NSView {
         }
 
         image.draw(
-            in: Self.destinationRect(imageSize: image.size, bounds: bounds),
+            in: bounds,
             from: CGRect(origin: .zero, size: image.size),
             operation: .sourceOver,
             fraction: 1,
@@ -186,14 +190,14 @@ final class ScrollingScreenshotPreviewImageView: NSView {
         )
     }
 
-    static func destinationRect(imageSize: CGSize, bounds: CGRect) -> CGRect {
+    static func destinationRect(imageSize: CGSize, bounds: CGRect, previewOnRight: Bool) -> CGRect {
         guard imageSize.width > 0, imageSize.height > 0, bounds.height > 0 else {
             return .zero
         }
         let scale = min(bounds.width / imageSize.width, bounds.height / imageSize.height)
         let scaledSize = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
         return CGRect(
-            x: bounds.midX - scaledSize.width / 2,
+            x: previewOnRight ? bounds.minX : bounds.maxX - scaledSize.width,
             y: bounds.midY - scaledSize.height / 2,
             width: scaledSize.width,
             height: scaledSize.height

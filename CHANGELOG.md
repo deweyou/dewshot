@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the scrolling screenshot preview close to the selection as the image grows taller and narrower.
+
 - Keep the recording setup toolbar below the selection when switching from a screenshot. Both toolbars use the same placement near screen edges.
 
 - Click MP4 or GIF in the recording toolbar to switch formats directly. With toolbar labels enabled, the button shows a Format caption. Otherwise, hover to see which format comes next.
