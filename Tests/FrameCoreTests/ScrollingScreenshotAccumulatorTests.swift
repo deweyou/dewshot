@@ -165,6 +165,28 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
         XCTAssertEqual(try accumulator.makeImage().height, 6)
     }
 
+    func testReducedPreviewKeepsPinnedEdgesAndOddOffsetsInBothDirections() throws {
+        let a = try makeFrame(rows: [.white, .red, .green, .blue, .black], width: 64)
+        let b = try makeFrame(rows: [.white, .green, .blue, .cyan, .black], width: 64)
+        let c = try makeFrame(rows: [.white, .blue, .cyan, .magenta, .black], width: 64)
+        let expected: [TestColor] = [.white, .red, .green, .blue, .cyan, .magenta, .black]
+        for frames in [[a, b, c], [c, b, a], [b, c, a], [b, a, c]] {
+            for skipMiddle in [false, true] {
+                let canvas = ScrollingScreenshotAccumulator()
+                for (index, frame) in frames.enumerated() {
+                    _ = try canvas.ingest(frame)
+                    if index == 1 && skipMiddle { continue }
+                    let preview = try canvas.makePreview(maximumWidth: 16, maximumHeight: 32)
+                    let reference = ScrollingScreenshotAccumulator()
+                    _ = try reference.ingest(.init(image: canvas.makeImage(), scale: 1))
+                    let fresh = try reference.makePreview(maximumWidth: 16, maximumHeight: 32)
+                    XCTAssertEqual(try rowColors(in: preview), try rowColors(in: fresh))
+                }
+                XCTAssertEqual(try rowColors(in: canvas.makeImage()), expected)
+            }
+        }
+    }
+
     func testResourceLimitRejectsAppendWithoutChangingCanvas() throws {
         let accumulator = ScrollingScreenshotAccumulator(
             configuration: ScrollingScreenshotAccumulatorConfiguration(

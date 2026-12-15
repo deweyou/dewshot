@@ -67,6 +67,9 @@ public final class ScrollingScreenshotAccumulator {
     private let configuration: ScrollingScreenshotAccumulatorConfiguration
     private var outputPixels: [UInt8] = []
     private var outputWidth = 0
+    private var previewRows = [UInt8]()
+    private var cachedHeight = 0
+    private var changedEdge = (top: false, rows: 0)
     private var previousAcceptedFrame: PixelFrame?
     private var historicalFingerprints: [PixelFrameFingerprint] = []
 
@@ -172,6 +175,7 @@ public final class ScrollingScreenshotAccumulator {
             let nextHeight = outputContentHeight + newContentRowCount + fixedBottomRows
             try validateCanvasSize(width: outputWidth, height: nextHeight)
 
+            changedEdge = (false, newContentRowCount + fixedBottomRows)
             if fixedBottomByteCount > 0 {
                 outputPixels.removeLast(fixedBottomByteCount)
             }
@@ -183,7 +187,6 @@ public final class ScrollingScreenshotAccumulator {
             }
             accept(
                 pixelFrame,
-                outputPixels: outputPixels,
                 outputHeight: nextHeight,
                 fingerprint: fingerprint
             )
@@ -202,15 +205,10 @@ public final class ScrollingScreenshotAccumulator {
             let prependedPixels = contentFrame.pixels(
                 upToRow: contentFrame.height - prependCandidate.overlap
             )
-            let nextPixels = PixelFrame.prepending(
-                prependedPixels,
-                to: outputPixels,
-                width: outputWidth,
-                fixedTopRows: fixedTopRows
-            )
+            changedEdge = (true, newContentRowCount + fixedTopRows)
+            outputPixels.insert(contentsOf: prependedPixels, at: fixedTopRows * bytesPerRow)
             accept(
                 pixelFrame,
-                outputPixels: nextPixels,
                 outputHeight: nextHeight,
                 fingerprint: fingerprint
             )
@@ -241,15 +239,61 @@ public final class ScrollingScreenshotAccumulator {
 
         var target = vImage_Buffer(data: context.data, height: vImagePixelCount(height),
                                    width: vImagePixelCount(width), rowBytes: context.bytesPerRow)
-        let result = outputPixels.withUnsafeMutableBytes { bytes in
-            var source = vImage_Buffer(data: bytes.baseAddress, height: vImagePixelCount(totalPixelHeight),
-                                       width: vImagePixelCount(outputWidth), rowBytes: outputWidth * 4)
-            return vImageScale_ARGB8888(&source, &target, nil, vImage_Flags(kvImageNoFlags))
+        // Cache at most one quarter of the full-resolution pixel count.
+        let reducedWidth = outputWidth / 4
+        let result: vImage_Error
+        if width <= reducedWidth {
+            try updatePreviewRows(width: reducedWidth)
+            result = previewRows.withUnsafeMutableBytes { bytes in
+                var source = vImage_Buffer(data: bytes.baseAddress, height: vImagePixelCount(totalPixelHeight),
+                                           width: vImagePixelCount(reducedWidth), rowBytes: reducedWidth * 4)
+                return vImageScale_ARGB8888(&source, &target, nil, vImage_Flags(kvImageNoFlags))
+            }
+        } else {
+            result = outputPixels.withUnsafeMutableBytes { bytes in
+                var source = vImage_Buffer(data: bytes.baseAddress, height: vImagePixelCount(totalPixelHeight),
+                                           width: vImagePixelCount(outputWidth), rowBytes: outputWidth * 4)
+                return vImageScale_ARGB8888(&source, &target, nil, vImage_Flags(kvImageNoFlags))
+            }
         }
         guard result == kvImageNoError, let image = context.makeImage() else {
             throw ScrollingScreenshotStitchingError.outputEncodingFailed
         }
         return image
+    }
+
+    // Store one reduced row per source row, so odd scroll distances never
+    // accumulate rounding errors. Only the newly exposed edge needs resampling.
+    private func updatePreviewRows(width: Int) throws {
+        guard cachedHeight != totalPixelHeight else { return }
+        let stride = width * PixelFrame.bytesPerPixel
+        let delta = totalPixelHeight - cachedHeight
+        let top = changedEdge.top
+        let count = cachedHeight == 0 ? totalPixelHeight : changedEdge.rows
+        let start = top ? 0 : totalPixelHeight - count
+        if cachedHeight == 0 {
+            previewRows.removeAll(keepingCapacity: true)
+        }
+        previewRows.insert(contentsOf: repeatElement(0, count: delta * stride), at: top ? 0 : previewRows.count)
+        let sourceStride = outputWidth * PixelFrame.bytesPerPixel
+        let result = outputPixels.withUnsafeMutableBytes { pixels in
+            previewRows.withUnsafeMutableBytes { reduced in
+                var source = vImage_Buffer(
+                    data: pixels.baseAddress?.advanced(by: start * sourceStride), height: vImagePixelCount(count),
+                    width: vImagePixelCount(outputWidth), rowBytes: sourceStride
+                )
+                var target = vImage_Buffer(
+                    data: reduced.baseAddress?.advanced(by: start * stride), height: vImagePixelCount(count),
+                    width: vImagePixelCount(width), rowBytes: stride
+                )
+                return vImageScale_ARGB8888(&source, &target, nil, vImage_Flags(kvImageNoFlags))
+            }
+        }
+        guard result == kvImageNoError else {
+            cachedHeight = 0
+            throw ScrollingScreenshotStitchingError.outputEncodingFailed
+        }
+        cachedHeight = totalPixelHeight
     }
 
     public func makeImage() throws -> CGImage {
@@ -286,11 +330,11 @@ public final class ScrollingScreenshotAccumulator {
 
     private func accept(
         _ frame: PixelFrame,
-        outputPixels: [UInt8],
         outputHeight: Int,
         fingerprint: PixelFrameFingerprint
     ) {
-        self.outputPixels = outputPixels
+        // A skipped preview leaves more than one edge to refresh. Rebuild on demand.
+        if cachedHeight != totalPixelHeight { cachedHeight = 0 }
         totalPixelHeight = outputHeight
         previousAcceptedFrame = frame
         hasScrollProgress = true
@@ -669,13 +713,14 @@ private struct PixelFrame {
             max(1, nextFrame.height / 20)
         )
 
+        // Only the first viewport of the canvas can participate in a prepend.
         let candidateOverlaps = prioritizedOverlaps(
             previousPixels: nextFrame.pixels,
             previousStartRow: nextFrame.height - maximumOverlap,
             previousHeight: maximumOverlap,
             nextPixels: previousPixels,
             nextStartRow: contentStartRow,
-            nextHeight: contentHeight,
+            nextHeight: maximumOverlap,
             width: previousWidth,
             minimumOverlap: minimumOverlap,
             maximumOverlap: maximumOverlap,
