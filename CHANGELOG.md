@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix automatic scrolling in Feishu and other apps with click-through windows above their content.
+
 - Keep scrolling screenshots moving through temporary list animations. Verify small automatic steps against the image and retry uncertain matches before pausing.
 
 - Click a highlighted scroll area to capture a detected list. Manual region selection remains available.

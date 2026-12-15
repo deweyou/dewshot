@@ -159,7 +159,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         self.init(
             showsButtonLabels: { SettingsStore.captureToolbar().showsLabels },
             automaticScrolling: { SettingsStore.automaticScrolling() },
-            windowAtPoint: { WindowCandidateProvider().candidate(at: $0) },
+            windowAtPoint: { point in
+                let hit = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+                return WindowCandidateProvider().scrollTarget(at: point, hitWindowNumber: hit)
+            },
             captureRegion: { rect in
                 try captureService.captureScrollingFrame(rect: rect)
             },

@@ -4,6 +4,27 @@ import XCTest
 
 @MainActor
 final class WindowCandidateProviderTests: XCTestCase {
+    func testScrollTargetUsesInteractiveWindowBehindSameAppOverlay() {
+        let bounds = CGRect(x: 20, y: 40, width: 900, height: 640)
+        let frame = WindowCandidateProvider.cocoaRect(fromQuartzWindowRect: bounds)
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        let provider = WindowCandidateProvider(currentProcessID: 100) { _, _ in
+            [
+                Self.windowInfo(windowID: 42, ownerProcessID: 200, bounds: bounds),
+                Self.windowInfo(windowID: 43, ownerProcessID: 200, bounds: bounds),
+                Self.windowInfo(windowID: 44, ownerProcessID: 300, bounds: bounds),
+                Self.windowInfo(windowID: 45, ownerProcessID: 200, bounds: bounds.offsetBy(dx: 950, dy: 0))
+            ]
+        }
+
+        XCTAssertEqual(provider.candidate(at: point)?.id, 42)
+        XCTAssertEqual(provider.scrollTarget(at: point, hitWindowNumber: 43)?.id, 43)
+        XCTAssertEqual(provider.scrollTarget(at: point, hitWindowNumber: 42)?.id, 42)
+        for number in [0, -1, 44, 45, 46] {
+            XCTAssertNil(provider.scrollTarget(at: point, hitWindowNumber: number))
+        }
+    }
+
     func testCandidateLookupUsesBelowOverlayWindowWhenProvided() {
         var requestedOptions: CGWindowListOption?
         var requestedWindowID: CGWindowID?

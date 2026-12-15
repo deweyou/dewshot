@@ -28,6 +28,18 @@ struct WindowCandidateProvider {
         return fallbackLookup.candidate
     }
 
+    // A click-through overlay can precede the interactive window in the
+    // compositing order. Use the system hit test only for wheel delivery.
+    func scrollTarget(at point: CGPoint, hitWindowNumber: Int) -> WindowCandidate? {
+        guard let hitID = UInt32(exactly: hitWindowNumber), hitID != 0 else { return nil }
+        let lookup = lookupCandidate(at: point, belowWindowNumber: nil)
+        guard let front = lookup.candidate else { return nil }
+        if front.id == hitID { return front }
+        return lookup.candidates.first {
+            $0.id == hitID && $0.ownerProcessID == front.ownerProcessID && $0.bounds.contains(point)
+        }
+    }
+
     func candidate(id: UInt32) -> WindowCandidate? {
         windowInfos(belowWindowNumber: nil)
             .compactMap(candidate(from:))
