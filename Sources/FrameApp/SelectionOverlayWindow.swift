@@ -369,6 +369,7 @@ private final class SelectionOverlayView: NSView {
     private let hasKeyboardHintsPermission: @MainActor () -> Bool
     private let showKeyboardHintsPermissionHelp: @MainActor (AppStrings, NSWindow?) -> Bool
     private let countdownView = CountdownView()
+    private static let minimumScrollingHeight: CGFloat = 80
     private let tooltipView = HUDTooltipView()
     private var pendingTooltipTask: Task<Void, Never>?
     private var pendingDelayWorkItems: [DispatchWorkItem] = []
@@ -1734,6 +1735,21 @@ private final class SelectionOverlayView: NSView {
         case .delayedScreenshot:
             beginDelayCountdown(for: activeSelection)
         case .scrollingScreenshot:
+            guard activeSelection.rect.height >= Self.minimumScrollingHeight else {
+                updateMetrics()
+                let height = Int(Self.minimumScrollingHeight)
+                let message = strings.language == .zhHans
+                    ? "请将选区拉高至至少 \(height) pt"
+                    : "Select an area at least \(height) pt tall"
+                pendingTooltipTask?.cancel()
+                showHUDTooltip(message, anchorView: sizeView)
+                pendingTooltipTask = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(2))
+                    guard !Task.isCancelled else { return }
+                    self?.tooltipView.isHidden = true
+                }
+                return
+            }
             completeSelection(with: .scrollingScreenshot(activeSelection))
         case .recognizeText:
             completeSelection(with: .recognizeText(activeSelection))
@@ -1928,6 +1944,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     private func updateMetrics() {
+        if dragOperation != nil { setHUDTooltip(nil, anchorView: nil) }
         if isDelayCountdownActive || dragPreview != nil {
             hudPresentationView.isHidden = true
             modeView.isHidden = true

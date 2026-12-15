@@ -960,6 +960,42 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
+    func testShortScrollingSelectionStaysEditableAndDoesNotBlockOrdinaryScreenshots() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let origin = CGPoint(x: screen.frame.minX + 80, y: screen.frame.minY + 80)
+        let rect = CGRect(origin: origin, size: CGSize(width: 320, height: 79))
+        let box = CompletionBox()
+        let window = try makeOverlayWindowForTesting(initialGlobalRect: rect) { box.completion = $0 }
+        XCTAssertTrue(window.performHUDActionForTesting(accessibilityLabel: "滚动长截图"))
+        XCTAssertNil(box.completion)
+        XCTAssertEqual(window.activeSelection?.rect, rect)
+        window.confirmSelection()
+        guard case .capture = box.completion else { return XCTFail("Expected ordinary capture") }
+    }
+
+    @MainActor
+    func testDirectScrollingCaptureRequiresAtLeast80Points() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let start = CGPoint(x: screen.frame.minX + 80, y: screen.frame.minY + 80)
+        for height in [79, 80] {
+            let box = CompletionBox()
+            let window = try makeOverlayWindowForTesting(initialMode: .scrollingScreenshot, onComplete: {
+                box.completion = $0
+            })
+            let end = CGPoint(x: start.x + 240, y: start.y + CGFloat(height))
+            window.mouseDownForTesting(atGlobalPoint: start)
+            window.mouseDraggedForTesting(toGlobalPoint: end)
+            window.mouseUpForTesting(atGlobalPoint: end)
+            if height == 79 {
+                XCTAssertNil(box.completion)
+                XCTAssertEqual(window.activeSelection?.rect.height, 79)
+            } else {
+                guard case .scrollingScreenshot = box.completion else { return XCTFail("Expected scrolling capture") }
+            }
+        }
+    }
+
+    @MainActor
     func testScrollingMenuCommitsNewRegionOnMouseUp() throws {
         let screen = try XCTUnwrap(NSScreen.screens.first)
         let start = CGPoint(x: screen.frame.minX + 80, y: screen.frame.minY + 80)

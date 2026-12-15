@@ -361,6 +361,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             session.wheelUnit = .pixel
         }
         session.pendingWheelPoints = nil
+        session.pace = ScrollPace()
         session.rejectedSamples = 0
         session.targetRetries = 0
         if !session.hasAutoScrollProgress {
@@ -440,6 +441,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
         activeSession = session
         do {
+            activeSession?.sampleStarted = ProcessInfo.processInfo.systemUptime
             let rect = Self.samplingRect(session.selection.rect)
             let image: CGImage
             if let streamedImage {
@@ -662,6 +664,13 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
         switch progress.state {
         case .initialized, .appended, .retracing:
+            if progress.state != .initialized, session.wheelUnit == .pixel,
+               session.sampledWheelPoints != 0, (session.sampledWheelPoints < 0) == session.scrollsUp {
+                session.pace.observe(
+                    processingTime: ProcessInfo.processInfo.systemUptime - session.sampleStarted,
+                    confidence: progress.confidence
+                )
+            }
             session.rejectedSamples = 0
             if progress.state != .initialized, session.completedScrollSteps > 0 {
                 if session.wheelUnit == .line, let delta = progress.verticalDisplacement {
@@ -707,6 +716,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             activeSession = session
             scheduleNextIncrementalSample()
         case .historicalRepeat, .unreliableOverlap:
+            session.pace.slowDown()
             // Sample again without advancing the page while animations settle.
             session.rejectedSamples += 1
             if session.rejectedSamples < 3 {
@@ -820,12 +830,14 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             session.pendingWheelPoints = nil
         }
         if session.wheelUnit == .line || session.pendingWheelPoints == nil {
-            let distance = session.wheelUnit == .line ? 1 : Self.nextPulseDistance(for: session.selection.rect, pending: 0)
-            guard sendScroll(for: session, distance: distance) else {
+            guard sendScroll(for: session, distance: 1) else {
                 scheduleNextIncrementalSample()
                 return
             }
-            session.pendingWheelPoints = session.scrollsUp ? -distance : distance
+            if session.wheelUnit == .pixel, pulseTimer != nil {
+                session.pace.accountForImmediatePulse()
+            }
+            session.pendingWheelPoints = session.scrollsUp ? -1 : 1
         }
         session.completedScrollSteps += 1
         activeSession = session
@@ -852,10 +864,14 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
               session.visibilityRetries == 0, session.captureRetries == 0, session.targetRetries == 0,
               session.rejectedSamples == 0, session.consecutiveAutoScrollNoProgressSamples == 0,
               let pending = session.pendingWheelPoints, (pending < 0) == session.scrollsUp else { return }
-        let distance = Self.nextPulseDistance(for: session.selection.rect, pending: pending)
-        guard distance > 0 else { return }
+        let rect = session.selection.rect
+        let remaining = Self.maximumPendingWheelPoints(for: rect) - abs(pending)
+        let distance = session.pace.nextPulse(height: rect.height, remaining: remaining)
+        guard distance > 0 else {
+            activeSession = session
+            return
+        }
         if let window = targetWindow {
-            let rect = session.selection.rect
             let point = session.scrollPoint ?? CGPoint(x: rect.midX, y: rect.midY)
             guard NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == Int(window.id) else { return }
         }
@@ -1472,6 +1488,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
               session.notice != .captureLimit, session.notice != .automaticLimit,
               session.notice != .captureFailure else { return }
         Self.devLog?.notice("Direction up=\(up, privacy: .public) steps=\(session.completedScrollSteps, privacy: .public)")
+        if session.scrollsUp != up { session.pace = ScrollPace() }
         session.scrollsUp = up
         session.consecutiveAutoScrollNoProgressSamples = 0
         activeSession = session
@@ -1887,13 +1904,6 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         return CGRect(x: x, y: y, width: width, height: height)
     }
 
-    private static func nextPulseDistance(for rect: CGRect, pending: Int32) -> Int32 {
-        // Leave room for about 300 ms of stitching at the selected cadence.
-        let limit = maximumPendingWheelPoints(for: rect)
-        let pointsPerPulse: Int32 = limit < 36 ? 1 : 2
-        return min(pointsPerPulse, max(0, limit - abs(pending)))
-    }
-
     static func maximumPendingWheelPoints(for rect: CGRect) -> Int32 {
         Int32(max(1, min(48, rect.height * 0.22)))
     }
@@ -2024,6 +2034,38 @@ private struct ScrollingScreenshotIncrementalFinalizationOutput: @unchecked Send
     let result: Result<CapturedScreenshot, Error>
 }
 
+// Pixel wheels only accept integral distances. Carry fractional points between
+// timer ticks, never unused travel from a stall or a previous direction.
+struct ScrollPace {
+    private var factor = 0.5
+    private var fraction = 0.0
+
+    // Re-seeding after a completed sample must not add travel on top of 60 Hz.
+    mutating func accountForImmediatePulse() {
+        fraction = max(-1, fraction - 1)
+    }
+
+    mutating func nextPulse(height: CGFloat, remaining: Int32) -> Int32 {
+        guard remaining > 0 else { return 0 }
+        fraction += min(120, Double(height) * 0.6) * factor / 60
+        let whole = max(0, floor(fraction + 1e-9))
+        fraction -= whole
+        return min(remaining, Int32(whole))
+    }
+
+    mutating func observe(processingTime: TimeInterval, confidence: Double) {
+        if processingTime > 0.15 || confidence < 0.95 {
+            slowDown()
+        } else if processingTime < 0.10 {
+            factor = min(1, factor + 0.125)
+        }
+    }
+
+    mutating func slowDown() {
+        factor = max(0.5, factor - 0.25)
+    }
+}
+
 private struct ScrollingScreenshotSession {
     let id = UUID()
     let outputID = UUID()
@@ -2051,6 +2093,8 @@ private struct ScrollingScreenshotSession {
     var canvasHeight = 0
     var didWarnAboutOverlap = false
     var firstMissTime: TimeInterval?
+    var pace = ScrollPace()
+    var sampleStarted: TimeInterval = 0
     var sampledWheelPoints: Int32 = 0
     var scrollsUp = false
     var processedSampleCount = 0

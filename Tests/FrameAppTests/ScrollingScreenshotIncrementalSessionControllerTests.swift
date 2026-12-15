@@ -5,6 +5,40 @@ import XCTest
 
 @MainActor
 final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
+    func testScrollPaceTracksHeightAndCapsTravelAt120PointsPerSecond() {
+        for height in [80, 107, 163, 164, 200, 1000] {
+            var pace = ScrollPace()
+            for _ in 0..<4 { pace.observe(processingTime: 0.02, confidence: 1) }
+            var distance: Int32 = 0
+            for tick in 0..<300 {
+                if tick % 10 == 0 {
+                    pace.accountForImmediatePulse()
+                    distance += 1
+                }
+                distance += pace.nextPulse(height: CGFloat(height), remaining: 48)
+            }
+            XCTAssertEqual(Int(distance), min(600, height * 3))
+        }
+    }
+
+    func testScrollPaceSlowsOnLagOrWeakMatchAndRecoversWithoutCatchUp() {
+        var pace = ScrollPace()
+        func travel() -> Int32 {
+            (0..<60).reduce(0) { sum, _ in sum + pace.nextPulse(height: 400, remaining: 48) }
+        }
+        XCTAssertEqual(travel(), 60)
+        for speed in [75, 90, 105, 120] {
+            pace.observe(processingTime: 0.01, confidence: 1)
+            XCTAssertEqual(travel(), Int32(speed))
+        }
+        pace.observe(processingTime: 0.2, confidence: 1)
+        XCTAssertEqual(travel(), 90)
+        pace.observe(processingTime: 0.01, confidence: 0.9)
+        XCTAssertEqual(travel(), 60)
+        for _ in 0..<30 { XCTAssertEqual(pace.nextPulse(height: 400, remaining: 0), 0) }
+        XCTAssertEqual(pace.nextPulse(height: 400, remaining: 48), 1)
+    }
+
     func testFractionalSelectionUsesSameWholePointsInsideBothCaptureSources() {
         let rect = CGRect(x: -362.6, y: 668.66, width: 226.37, height: 143.81)
         let sample = ScrollingScreenshotSessionController.samplingRect(rect)
@@ -532,7 +566,7 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         harness.pendingSteps.removeLast()()
         harness.pendingWork.removeFirst()()
         await settleMainActor()
-        XCTAssertEqual(pipeline.shifts.last ?? nil, 2)
+        XCTAssertEqual(pipeline.shifts.last ?? nil, 1)
         XCTAssertEqual(harness.directions.last, true)
         harness.pendingSteps.removeLast()()
         harness.pendingWork.removeFirst()()
