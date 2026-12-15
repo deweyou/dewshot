@@ -3,7 +3,7 @@ import SwiftUI
 struct CaptureLesson: View {
     let strings: AppStrings
     let toolbar: CaptureToolbarConfiguration
-    private let region = CGRect(x: 128, y: 62, width: 324, height: 184)
+    private let region = CGRect(x: 95, y: 42, width: 390, height: 220)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var start = Date()
 
@@ -49,9 +49,7 @@ struct CaptureLesson: View {
                 .opacity(reduceMotion ? 1 : min(1, (5 - time) * 3, time * 4))
             }
         }
-        // Crop the scenery evenly without scaling the native controls.
         .frame(width: 580, height: 340)
-        .frame(height: 300)
         .clipped()
         .accessibilityHidden(true)
     }
