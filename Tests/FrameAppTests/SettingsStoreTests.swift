@@ -101,6 +101,26 @@ final class SettingsStoreTests: XCTestCase {
         }
     }
 
+    func testClearedShortcutsPersistIndependently() throws {
+        SettingsStore.setScreenshotShortcut(nil, defaults: defaults)
+        XCTAssertNil(SettingsStore.screenshotShortcut(defaults: defaults))
+        XCTAssertEqual(SettingsStore.recordingShortcut(defaults: defaults), .defaultRecording)
+        SettingsStore.setRecordingShortcut(nil, defaults: defaults)
+        let reloaded = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        XCTAssertNil(SettingsStore.screenshotShortcut(defaults: reloaded))
+        XCTAssertNil(SettingsStore.recordingShortcut(defaults: reloaded))
+        SettingsStore.setScreenshotShortcut(.default, defaults: reloaded)
+        XCTAssertEqual(SettingsStore.screenshotShortcut(defaults: reloaded), .default)
+        XCTAssertNil(SettingsStore.recordingShortcut(defaults: reloaded))
+    }
+
+    func testClearingLegacyScreenshotBindingDoesNotEnableRecording() {
+        SettingsStore.setScreenshotShortcut(.defaultRecording, defaults: defaults)
+        XCTAssertNil(SettingsStore.recordingShortcut(defaults: defaults))
+        SettingsStore.setScreenshotShortcut(nil, defaults: defaults)
+        XCTAssertNil(SettingsStore.recordingShortcut(defaults: defaults))
+    }
+
     func testScreenshotShortcutPersistsCustomStorageValue() {
         let shortcut = ScreenshotShortcut(key: .number("7"), modifiers: [.command, .option])
 

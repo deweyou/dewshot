@@ -103,8 +103,14 @@ final class StatusItemControllerTests: XCTestCase {
         XCTAssertEqual(recordItem.keyEquivalent, "r")
         XCTAssertEqual(recordItem.keyEquivalentModifierMask, [.command, .shift])
 
-        NSApp.sendAction(try XCTUnwrap(captureItem.action), to: captureItem.target, from: captureItem)
-        NSApp.sendAction(try XCTUnwrap(recordItem.action), to: recordItem.target, from: recordItem)
+        controller.updateShortcuts(screenshotShortcut: nil, recordingShortcut: nil)
+        let clearedCapture = try XCTUnwrap(statusItem.menu?.items.first { $0.title == "Capture Screenshot" })
+        let clearedRecord = try XCTUnwrap(statusItem.menu?.items.first { $0.title == "Record Screen" })
+        XCTAssertEqual(clearedCapture.keyEquivalent, "")
+        XCTAssertEqual(clearedRecord.keyEquivalent, "")
+
+        NSApp.sendAction(try XCTUnwrap(clearedCapture.action), to: clearedCapture.target, from: clearedCapture)
+        NSApp.sendAction(try XCTUnwrap(clearedRecord.action), to: clearedRecord.target, from: clearedRecord)
         XCTAssertTrue(didCapture)
         XCTAssertTrue(didRecord)
         withExtendedLifetime(controller) {}

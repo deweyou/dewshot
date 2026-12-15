@@ -17,7 +17,7 @@ final class SettingsWindowController {
 
     func show(
         strings: AppStrings,
-        onShortcutChange: @escaping @MainActor (ScreenshotShortcut) -> Bool,
+        onShortcutChange: @escaping @MainActor (ScreenshotShortcut?) -> Bool,
         onRecordingShortcutChange: @escaping @MainActor (ScreenshotShortcut?) -> Bool = { _ in true },
         onShortcutRecordingChange: @escaping @MainActor (Bool) -> Void = { _ in },
         onLanguageChange: @escaping @MainActor (AppLanguage) -> Void,
@@ -146,7 +146,7 @@ private final class SettingsPresentation {
 
 private struct SettingsRootView: View {
     @Bindable var presentation: SettingsPresentation
-    let onShortcutChange: @MainActor (ScreenshotShortcut) -> Bool
+    let onShortcutChange: @MainActor (ScreenshotShortcut?) -> Bool
     let onRecordingShortcutChange: @MainActor (ScreenshotShortcut?) -> Bool
     let onShortcutRecordingChange: @MainActor (Bool) -> Void
     let onLanguageChange: @MainActor (AppLanguage) -> Void
@@ -312,7 +312,7 @@ private struct GeneralSettingsView: View {
     let strings: AppStrings
     let openToolbar: () -> Void
     @State private var selectedTheme = SettingsStore.appTheme()
-    let onShortcutChange: @MainActor (ScreenshotShortcut) -> Bool
+    let onShortcutChange: @MainActor (ScreenshotShortcut?) -> Bool
     let onRecordingShortcutChange: @MainActor (ScreenshotShortcut?) -> Bool
     let onShortcutRecordingChange: @MainActor (Bool) -> Void
     let onLanguageChange: @MainActor (AppLanguage) -> Void
@@ -327,7 +327,7 @@ private struct GeneralSettingsView: View {
 
     init(
         strings: AppStrings,
-        onShortcutChange: @escaping @MainActor (ScreenshotShortcut) -> Bool,
+        onShortcutChange: @escaping @MainActor (ScreenshotShortcut?) -> Bool,
         onRecordingShortcutChange: @escaping @MainActor (ScreenshotShortcut?) -> Bool,
         onShortcutRecordingChange: @escaping @MainActor (Bool) -> Void,
         onLanguageChange: @escaping @MainActor (AppLanguage) -> Void,
@@ -427,16 +427,9 @@ private struct GeneralSettingsView: View {
                                     strings: strings,
                                     accessibilityLabel: strings.settingsScreenshotShortcut,
                                     shortcut: selectedShortcut,
-                                    allowsEmptyShortcut: false,
                                     reservedShortcuts: [],
                                     duplicateShortcut: selectedRecordingShortcut,
-                                    onShortcutChange: { shortcut in
-                                        guard let shortcut else {
-                                            return false
-                                        }
-
-                                        return changeShortcut(shortcut)
-                                    },
+                                    onShortcutChange: changeShortcut,
                                     onValidationFailure: updateShortcutValidationFailure,
                                     onRecordingChange: onShortcutRecordingChange
                                 )
@@ -457,7 +450,6 @@ private struct GeneralSettingsView: View {
                                     strings: strings,
                                     accessibilityLabel: strings.settingsRecordingShortcut,
                                     shortcut: selectedRecordingShortcut,
-                                    allowsEmptyShortcut: true,
                                     reservedShortcuts: [],
                                     duplicateShortcut: selectedShortcut,
                                     onShortcutChange: changeRecordingShortcut,
@@ -484,7 +476,7 @@ private struct GeneralSettingsView: View {
         }
     }
 
-    private func changeShortcut(_ shortcut: ScreenshotShortcut) -> Bool {
+    private func changeShortcut(_ shortcut: ScreenshotShortcut?) -> Bool {
         selectedShortcut = shortcut
         guard onShortcutChange(shortcut) else {
             selectedShortcut = SettingsStore.screenshotShortcut()
@@ -900,75 +892,64 @@ private struct ScreenshotSettingsView: View {
     }
 }
 
-struct ShortcutRecorderControl: NSViewRepresentable {
+struct ShortcutRecorderControl: View {
     let strings: AppStrings
     let accessibilityLabel: String
     let shortcut: ScreenshotShortcut?
     var validationMessage: String?
-    let allowsEmptyShortcut: Bool
     let reservedShortcuts: Set<ScreenshotShortcut>
     let duplicateShortcut: ScreenshotShortcut?
     let onShortcutChange: @MainActor (ScreenshotShortcut?) -> Bool
     let onValidationFailure: @MainActor (ScreenshotShortcutValidationFailure?) -> Void
     let onRecordingChange: @MainActor (Bool) -> Void
 
-    func makeCoordinator() -> Coordinator {
-        Coordinator(
-            onShortcutChange: onShortcutChange,
-            onValidationFailure: onValidationFailure,
-            onRecordingChange: onRecordingChange
-        )
+    @State private var isRecording = false
+
+    var body: some View {
+        Recorder(control: self)
+            .overlay(alignment: .trailing) {
+                if shortcut != nil && !isRecording {
+                    let label = strings.language == .zhHans ? "清空" + accessibilityLabel : "Clear " + accessibilityLabel
+                    Button {
+                        _ = onShortcutChange(nil)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 26)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(label)
+                    .help(label)
+                }
+            }
     }
 
-    func makeNSView(context: Context) -> ShortcutRecorderButton {
-        let button = ShortcutRecorderButton()
-        button.target = context.coordinator
-        button.action = #selector(Coordinator.startRecording(_:))
-        configure(button, context: context)
-        return button
-    }
+    private struct Recorder: NSViewRepresentable {
+        let control: ShortcutRecorderControl
 
-    func updateNSView(_ button: ShortcutRecorderButton, context: Context) {
-        context.coordinator.onShortcutChange = onShortcutChange
-        context.coordinator.onValidationFailure = onValidationFailure
-        context.coordinator.onRecordingChange = onRecordingChange
-        configure(button, context: context)
-    }
-
-    private func configure(_ button: ShortcutRecorderButton, context: Context) {
-        button.toolTip = validationMessage
-        button.setAccessibilityHelp(validationMessage)
-        button.update(
-            strings: strings,
-            accessibilityLabel: accessibilityLabel,
-            shortcut: shortcut,
-            allowsEmptyShortcut: allowsEmptyShortcut,
-            reservedShortcuts: reservedShortcuts,
-            duplicateShortcut: duplicateShortcut,
-            onShortcutChange: context.coordinator.onShortcutChange,
-            onValidationFailure: context.coordinator.onValidationFailure,
-            onRecordingChange: context.coordinator.onRecordingChange
-        )
-    }
-
-    @MainActor
-    final class Coordinator: NSObject {
-        var onShortcutChange: @MainActor (ScreenshotShortcut?) -> Bool
-        var onValidationFailure: @MainActor (ScreenshotShortcutValidationFailure?) -> Void
-        var onRecordingChange: @MainActor (Bool) -> Void
-
-        init(
-            onShortcutChange: @escaping @MainActor (ScreenshotShortcut?) -> Bool,
-            onValidationFailure: @escaping @MainActor (ScreenshotShortcutValidationFailure?) -> Void,
-            onRecordingChange: @escaping @MainActor (Bool) -> Void
-        ) {
-            self.onShortcutChange = onShortcutChange
-            self.onValidationFailure = onValidationFailure
-            self.onRecordingChange = onRecordingChange
+        func makeNSView(context: Context) -> ShortcutRecorderButton {
+            ShortcutRecorderButton()
         }
 
-        @objc func startRecording(_ sender: ShortcutRecorderButton) {
-            sender.startRecording()
+        func updateNSView(_ button: ShortcutRecorderButton, context: Context) {
+            button.toolTip = control.validationMessage
+            button.setAccessibilityHelp(control.validationMessage)
+            button.update(
+                strings: control.strings,
+                accessibilityLabel: control.accessibilityLabel,
+                shortcut: control.shortcut,
+                allowsEmptyShortcut: true,
+                reservedShortcuts: control.reservedShortcuts,
+                duplicateShortcut: control.duplicateShortcut,
+                onShortcutChange: control.onShortcutChange,
+                onValidationFailure: control.onValidationFailure,
+                onRecordingChange: { active in
+                    control.isRecording = active
+                    control.onRecordingChange(active)
+                }
+            )
         }
     }
 }
@@ -993,6 +974,8 @@ final class ShortcutRecorderButton: NSButton {
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         setButtonType(.momentaryChange)
+        target = self
+        action = #selector(startRecording)
         isBordered = false
         alignment = .center
         lineBreakMode = .byTruncatingTail
@@ -1037,7 +1020,7 @@ final class ShortcutRecorderButton: NSButton {
         updateAppearance()
     }
 
-    func startRecording() {
+    @objc func startRecording() {
         guard !isRecording else {
             return
         }

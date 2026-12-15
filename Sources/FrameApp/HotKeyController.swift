@@ -18,14 +18,14 @@ final class HotKeyController {
     var onScreenshot: (@MainActor () -> Void)?
     var onRecording: (@MainActor () -> Void)?
 
-    private(set) var shortcut: ScreenshotShortcut
+    private(set) var shortcut: ScreenshotShortcut?
     private(set) var recordingShortcut: ScreenshotShortcut?
     private var hotKeyRefs: [UInt32: EventHotKeyRef] = [:]
     private var eventHandlerRef: EventHandlerRef?
     private var registeredHotKeyIDsForTestingStorage: [UInt32]?
 
     init(
-        shortcut: ScreenshotShortcut = .default,
+        shortcut: ScreenshotShortcut? = .default,
         recordingShortcut: ScreenshotShortcut? = nil
     ) {
         self.shortcut = shortcut
@@ -65,7 +65,7 @@ final class HotKeyController {
         } else if let previous = hotKeyRefs.removeValue(forKey: id) {
             UnregisterEventHotKey(previous)
         }
-        if kind == .screenshot, let value { shortcut = value }
+        if kind == .screenshot { shortcut = value }
         if kind == .recording { recordingShortcut = value }
     }
 
@@ -109,7 +109,10 @@ final class HotKeyController {
     }
 
     func registerHotKeysForTesting() throws {
-        registeredHotKeyIDsForTestingStorage = hotKeyIDsToRegister(recordingShortcut: recordingShortcut)
+        registeredHotKeyIDsForTestingStorage = [
+            shortcut == nil ? nil : screenshotHotKeyID,
+            recordingShortcut == nil ? nil : recordingHotKeyID
+        ].compactMap { $0 }
     }
 
     func registeredHotKeyIDsForTesting() -> [UInt32] {
@@ -127,14 +130,6 @@ final class HotKeyController {
             RemoveEventHandler(eventHandlerRef)
             self.eventHandlerRef = nil
         }
-    }
-
-    private func hotKeyIDsToRegister(recordingShortcut: ScreenshotShortcut?) -> [UInt32] {
-        if recordingShortcut == nil {
-            return [screenshotHotKeyID]
-        }
-
-        return [screenshotHotKeyID, recordingHotKeyID]
     }
 
     private func registerHotKey(shortcut: ScreenshotShortcut, id: UInt32) throws {

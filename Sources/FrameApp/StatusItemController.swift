@@ -76,7 +76,7 @@ final class StatusItemController: NSObject {
     }
 
     func updateShortcuts(
-        screenshotShortcut: ScreenshotShortcut,
+        screenshotShortcut: ScreenshotShortcut?,
         recordingShortcut: ScreenshotShortcut?
     ) {
         self.screenshotShortcut = screenshotShortcut

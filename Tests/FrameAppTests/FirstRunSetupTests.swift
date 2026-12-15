@@ -194,7 +194,7 @@ final class FirstRunSetupTests: XCTestCase {
     }
 
     @MainActor
-    func testStartRequiresScreenAccessAndTwoAvailableShortcuts() {
+    func testStartRequiresScreenAccessAndAcceptsUnassignedShortcuts() {
         var granted = false
         let state = FirstRunSetupState(hasAccess: { granted }, requestAccess: {}, openSettings: {})
         let status = ShortcutRegistrationStatus()
@@ -206,8 +206,9 @@ final class FirstRunSetupTests: XCTestCase {
         XCTAssertFalse(welcome(.default, .defaultRecording).canStartCapture)
         granted = true
         state.refresh()
-        XCTAssertFalse(welcome(nil, .defaultRecording).canStartCapture)
-        XCTAssertFalse(welcome(.default, nil).canStartCapture)
+        XCTAssertTrue(welcome(nil, nil).canStartCapture)
+        XCTAssertTrue(welcome(nil, .defaultRecording).canStartCapture)
+        XCTAssertTrue(welcome(.default, nil).canStartCapture)
         XCTAssertFalse(welcome(.default, .default).canStartCapture)
         for kind in [HotKeyController.HotKeyKind.screenshot, .recording] {
             status.messages[kind] = "Conflict"

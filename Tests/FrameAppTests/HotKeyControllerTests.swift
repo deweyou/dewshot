@@ -30,6 +30,16 @@ final class HotKeyControllerTests: XCTestCase {
         XCTAssertEqual(parameters.modifierFlags, UInt32(cmdKey | shiftKey))
     }
 
+    func testClearingEachShortcutRemovesItsRegistration() throws {
+        let controller = HotKeyController(recordingShortcut: .defaultRecording)
+        try controller.register(.screenshot, value: nil)
+        try controller.registerHotKeysForTesting()
+        XCTAssertEqual(controller.registeredHotKeyIDsForTesting(), [2])
+        try controller.register(.recording, value: nil)
+        try controller.registerHotKeysForTesting()
+        XCTAssertEqual(controller.registeredHotKeyIDsForTesting(), [])
+    }
+
     func testControllerDefaultsRecordingShortcutToEmpty() {
         let controller = HotKeyController()
 

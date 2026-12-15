@@ -174,7 +174,7 @@ struct FirstRunShortcutControls {
     var status = ShortcutRegistrationStatus()
     var apply: (HotKeyController.HotKeyKind, ScreenshotShortcut?) -> String? = { _, _ in nil }
     var recordingChanged: (Bool) -> Void = { _ in }
-    var configuredShortcuts: (() -> (ScreenshotShortcut, ScreenshotShortcut?))?
+    var configuredShortcuts: (() -> (ScreenshotShortcut?, ScreenshotShortcut?))?
 }
 
 struct FirstRunSetupView: View {
@@ -306,9 +306,9 @@ struct FirstRunSetupView: View {
         return HStack(spacing: chinese ? 14 : 8) {
             Text(title).font(.system(size: 14, weight: .bold)).fixedSize()
             ShortcutRecorderControl(
-                strings: strings, accessibilityLabel: title, shortcut: current,
+                strings: strings, accessibilityLabel: chinese ? title + "快捷键" : title + " shortcut", shortcut: current,
                 validationMessage: message,
-                allowsEmptyShortcut: !isScreenshot, reservedShortcuts: [],
+                reservedShortcuts: [],
                 duplicateShortcut: isScreenshot ? recordingShortcut : screenshotShortcut,
                 onShortcutChange: { value in
                     if let error = shortcutControls.apply(kind, value) {
@@ -334,10 +334,10 @@ struct FirstRunSetupView: View {
                 if message != nil {
                     RoundedRectangle(cornerRadius: SettingsShortcutRecorderMetrics.cornerRadius)
                         .strokeBorder(Color(nsColor: .systemRed).opacity(0.85), lineWidth: 1)
-                        .overlay(alignment: .trailing) {
+                        .overlay(alignment: .leading) {
                             Image(systemName: "exclamationmark.circle.fill")
                                 .font(.system(size: 10)).foregroundStyle(Color(nsColor: .systemRed))
-                                .padding(.trailing, 5)
+                                .padding(.leading, 5)
                         }
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -448,8 +448,7 @@ struct FirstRunSetupView: View {
     var canStartCapture: Bool {
         guard state.phase == .ready else { return false }
         guard requiresShortcuts else { return true }
-        return screenshotShortcut != nil && recordingShortcut != nil
-            && screenshotShortcut != recordingShortcut && !editingShortcut
+        return (screenshotShortcut == nil || screenshotShortcut != recordingShortcut) && !editingShortcut
             && shortcutErrors.isEmpty && shortcutControls.status.messages.isEmpty
     }
 
@@ -457,7 +456,7 @@ struct FirstRunSetupView: View {
         switch state.phase {
         case .needsPermission: strings.firstRunPermissionExplanation
         case .waitingForPermission: strings.firstRunPermissionWaiting
-        case .ready: canStartCapture ? strings.firstRunReady : (strings.language == .zhHans ? "请设置两组可用的快捷键。" : "Set two available shortcuts to continue.")
+        case .ready: canStartCapture ? strings.firstRunReady : (strings.language == .zhHans ? "请完成快捷键设置，或清空快捷键。" : "Finish editing or clear the conflicting shortcut.")
         }
     }
 
