@@ -5,6 +5,14 @@ import XCTest
 
 @MainActor
 final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
+    func testFractionalSelectionUsesSameWholePointsInsideBothCaptureSources() {
+        let rect = CGRect(x: -362.6, y: 668.66, width: 226.37, height: 143.81)
+        let sample = ScrollingScreenshotSessionController.samplingRect(rect)
+        XCTAssertEqual(sample, CGRect(x: -362, y: 669, width: 225, height: 143))
+        XCTAssertTrue(rect.contains(sample))
+        XCTAssertEqual(ScrollingScreenshotSessionController.samplingRect(sample), sample)
+    }
+
     func testDefaultBackgroundExecutorIngestsAndFinishesWithoutActorViolation() async throws {
         let previewExpectation = expectation(description: "background ingest publishes preview")
         let completionExpectation = expectation(description: "background finish publishes screenshot")
@@ -558,17 +566,17 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
                 if i > 0 { harness.pendingSteps.removeLast()() }
                 if i == 1 {
                     // Hold stitching while pulses continue, then hit the safety bound.
-                    for _ in 0..<30 { controller.advanceWheelPulse() }
-                    XCTAssertEqual(harness.directions.count, 18) // 17 × 2 pt plus the last 1 pt
+                    for _ in 0..<50 { controller.advanceWheelPulse() }
+                    XCTAssertEqual(harness.directions.count, 35)
                 }
                 harness.pendingWork.removeFirst()()
                 await settleMainActor()
                 if i == 1 {
-                    for _ in 0..<30 { controller.advanceWheelPulse() }
+                    for _ in 0..<50 { controller.advanceWheelPulse() }
                 }
                 if i == 2 || i == 3 {
                     controller.advanceWheelPulse()
-                    XCTAssertEqual(harness.directions.count, 18 + pipeline.shifts[1]! / 2)
+                    XCTAssertEqual(harness.directions.count, 35 + pipeline.shifts[1]!)
                 }
             }
             XCTAssertEqual(Array(pipeline.shifts.suffix(3)), [35, 35, 35])

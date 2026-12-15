@@ -4,6 +4,34 @@ import XCTest
 @testable import FrameCore
 
 final class ScrollingScreenshotAccumulatorTests: XCTestCase {
+    func testShortListManualScrollAndReturnOnlyAddNewRows() throws {
+        let width = 452, height = 288
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: 1200, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(gray: 0.94, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: 1200))
+        for i in 0..<9 {
+            let y = i * 130
+            context.setFillColor(gray: CGFloat(i) / 12, alpha: 1)
+            context.fill(CGRect(x: 12, y: y + 28, width: 72, height: 72))
+            context.fill(CGRect(x: 106, y: y + 68, width: 95 + i * 11, height: 24))
+            context.fill(CGRect(x: 106, y: y + 32, width: 240 - i * 13, height: 16))
+        }
+        let page = try XCTUnwrap(context.makeImage())
+        let accumulator = ScrollingScreenshotAccumulator()
+        let path = Array(0...20) + Array((0..<20).reversed())
+        for (index, step) in path.enumerated() {
+            let area = CGRect(x: 0, y: 96 + step * 24, width: width, height: height)
+            let image = try XCTUnwrap(page.cropping(to: area))
+            let result = try accumulator.ingest(.init(image: image, scale: 2))
+            XCTAssertEqual(result.totalPixelHeight, height + min(index, 20) * 24)
+            if index > 0 { XCTAssertEqual(result.verticalDisplacement, index <= 20 ? 24 : -24) }
+            if index > 20 { XCTAssertEqual(result.state, .retracing) }
+        }
+    }
+
     func testSmallStepsAcrossFeedWithHoverAndScrollbar() throws {
         let width = 320, height = 480
         let context = try XCTUnwrap(CGContext(

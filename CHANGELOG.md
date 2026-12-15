@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix stalls and repeated rows when capturing short lists such as WeChat conversations.
+
 - Click the direction arrow once to reverse automatic scrolling. Returning through captured content now tolerates small differences in scroll distance and localized rendering changes in chat text.
 - Hide redundant tooltips on buttons with captions in the capture toolbar, scrolling screenshots and recording setup.
 
@@ -9,7 +11,7 @@
 
 - Pause quietly at the end of a scrolling screenshot and skip previously captured rows when scrolling back manually. Retry brief window obstructions and failed captures before asking for help. Shorter hints explain when to retry, scroll manually or finish.
 
-- Capture manual scrolling continuously and refresh the preview up to five times a second. Automatic scrolling now targets 120 pt/s on supported pages. It limits movement based on selection height and no longer scrolls backward to retry a missed match. Brief hints disappear on their own.
+- Capture manual scrolling continuously and refresh the preview up to five times a second. Automatic scrolling targets 60 pt/s for selections under 164 pt tall and 120 pt/s for taller selections on supported pages. It limits movement based on selection height and no longer scrolls backward to retry a missed match. Brief hints disappear on their own.
 
 - Keep scrolling automatically when reversing direction through captured content. Only newly revealed rows extend the screenshot.
 

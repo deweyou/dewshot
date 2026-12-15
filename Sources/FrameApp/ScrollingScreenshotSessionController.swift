@@ -88,7 +88,6 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     private let openAccessibilitySettings: @MainActor () -> Void
     private let previewPresenter: (any ScrollingScreenshotPreviewPresenting)?
     private let boundaryOverlayController = RecordingBoundaryOverlayController()
-    private static let pointsPerPulse: Int32 = 2
     private var pulseTimer: Timer?
     private var activeSession: ScrollingScreenshotSession? {
         didSet {
@@ -441,7 +440,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
         activeSession = session
         do {
-            let rect = session.selection.rect
+            let rect = Self.samplingRect(session.selection.rect)
             let image: CGImage
             if let streamedImage {
                 image = streamedImage
@@ -899,7 +898,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             } else {
                 let source = ScrollingFrameStream { [weak self] in self?.consumeLatestFrame($0) }
                 manualStream = source
-                let rect = session.selection.rect
+                let rect = Self.samplingRect(session.selection.rect)
                 Task { await source.start(rect: rect, width: frameSize.width, height: frameSize.height) }
             }
         }
@@ -1879,8 +1878,20 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         return event
     }
 
+    // Core Graphics and ScreenCaptureKit round fractional crop edges differently.
+    // Keep both sources on the same grid, entirely inside the selection.
+    static func samplingRect(_ rect: CGRect) -> CGRect {
+        let x = ceil(rect.minX), y = ceil(rect.minY)
+        let width = floor(rect.maxX) - x, height = floor(rect.maxY) - y
+        guard width > 0, height > 0 else { return rect }
+        return CGRect(x: x, y: y, width: width, height: height)
+    }
+
     private static func nextPulseDistance(for rect: CGRect, pending: Int32) -> Int32 {
-        min(pointsPerPulse, max(0, maximumPendingWheelPoints(for: rect) - abs(pending)))
+        // Leave room for about 300 ms of stitching at the selected cadence.
+        let limit = maximumPendingWheelPoints(for: rect)
+        let pointsPerPulse: Int32 = limit < 36 ? 1 : 2
+        return min(pointsPerPulse, max(0, limit - abs(pending)))
     }
 
     static func maximumPendingWheelPoints(for rect: CGRect) -> Int32 {

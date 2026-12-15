@@ -128,16 +128,21 @@ public final class ScrollingScreenshotAccumulator {
         // The compositor may present a snapshot a pulse early or late. Check
         // nearby whole-point offsets before falling back to the full search.
         let point = frame.scale >= 1.5 ? 2 : 1
-        let candidates = [0, -point, point, -2 * point, 2 * point].compactMap { offset -> Int? in
+        var candidates = [0, -point, point, -2 * point, 2 * point].compactMap { offset -> Int? in
             guard shift != 0, shift.magnitude <= pixelFrame.height / 2 else { return nil }
             let candidate = shift + offset
             guard candidate.signum() == shift.signum(), (abs(candidate) + 3) / 4 <= abs(shift) else { return nil }
             return candidate
         }
+        if shift == 0, let measured = previousAcceptedFrame.manualShift(to: pixelFrame) {
+            candidates = [measured]
+        }
         for candidate in candidates {
             if let confidence = previousAcceptedFrame.confidence(forShift: candidate, to: pixelFrame) {
+                let captured = candidate < 0 ? viewportTop : totalPixelHeight - pixelFrame.height - viewportTop
+                if historical && captured <= 0 { return progress(state: .historicalRepeat, confidence: 1) }
                 return try advance(with: pixelFrame, fingerprint: fingerprint, shift: candidate,
-                                   covered: covered, fixedRows: 0, confidence: confidence)
+                                   covered: captured, fixedRows: 0, confidence: confidence)
             }
         }
 
@@ -402,6 +407,10 @@ public final class ScrollingScreenshotAccumulator {
         let count = abs(displacement)
         if let expectedPixelShift,
            displacement.signum() != expectedPixelShift.signum() || (count + 3) / 4 > expectedPixelShift.magnitude {
+            return progress(state: .unreliableOverlap)
+        }
+        // A narrow blank strip between list rows is not proof of page overlap.
+        if frame.height >= 128, count > frame.height * 4 / 5 {
             return progress(state: .unreliableOverlap)
         }
         let nextHeight = totalPixelHeight + count
@@ -696,12 +705,44 @@ private struct PixelFrame {
         return minY < height
     }
 
+    // Estimate manual motion against the last accepted viewport, before trimming
+    // margins or comparing with distant canvas edges. Verify the winner in RGB.
+    func manualShift(to next: PixelFrame) -> Int? {
+        guard width == next.width, height == next.height, width >= 128, height >= 128 else { return nil }
+        let limit = min(height / 2, 512)
+        var bestError = Double.infinity
+        var bestShift = 0
+        let gutter = width / 25
+        let xStep = max(1, width / 32)
+        let yStep = max(1, height / 64)
+        for shift in -limit...limit {
+            let overlap = height - abs(shift)
+            var error = 0, samples = 0
+            for y in stride(from: 0, to: overlap, by: yStep) {
+                let old = (y + max(0, shift)) * width
+                let new = (y + max(0, -shift)) * width
+                for x in stride(from: gutter, to: width - gutter, by: xStep) {
+                    let a = pixels[(old + x) * Self.bytesPerPixel + 1]
+                    let b = next.pixels[(new + x) * Self.bytesPerPixel + 1]
+                    error += abs(Int(a) - Int(b))
+                    samples += 1
+                }
+            }
+            let mean = Double(error) / Double(samples)
+            if mean < bestError || (mean == bestError && abs(shift) < abs(bestShift)) {
+                bestError = mean
+                bestShift = shift
+            }
+        }
+        return bestShift == 0 ? nil : bestShift
+    }
+
     // A wheel delta is a hypothesis, not a measurement. Require matching detail
     // across the viewport and substantially less error than a stationary frame.
     // Ignore narrow scrollbar gutters and small hover tint changes.
     func confidence(forShift shift: Int, to next: PixelFrame) -> Double? {
         guard width == next.width, height == next.height, width >= 128, height >= 128,
-              shift != 0, shift.magnitude <= height / 4 else { return nil }
+              shift != 0, shift.magnitude <= height / 2 else { return nil }
         let overlap = height - abs(shift)
         let gutter = width / 25
         let xStep = max(1, width / 128)
