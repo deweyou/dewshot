@@ -304,7 +304,7 @@ struct FirstRunSetupView: View {
         let current = isScreenshot ? screenshotShortcut : recordingShortcut
         let message = shortcutErrors[kind] ?? shortcutControls.status.messages[kind]
         return HStack(spacing: chinese ? 14 : 8) {
-            Text(title).font(.system(size: 14, weight: .medium)).fixedSize()
+            Text(title).font(.system(size: 14, weight: .bold)).fixedSize()
             ShortcutRecorderControl(
                 strings: strings, accessibilityLabel: title, shortcut: current,
                 validationMessage: message,
