@@ -102,7 +102,8 @@ public final class ScrollingScreenshotAccumulator {
             return progress(state: .unreliableOverlap)
         }
 
-        if previousAcceptedFrame.hasSamePixels(as: pixelFrame) {
+        if previousAcceptedFrame.hasSamePixels(as: pixelFrame)
+            || previousAcceptedFrame.hasOnlyLocalChanges(comparedTo: pixelFrame) {
             return progress(state: .noProgress, confidence: 1)
         }
 
@@ -517,6 +518,35 @@ private struct PixelFrame {
         self.width = width
         self.height = height
         self.pixels = pixels
+    }
+
+    // A blinking caret or hover animation can make a stationary, periodic list
+    // look like a perfect match one period away. Keep the last accepted anchor
+    // until changes extend beyond a small patch in either dimension.
+    func hasOnlyLocalChanges(comparedTo other: PixelFrame) -> Bool {
+        guard width == other.width, height == other.height, width >= 128, height >= 128 else {
+            return false
+        }
+        var minX = width, maxX = 0, minY = height
+        for row in 0..<height {
+            let start = row * width * Self.bytesPerPixel
+            let range = start..<(start + width * Self.bytesPerPixel)
+            if pixels[range].elementsEqual(other.pixels[range]) { continue }
+            for column in 0..<width {
+                let offset = start + column * Self.bytesPerPixel
+                for channel in offset..<(offset + 3) {
+                    guard abs(Int(pixels[channel]) - Int(other.pixels[channel])) > Self.meaningfulPixelDifference else {
+                        continue
+                    }
+                    minX = min(minX, column)
+                    maxX = max(maxX, column)
+                    minY = min(minY, row)
+                    if maxX - minX > width / 5 || row - minY > height / 5 { return false }
+                    break
+                }
+            }
+        }
+        return minY < height
     }
 
     func hasSamePixels(as otherFrame: PixelFrame) -> Bool {

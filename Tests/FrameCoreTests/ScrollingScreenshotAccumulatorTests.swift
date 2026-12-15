@@ -23,6 +23,28 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
         }
     }
 
+    func testLocalAnimationOverRepeatedRowsDoesNotExtendStationaryPage() throws {
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: 320, height: 480, bitsPerComponent: 8, bytesPerRow: 1280,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: 320, height: 480))
+        context.setFillColor(gray: 0, alpha: 1)
+        for line in 0..<24 {
+            context.fill(CGRect(x: 8, y: line * 20 + 2, width: 60 + (line % 6) * 35, height: 12))
+        }
+        let accumulator = ScrollingScreenshotAccumulator()
+        _ = try accumulator.ingest(.init(image: XCTUnwrap(context.makeImage()), scale: 2))
+        for index in 0..<3 {
+            context.setFillColor(gray: CGFloat(index) / 4, alpha: 1)
+            context.fill(CGRect(x: 150, y: 182, width: 20, height: 16))
+            let result = try accumulator.ingest(.init(image: XCTUnwrap(context.makeImage()), scale: 2))
+            XCTAssertEqual(result.state, .noProgress)
+            XCTAssertEqual(result.totalPixelHeight, 480)
+        }
+    }
+
     func testInitialFrameCreatesCanvasWithoutReportingScrollProgress() throws {
         let accumulator = ScrollingScreenshotAccumulator()
         let frame = try makeFrame(rows: [.red, .green, .blue, .yellow])
