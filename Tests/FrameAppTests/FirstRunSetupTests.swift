@@ -161,27 +161,20 @@ final class FirstRunSetupTests: XCTestCase {
                 return nil
             }), onStartCapture: {}
         )
-        XCTAssertTrue(view.showsShortcutEditors)
         let host = NSHostingView(rootView: view)
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = host
         host.layoutSubtreeIfNeeded()
-        func recorders(in view: NSView) -> [ShortcutRecorderButton] {
-            if let button = view as? ShortcutRecorderButton { return [button] }
-            return view.subviews.flatMap { recorders(in: $0) }
-        }
         let buttons = recorders(in: host)
         XCTAssertEqual(buttons.count, 2)
         let recorder = try XCTUnwrap(buttons.first { $0.title == ScreenshotShortcut.default.displayName })
         let recording = try XCTUnwrap(buttons.first { $0.title == ScreenshotShortcut.defaultRecording.displayName })
-        let left = recorder.convert(recorder.bounds, to: nil)
-        let right = recording.convert(recording.bounds, to: nil)
-        XCTAssertLessThan(left.maxX, right.minX)
-        XCTAssertEqual(left.midY, right.midY, accuracy: 1)
+        let top = recorder.convert(recorder.bounds, to: nil)
+        let bottom = recording.convert(recording.bounds, to: nil)
+        XCTAssertGreaterThanOrEqual(top.minY, bottom.maxY)
+        XCTAssertEqual(top.minX, bottom.minX, accuracy: 1)
         XCTAssertFalse(view.canStartCapture)
-        XCTAssertTrue(recording.showsKeycaps)
-        XCTAssertFalse(recorder.showsKeycaps, "Leave room for the conflict indicator")
         XCTAssertEqual(recorder.toolTip, status.messages[.screenshot])
         XCTAssertEqual(recorder.accessibilityHelp(), recorder.toolTip)
         func press(_ letter: String, code: UInt16) throws {
@@ -233,9 +226,18 @@ final class FirstRunSetupTests: XCTestCase {
             state: FirstRunSetupState(hasAccess: { false }, requestAccess: {}, openSettings: {}),
             onStartCapture: {}
         )
-        XCTAssertFalse(view.showsShortcutEditors)
-        XCTAssertTrue(view.shortcutSummary.contains("⌥K"))
-        XCTAssertTrue(view.shortcutSummary.contains("⌘B"))
+        let host = NSHostingView(rootView: view)
+        host.setFrameSize(host.fittingSize)
+        host.layoutSubtreeIfNeeded()
+        let buttons = recorders(in: host)
+        XCTAssertEqual(Set(buttons.map(\.title)), ["⌥K", "⌘B"])
+        XCTAssertTrue(buttons.allSatisfy { $0.isEnabled && !$0.isHiddenOrHasHiddenAncestor })
+    }
+
+    @MainActor
+    private func recorders(in view: NSView) -> [ShortcutRecorderButton] {
+        if let button = view as? ShortcutRecorderButton { return [button] }
+        return view.subviews.flatMap { recorders(in: $0) }
     }
 
     @MainActor

@@ -189,7 +189,6 @@ struct FirstRunSetupView: View {
     @State private var shortcutErrors: [HotKeyController.HotKeyKind: String] = [:]
 
     @State private var editingShortcut = false
-    @State private var shortcutsExpanded = false
     private let permissionRefresh = Timer.publish(every: 0.7, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -288,74 +287,21 @@ struct FirstRunSetupView: View {
         .padding(.top, 22)
     }
 
-    var showsShortcutEditors: Bool {
-        shortcutsExpanded || !shortcutsValid
-    }
-
-    private var shortcutsValid: Bool {
-        screenshotShortcut != nil && recordingShortcut != nil
-            && screenshotShortcut != recordingShortcut && shortcutErrors.isEmpty
-            && shortcutControls.status.messages.isEmpty
-    }
-
-    var shortcutSummary: String {
-        let screenshot = screenshotShortcut?.displayName ?? strings.settingsShortcutRecorderUnset
-        let recording = recordingShortcut?.displayName ?? strings.settingsShortcutRecorderUnset
-        return "\(strings.firstRunScreenshot)  \(screenshot)     \(strings.firstRunRecording)  \(recording)"
-    }
-
     private var shortcutCard: some View {
-        VStack(spacing: 0) {
-            Button {
-                shortcutsExpanded = !showsShortcutEditors
-            } label: {
-                HStack(spacing: 16) {
-                    cardIcon("keyboard", tint: .gray)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(chinese ? "快捷键" : "Keyboard Shortcuts")
-                            .font(.system(size: 16, weight: .semibold))
-                        Text(showsShortcutEditors ? shortcutPrompt : shortcutSummary)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 4)
-                    if shortcutsValid {
-                        HStack(spacing: 5) {
-                            Text(showsShortcutEditors ? (chinese ? "收起" : "Hide") : (chinese ? "设置" : "Edit"))
-                            Image(systemName: showsShortcutEditors ? "chevron.up" : "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
-                        }
-                        .font(.system(size: 13, weight: .medium))
-                        .fixedSize()
-                    }
-                }
-                .padding(.horizontal, 20)
-                .frame(minHeight: showsShortcutEditors ? 56 : 66)
-                .contentShape(Rectangle())
+        HStack(spacing: 16) {
+            cardIcon("keyboard", tint: .gray)
+            Text(chinese ? "快捷键" : "Shortcuts")
+                .font(.system(size: 16, weight: .semibold))
+            Spacer(minLength: 0)
+            VStack(spacing: 8) {
+                shortcutEditor(.screenshot, title: strings.firstRunScreenshot)
+                shortcutEditor(.recording, title: strings.firstRunRecording)
             }
-            .buttonStyle(.plain)
-            .disabled(editingShortcut || !shortcutsValid)
-            if showsShortcutEditors {
-                shortcutHints.padding(.bottom, 10)
-            }
+            .frame(width: chinese ? 166 : 210)
         }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
         .background(cardBackground)
-    }
-
-    private var shortcutPrompt: String {
-        if !shortcutsValid {
-            return chinese ? "请设置两组可用的快捷键。" : "Set two available shortcuts to continue."
-        }
-        return chinese ? "点击下方快捷键即可修改。" : "Click a shortcut below to change it."
-    }
-
-    private var shortcutHints: some View {
-        HStack(spacing: 18) {
-            shortcutEditor(.screenshot, title: strings.firstRunScreenshot)
-            Divider().frame(height: 22)
-            shortcutEditor(.recording, title: strings.firstRunRecording)
-        }
     }
 
     private func shortcutEditor(_ kind: HotKeyController.HotKeyKind, title: String) -> some View {
@@ -363,10 +309,11 @@ struct FirstRunSetupView: View {
         let current = isScreenshot ? screenshotShortcut : recordingShortcut
         let message = shortcutErrors[kind] ?? shortcutControls.status.messages[kind]
         return HStack(spacing: 4) {
-            Text(title).font(.system(size: 14, weight: .medium))
+            Text(title).font(.system(size: 13, weight: .medium))
+            Spacer(minLength: 0)
             ShortcutRecorderControl(
                 strings: strings, accessibilityLabel: title, shortcut: current,
-                validationMessage: message, showsKeycaps: true,
+                validationMessage: message,
                 allowsEmptyShortcut: !isScreenshot, reservedShortcuts: [],
                 duplicateShortcut: isScreenshot ? recordingShortcut : screenshotShortcut,
                 onShortcutChange: { value in
@@ -384,7 +331,6 @@ struct FirstRunSetupView: View {
                 onRecordingChange: { active in
                     editingShortcut = active
                     if active {
-                        shortcutsExpanded = true
                         shortcutErrors[kind] = nil
                     }
                     shortcutControls.recordingChanged(active)
@@ -505,7 +451,9 @@ struct FirstRunSetupView: View {
     var canStartCapture: Bool {
         guard state.phase == .ready else { return false }
         guard requiresShortcuts else { return true }
-        return shortcutsValid && !editingShortcut
+        return screenshotShortcut != nil && recordingShortcut != nil
+            && screenshotShortcut != recordingShortcut && !editingShortcut
+            && shortcutErrors.isEmpty && shortcutControls.status.messages.isEmpty
     }
 
     private var permissionMessage: String {
