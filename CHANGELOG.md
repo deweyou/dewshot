@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show labels below scrolling screenshot controls when Show Button Labels is enabled in Capture Toolbar settings.
+
 - Use a checkmark for Finish in the scrolling toolbar. Play and Pause control auto-scroll, and a separate arrow shows the current direction.
 
 - Keep the pointer free during scrolling screenshots. Auto-scroll waits while you move to the toolbar and resumes on return unless you pressed Pause.

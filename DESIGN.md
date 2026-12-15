@@ -103,6 +103,7 @@ inline, set CSS `color` to black on light backgrounds or white on dark ones.
   it follows all other visible actions. Use the same tint for all six icons
   and reserve red for Start Recording in setup. Show screenshot tooltips
   after 350 ms of hover.
+- The scrolling screenshot toolbar follows the capture toolbar label setting. Keep it 42 pt high for icons and 44 pt high with captions. Label the current scroll direction and the available auto-scroll action.
 - Default to six icons without captions. In Settings → Capture Toolbar,
   preview changes to order, visibility and optional captions below the icons.
   Keep at least one button visible. Preserve the position of hidden buttons

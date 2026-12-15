@@ -97,6 +97,7 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         controller.beginScrolling()
         XCTAssertEqual(controller.hudNoticeForTesting(), "请缓慢滚动")
         XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.imagePosition), [.imageOnly, .imageOnly, .imageOnly, .imageOnly])
+        XCTAssertTrue(controller.hudCaptionsForTesting.isEmpty)
         XCTAssertEqual(controller.hudLevelsForTesting.count, 2)
         for level in controller.hudLevelsForTesting {
             XCTAssertGreaterThan(level.rawValue, RecordingBoundaryOverlayController.maskLevel.rawValue)
@@ -121,6 +122,38 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         controller.cancel()
     }
 
+    func testToolbarLabelPreferenceIsReadOnEachCaptureAndTracksActions() throws {
+        let domain = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let controller = ScrollingScreenshotSessionController(
+            showsButtonLabels: { SettingsStore.captureToolbar(defaults: defaults).showsLabels },
+            captureRegion: { rect in self.makeCapturedScreenshot(size: rect.size, rect: rect) },
+            scrollRegion: { _ in }, scheduleStep: { _, _ in }
+        )
+        let frame = try XCTUnwrap(NSScreen.main).frame
+        let rect = CGRect(x: frame.midX, y: frame.midY, width: 120, height: 90)
+        for enabled in [true, false] {
+            SettingsStore.setCaptureToolbar(CaptureToolbarConfiguration(showsLabels: enabled), defaults: defaults)
+            controller.start(
+                selection: SelectionCapture(rect: rect, kind: .region),
+                strings: AppStrings(language: .zhHans),
+                onComplete: { _ in XCTFail() }, onCancel: {}, onFailure: { XCTFail("\($0)") }
+            )
+            controller.beginScrolling()
+            XCTAssertEqual(controller.hudCaptionsForTesting, enabled ? ["完成", "自动", "向下", "取消"] : [])
+            controller.toggleAutoScroll()
+            XCTAssertEqual(controller.hudCaptionsForTesting, enabled ? ["完成", "暂停", "向下", "取消"] : [])
+            let pause = try XCTUnwrap(controller.pauseButtonForTesting)
+            XCTAssertEqual(pause.window?.frame.height, enabled ? 44 : 42)
+            XCTAssertEqual(controller.hoverFramesForTesting.first?.width, enabled ? 40 : 36)
+            controller.setScrollDirection(up: true)
+            controller.toggleAutoScroll()
+            XCTAssertEqual(controller.hudCaptionsForTesting, enabled ? ["完成", "继续", "向上", "取消"] : [])
+            controller.cancel()
+        }
+    }
+
     func testMissingAccessibilityOffersSettingsAndKeepsManualScrollingAvailable() throws {
         let screenFrame = try XCTUnwrap(NSScreen.screens.first?.frame)
         let selectionRect = CGRect(
@@ -133,6 +166,7 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         var didOpenSettings = false
         var didScroll = false
         let controller = ScrollingScreenshotSessionController(
+            showsButtonLabels: { true },
             captureRegion: { rect in self.makeCapturedScreenshot(size: rect.size, rect: rect) },
             scrollRegion: { _ in didScroll = true },
             scheduleStep: { _, _ in },
@@ -157,6 +191,7 @@ final class ScrollingScreenshotSessionControllerTests: XCTestCase {
         XCTAssertEqual(controller.hudNoticeForTesting(), AppStrings(language: .en).autoScrollPermissionMessage)
         XCTAssertEqual(controller.hudButtonAttributesForTesting().map(\.label), ["Finish", "Open Settings", "Scroll Direction", "Cancel"])
 
+        XCTAssertEqual(controller.hudCaptionsForTesting, ["Finish", "Settings", "Down", "Cancel"])
         controller.openAutoScrollSettings()
         XCTAssertTrue(didOpenSettings)
         XCTAssertEqual(controller.hudNoticeForTesting(), "Scroll slowly")

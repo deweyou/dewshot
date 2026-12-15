@@ -56,6 +56,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     typealias IncrementalPipelineFactory = () -> any ScrollingScreenshotIncrementalProcessing
     typealias PermissionCheck = @MainActor () -> Bool
 
+    private let showsButtonLabels: @MainActor () -> Bool
     private let automaticScrolling: @MainActor () -> Bool
     private(set) var scrollingDiagnostics: [String: String] = [:]
     private let stepDelay: TimeInterval
@@ -102,6 +103,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
     init(
         stepDelay: TimeInterval = 0.30,
+        showsButtonLabels: @escaping @MainActor () -> Bool = { false },
         automaticScrolling: @escaping @MainActor () -> Bool = { false },
         directedScroll: ScrollRegionWithFraction? = nil,
         pointerLocation: (@MainActor () -> CGPoint)? = nil,
@@ -120,6 +122,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         canAutoScroll: PermissionCheck? = nil,
         openAccessibilitySettings: @escaping @MainActor () -> Void = AccessibilityPermission.openSettings
     ) {
+        self.showsButtonLabels = showsButtonLabels
         self.automaticScrolling = automaticScrolling
         self.stepDelay = stepDelay
         self.pointerLocation = pointerLocation
@@ -153,6 +156,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
     convenience init(captureService: CaptureService = CaptureService()) {
         self.init(
+            showsButtonLabels: { SettingsStore.captureToolbar().showsLabels },
             automaticScrolling: { SettingsStore.automaticScrolling() },
             pointerLocation: { NSEvent.mouseLocation },
             captureRegion: { rect in
@@ -186,6 +190,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         incrementalProcessingSessionID = nil
         activeSession = ScrollingScreenshotSession(
             selection: selection,
+            showsLabels: showsButtonLabels(),
             strings: strings,
             onPreviewUpdate: onPreviewUpdate,
             onFinishStarted: onFinishStarted,
@@ -314,6 +319,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
         session.showsAutoScrollPermissionHelp = false
         session.awaitingInitialAutoScroll = false
+        session.didPauseAutoScroll = session.isAutoScrollingEnabled
         session.isAutoScrollingEnabled.toggle()
         session.notice = session.isAutoScrollingEnabled ? nil : .manualHint
         session.consecutiveAutoScrollNoProgressSamples = 0
@@ -1008,12 +1014,21 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         guard let panel = hudPanel else { return }
         let strings = session.strings
         let waiting = session.phase == .waiting
-        let size = waiting ? Self.waitingHUDPanelSize : Self.runningHUDPanelSize
+        let chinese = strings.language == .zhHans
+        let size: CGSize
+        if session.showsLabels {
+            let layout = CaptureToolbarLayout.regular
+            let width = layout.buttonWidth * (waiting ? 2 : 4) + 2 * layout.horizontalPadding
+            size = CGSize(width: width, height: layout.height)
+        } else {
+            size = waiting ? Self.waitingHUDPanelSize : Self.runningHUDPanelSize
+        }
+        hudChromeView?.setCornerRadius(size.height / 2)
         panel.setFrame(positionedHUDFrame(near: session.selection.rect, size: size), display: true)
         stackView.addArrangedSubview(makeHUDButton(
             title: waiting ? strings.scrollingScreenshotStart : strings.scrollingScreenshotFinish,
             symbolName: waiting ? "play.fill" : "checkmark",
-            action: waiting ? #selector(startButtonClicked) : #selector(finishButtonClicked), showsTitle: waiting
+            action: waiting ? #selector(startButtonClicked) : #selector(finishButtonClicked), showsTitle: waiting && !session.showsLabels
         ))
         if !waiting {
             let retry = session.notice == .captureFailure && incrementalPipeline != nil
@@ -1025,20 +1040,32 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                                        symbolName: "arrow.clockwise", action: #selector(retrySample))
             } else if settings {
                 toggle = makeHUDButton(title: strings.settingsOpenSystemSettings,
-                                       symbolName: "gearshape", action: #selector(openAutoScrollSettings))
+                                       symbolName: "gearshape", action: #selector(openAutoScrollSettings),
+                                       caption: chinese ? "设置" : "Settings")
             } else {
                 let automatic = session.isAutoScrollingEnabled
+                let caption: String
+                if automatic {
+                    caption = chinese ? "暂停" : "Pause"
+                } else if session.completedScrollSteps > 0 || session.didPauseAutoScroll {
+                    caption = chinese ? "继续" : "Resume"
+                } else {
+                    caption = chinese ? "自动" : "Auto"
+                }
                 toggle = makeHUDButton(
                     title: automatic ? strings.scrollingScreenshotStopAutoScroll : strings.scrollingScreenshotAutoScroll,
                     symbolName: automatic ? "pause.fill" : "play.fill",
-                    action: #selector(autoScrollButtonClicked)
+                    action: #selector(autoScrollButtonClicked),
+                    caption: caption
                 )
             }
             toggle.isEnabled = enabled
             stackView.addArrangedSubview(toggle)
             let direction = makeHUDButton(
                 title: strings.language == .zhHans ? "滚动方向" : "Scroll Direction",
-                symbolName: session.scrollsUp ? "arrow.up" : "arrow.down", action: #selector(showDirectionMenu(_:))
+                symbolName: session.scrollsUp ? "arrow.up" : "arrow.down",
+                action: #selector(showDirectionMenu(_:)),
+                caption: session.scrollsUp ? (chinese ? "向上" : "Up") : (chinese ? "向下" : "Down")
             )
             direction.setAccessibilityValue(scrollDirectionTitles(strings)[session.scrollsUp ? 1 : 0])
             direction.isEnabled = enabled && !retry && !settings
@@ -1047,6 +1074,11 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         stackView.addArrangedSubview(makeHUDButton(
             title: strings.scrollingScreenshotCancel, symbolName: "xmark", action: #selector(cancelButtonClicked)
         ))
+        for case let button as HUDIconButton in stackView.arrangedSubviews {
+            let tint = button.isEnabled ? NSColor.labelColor : .disabledControlTextColor
+            button.iconView?.contentTintColor = tint
+            button.captionView?.textColor = tint
+        }
         updateHUDNotice(hudNotice(for: session), relativeTo: panel, selection: session.selection.rect)
     }
 
@@ -1134,6 +1166,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         title: String,
         symbolName: String,
         action: Selector,
+        caption: String? = nil,
         showsTitle: Bool = false
     ) -> NSButton {
         let button = HUDIconButton(symbolName: symbolName, accessibilityDescription: title, iconPointSize: 15)
@@ -1146,7 +1179,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         button.translatesAutoresizingMaskIntoConstraints = false
         button.widthAnchor.constraint(equalToConstant: showsTitle ? 66 : 40).isActive = true
         button.heightAnchor.constraint(equalToConstant: 40).isActive = true
-        if showsTitle {
+        if let session = activeSession, session.showsLabels {
+            button.highlightDiameter = CaptureToolbarLayout.regular.buttonWidth
+            button.configureIcon(caption: caption ?? title, language: session.strings.language)
+        } else if showsTitle {
             button.title = title
             button.font = .systemFont(ofSize: 13, weight: .semibold)
             button.imagePosition = .imageLeading
@@ -1487,6 +1523,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         incrementalPipeline != nil
     }
 
+    var hudCaptionsForTesting: [String] {
+        hudStackView?.arrangedSubviews.compactMap { ($0 as? HUDIconButton)?.captionView?.stringValue } ?? []
+    }
+
     var pauseButtonForTesting: NSButton? {
         hudStackView?.arrangedSubviews.compactMap { $0 as? NSButton }
             .first { $0.identifier?.rawValue == "pause.fill" }
@@ -1561,6 +1601,7 @@ private struct ScrollingScreenshotSession {
     let id = UUID()
     let outputID = UUID()
     let selection: SelectionCapture
+    let showsLabels: Bool
     let strings: AppStrings
     let onPreviewUpdate: (CapturedScreenshot) -> Void
     let onFinishStarted: (CapturedScreenshot?) -> Void
@@ -1575,6 +1616,7 @@ private struct ScrollingScreenshotSession {
     var reliableSteps = 0
     var scrollsUp = false
     var processedSampleCount = 0
+    var didPauseAutoScroll = false
     var awaitingInitialAutoScroll = false
     var completedScrollSteps = 0
     var isAutoScrollingEnabled = false
