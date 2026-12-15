@@ -926,6 +926,40 @@ final class SelectionOverlayCompletionTests: XCTestCase {
     }
 
     @MainActor
+    func testScrollingHoverSelectsOnlyTheDetectedPaneAndManualDragWins() async throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let candidate = WindowCandidate(id: 55, ownerProcessID: 42, bounds: screen.frame)
+        let feed = CGRect(x: screen.frame.minX + 60, y: screen.frame.minY + 80, width: 200, height: 320)
+        let point = CGPoint(x: feed.midX, y: feed.midY)
+        let chat = feed.offsetBy(dx: 230, dy: 0)
+        XCTAssertNil(ScrollingPaneDetector.clippedPane(chat, at: point, window: screen.frame))
+        for drag in [false, true] {
+            let box = CompletionBox()
+            let overlay = try makeOverlayWindowForTesting(
+                initialMode: .scrollingScreenshot,
+                onComplete: { box.completion = $0 },
+                onWindowSelectionRequested: { _, _ in candidate }
+            )
+            overlay.setPaneDetectorForTesting { point, _ in feed.contains(point) ? feed : chat }
+            overlay.moveMouseForTesting(toGlobalPoint: CGPoint(x: chat.midX, y: chat.midY))
+            overlay.moveMouseForTesting(toGlobalPoint: point)
+            for _ in 0..<50 where overlay.activeSelectionForTesting()?.rect != feed {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertEqual(overlay.activeSelectionForTesting(), SelectionCapture(rect: feed, kind: .region))
+            overlay.mouseDownForTesting(atGlobalPoint: point)
+            let end = drag ? CGPoint(x: point.x + 85, y: point.y + 110) : point
+            if drag { overlay.mouseDraggedForTesting(toGlobalPoint: end) }
+            overlay.mouseUpForTesting(atGlobalPoint: end)
+            guard case let .scrollingScreenshot(selection) = box.completion else {
+                return XCTFail("Expected scrolling selection")
+            }
+            XCTAssertEqual(selection.kind, .region)
+            XCTAssertEqual(selection.rect, drag ? CGRect(origin: point, size: CGSize(width: 85, height: 110)) : feed)
+        }
+    }
+
+    @MainActor
     func testScrollingMenuCommitsNewRegionOnMouseUp() throws {
         let screen = try XCTUnwrap(NSScreen.screens.first)
         let start = CGPoint(x: screen.frame.minX + 80, y: screen.frame.minY + 80)

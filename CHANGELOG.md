@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Click a highlighted scroll area to start a scrolling screenshot in apps that expose vertical scrollbars to macOS. Manual region selection remains available.
+
 - Retry auto-scroll with a standard mouse wheel step when a list does not respond to pixel scrolling.
 
 - Show labels below scrolling screenshot controls when Show Button Labels is enabled in Capture Toolbar settings.

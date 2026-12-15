@@ -174,6 +174,10 @@ final class SelectionOverlayWindow {
         overlayView.recordingElapsedTextForTesting()
     }
 
+    func setPaneDetectorForTesting(_ detector: @escaping @MainActor (CGPoint, WindowCandidate) async -> CGRect?) {
+        overlayView.paneDetector = detector
+    }
+
     func activeSelectionForTesting() -> SelectionCapture? {
         overlayView.activeSelectionForTesting()
     }
@@ -391,7 +395,15 @@ private final class SelectionOverlayView: NSView {
     private(set) var contrastTask: Task<Void, Never>?
     private(set) var dragPreview: CGRect?
 
-    private var windowCandidate: WindowCandidate?
+    var paneDetector: @MainActor (CGPoint, WindowCandidate) async -> CGRect? = ScrollingPaneDetector.detect
+    private var paneProbe: Task<Void, Never>?
+    private var hoveredPane: CGRect?
+    private var windowCandidate: WindowCandidate? {
+        didSet {
+            paneProbe?.cancel()
+            hoveredPane = nil
+        }
+    }
     private var pendingAutoWindowClickCandidate: WindowCandidate?
     private var isWindowHoverPreselectionEnabled = false
     private var delaySnapshotSelection: SelectionCapture?
@@ -498,6 +510,9 @@ private final class SelectionOverlayView: NSView {
 
     var activeSelection: SelectionCapture? {
         guard dragPreview == nil else { return nil }
+        if let hoveredPane {
+            return SelectionCapture(rect: hoveredPane, kind: .region)
+        }
         if let windowCandidate {
             return SelectionCapture(rect: windowCandidate.bounds, kind: .window(id: windowCandidate.id))
         }
@@ -710,6 +725,10 @@ private final class SelectionOverlayView: NSView {
         dragPreview = nil
         pendingScreenClick = false
         pointerDidDrag = false
+        paneProbe?.cancel()
+        if let hoveredPane, !hoveredPane.contains(globalPoint(fromLocalPoint: point)) {
+            self.hoveredPane = nil
+        }
         if clickCount == 2 {
             handleDoubleClick(at: point)
             return
@@ -804,6 +823,12 @@ private final class SelectionOverlayView: NSView {
             self.pendingAutoWindowClickCandidate = nil
             dragOperation = nil
             isShiftTemporarilyLocking = false
+            if let hoveredPane {
+                windowCandidate = nil
+                selectionRect = localRect(fromGlobalRect: hoveredPane)
+                confirmSelection(as: .scrollingScreenshot)
+                return
+            }
             windowCandidate = pendingAutoWindowClickCandidate
             selectionRect = localRect(fromGlobalRect: pendingAutoWindowClickCandidate.bounds)
             updateMetrics()
@@ -899,6 +924,14 @@ private final class SelectionOverlayView: NSView {
         )
         drawDimmedBackdrop(excluding: drawingSelectionRect)
         drawSelectionHandles(in: drawingSelectionRect, sample: sample)
+        if hoveredPane != nil, isWindowHoverPreselectionEnabled {
+            let badge = CGRect(x: drawingSelectionRect.midX - 15, y: drawingSelectionRect.minY + 12, width: 30, height: 30)
+            NSColor.controlAccentColor.setFill()
+            NSBezierPath(ovalIn: badge).fill()
+            let arrow = NSImage(systemSymbolName: "arrow.down", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(paletteColors: [.white]))
+            arrow?.draw(in: badge.insetBy(dx: 6, dy: 6))
+        }
     }
 
     private func configureHUD() {
@@ -1842,6 +1875,34 @@ private final class SelectionOverlayView: NSView {
             return
         }
 
+        if initialMode == .scrollingScreenshot {
+            let point = globalPoint(fromLocalPoint: localPoint)
+            if windowCandidate != candidate {
+                windowCandidate = candidate
+                selectionRect = localRect(fromGlobalRect: candidate.bounds)
+                updateMetrics()
+                needsDisplay = true
+            } else if let hoveredPane, !hoveredPane.contains(point) {
+                self.hoveredPane = nil
+                updateMetrics()
+                needsDisplay = true
+            }
+            paneProbe?.cancel()
+            let detector = paneDetector
+            paneProbe = Task { [weak self] in
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+                let pane = await detector(point, candidate)
+                guard !Task.isCancelled, let self, !hasCompleted, isWindowHoverPreselectionEnabled,
+                      windowCandidate == candidate, selectionKindOnAnotherDisplay() == nil else { return }
+                hoveredPane = pane.flatMap {
+                    ScrollingPaneDetector.clippedPane($0, at: point, window: candidate.bounds.intersection(screenFrame))
+                }
+                updateMetrics()
+                needsDisplay = true
+            }
+            return
+        }
+
         guard windowCandidate != candidate else {
             return
         }
@@ -2204,6 +2265,7 @@ private final class SelectionOverlayView: NSView {
     }
 
     private var displayedLocalRect: CGRect? {
+        if let hoveredPane { return localRect(fromGlobalRect: hoveredPane) }
         if let windowCandidate {
             return localRect(fromGlobalRect: windowCandidate.bounds)
         }
