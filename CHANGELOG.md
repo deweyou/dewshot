@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep scrolling screenshots moving through temporary list animations. Verify small automatic steps against the image and retry uncertain matches before pausing.
+
 - Click a highlighted scroll area to capture a detected list. Manual region selection remains available.
 
 - Retry auto-scroll with a standard mouse wheel step when a list does not respond to pixel scrolling.

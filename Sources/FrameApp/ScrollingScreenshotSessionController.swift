@@ -324,6 +324,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         if !session.isAutoScrollingEnabled && !session.hasAutoScrollProgress {
             session.wheelUnit = .pixel
         }
+        session.pendingWheelPoints = nil
+        session.rejectedSamples = 0
         session.didPauseAutoScroll = session.isAutoScrollingEnabled
         session.isAutoScrollingEnabled.toggle()
         session.notice = session.isAutoScrollingEnabled ? nil : .manualHint
@@ -391,7 +393,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             let processingFrame = ScrollingScreenshotProcessingFrame(
                 image: image,
                 scale: scale,
-                rect: screenshot.rect
+                rect: screenshot.rect,
+                expectedPixelShift: session.pendingWheelPoints.map { Int((CGFloat($0) * scale).rounded()) }
             )
             incrementalProcessingSessionID = session.id
             let input = ScrollingScreenshotIncrementalIngestInput(
@@ -451,6 +454,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             scheduleIncrementalFinalization(for: session)
             return
         }
+        activeSession?.pendingWheelPoints = nil
         activeSession?.isAutoScrollingEnabled = false
         activeSession?.showsAutoScrollPermissionHelp = false
         activeSession?.notice = limit ? .captureLimit : .captureFailure
@@ -512,6 +516,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
         if !session.isAutoScrollingEnabled {
             let previousNotice = session.notice
+            if progress.state == .noProgress || progress.state == .appended {
+                session.pendingWheelPoints = nil
+                activeSession = session
+            }
             switch progress.state {
             case .appended where previousNotice != .automaticLimit:
                 session.showsAutoScrollPermissionHelp = false
@@ -539,6 +547,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
         switch progress.state {
         case .initialized, .appended:
+            session.rejectedSamples = 0
+            session.pendingWheelPoints = nil
             if progress.state == .appended, session.completedScrollSteps > 0 {
                 session.hasAutoScrollProgress = true
             }
@@ -558,6 +568,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                 return
             }
             if session.consecutiveAutoScrollNoProgressSamples >= maximumConsecutiveIncrementalNoProgressSamples {
+                session.pendingWheelPoints = nil
                 session.isAutoScrollingEnabled = false
                 session.notice = session.hasAutoScrollProgress ? .noNewContent : .startupStalled
                 scrollingDiagnostics["stop_reason"] = "no_motion"
@@ -566,6 +577,15 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             if !session.isAutoScrollingEnabled { updateHUDControls() }
             scheduleNextIncrementalSample()
         case .historicalRepeat, .unreliableOverlap:
+            // Sample again without advancing the page while animations settle.
+            session.rejectedSamples += 1
+            if session.rejectedSamples < 3 {
+                activeSession = session
+                scheduleNextIncrementalSample()
+                return
+            }
+            // Keep the direction guard on a rejected position until the user
+            // returns to the last good frame or the next overlap is verified.
             session.isAutoScrollingEnabled = false
             session.notice = progress.state == .historicalRepeat ? .earlierContent : .unmatched
             activeSession = session
@@ -596,6 +616,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             scheduleNextIncrementalSample()
             return
         }
+        let distance = Self.scrollWheelDelta(for: session.selection.rect)
+        session.pendingWheelPoints = session.wheelUnit == .pixel ? (session.scrollsUp ? -distance : distance) : nil
         session.completedScrollSteps += 1
         activeSession = session
         scheduleNextIncrementalSample()
@@ -1487,6 +1509,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
     private func pauseForMissingTarget(_ session: ScrollingScreenshotSession) {
         var paused = session
+        paused.pendingWheelPoints = nil
         paused.isAutoScrollingEnabled = false
         paused.didPauseAutoScroll = true
         paused.notice = .missingTarget
@@ -1671,6 +1694,8 @@ private struct ScrollingScreenshotSession {
     var samples: [CapturedScreenshot] = []
     var latestPreview: CapturedScreenshot?
     var needsFinalSample = false
+    var pendingWheelPoints: Int32?
+    var rejectedSamples = 0
     var scrollsUp = false
     var processedSampleCount = 0
     var didPauseAutoScroll = false

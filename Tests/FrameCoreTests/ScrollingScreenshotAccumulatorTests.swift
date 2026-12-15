@@ -4,6 +4,54 @@ import XCTest
 @testable import FrameCore
 
 final class ScrollingScreenshotAccumulatorTests: XCTestCase {
+    func testSmallStepsAcrossFeedWithHoverAndScrollbar() throws {
+        let width = 320, height = 480
+        let context = try XCTUnwrap(CGContext(
+            data: nil, width: width, height: 1600, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ))
+        context.setFillColor(gray: 1, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: 1600))
+        for i in 0..<20 {
+            context.setFillColor(gray: CGFloat(i % 7) / 10, alpha: 1)
+            context.fill(CGRect(x: 12, y: i * 80 + 18, width: 44, height: 44))
+            context.fill(CGRect(x: 68, y: i * 80 + 22, width: 60 + i * 7, height: 12))
+            context.fill(CGRect(x: 68, y: i * 80 + 42, width: 140 - i * 4, height: 11))
+        }
+        let page = try XCTUnwrap(context.makeImage())
+        for direction in [1, -1] {
+            let accumulator = ScrollingScreenshotAccumulator()
+            for step in 0...20 {
+                let offset = direction == 1 ? step * 40 : (20 - step) * 40
+                let sample = try XCTUnwrap(page.cropping(to: CGRect(x: 0, y: offset, width: width, height: height)))
+                context.draw(sample, in: CGRect(x: 0, y: 0, width: width, height: height))
+                context.setFillColor(gray: 0.4, alpha: 1)
+                context.fill(CGRect(x: 310, y: 310 - offset / 4, width: 10, height: 155))
+                context.setFillColor(gray: 0, alpha: 0.06)
+                context.fill(CGRect(x: 0, y: 160 + offset % 80, width: 310, height: 80))
+                let image = try XCTUnwrap(context.makeImage()?.cropping(to: CGRect(x: 0, y: 1120, width: width, height: height)))
+                let result = try accumulator.ingest(.init(image: image, scale: 2), expectedPixelShift: direction * 40)
+                if step > 0 { XCTAssertEqual(result.verticalDisplacement, direction * 40) }
+                guard result.totalPixelHeight == height + step * 40 else {
+                    XCTFail("direction \(direction), step \(step), result \(result)")
+                    break
+                }
+            }
+        }
+    }
+
+    func testWheelHintCannotForceAReverseOrLargeJump() throws {
+        let anchor: [TestColor] = [.red, .blue, .green, .yellow, .red, .blue, .yellow, .green]
+        let accumulator = ScrollingScreenshotAccumulator()
+        _ = try accumulator.ingest(makeFrame(rows: anchor))
+        let reverse = try makeFrame(rows: [.blue] + anchor.dropLast())
+        XCTAssertEqual(try accumulator.ingest(reverse, expectedPixelShift: 1).state, .unreliableOverlap)
+        let jump = try makeFrame(rows: anchor.suffix(3) + [.blue, .yellow, .red, .green, .blue])
+        XCTAssertEqual(try accumulator.ingest(jump, expectedPixelShift: 1).state, .unreliableOverlap)
+        XCTAssertEqual(try rowColors(in: accumulator.makeImage()), anchor)
+        XCTAssertEqual(try accumulator.ingest(reverse).verticalDisplacement, -1)
+    }
+
     func testTextBetweenFingerprintRowsIsNotMistakenForHistory() throws {
         let accumulator = ScrollingScreenshotAccumulator()
         let context = try XCTUnwrap(CGContext(

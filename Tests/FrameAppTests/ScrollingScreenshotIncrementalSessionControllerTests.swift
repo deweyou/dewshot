@@ -303,41 +303,44 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         controller.cancel()
     }
 
-    func testHistoricalRepeatStopsAutomaticScrollImmediately() async throws {
-        let pipeline = IncrementalPipelineStub(states: [.initialized, .historicalRepeat])
+    func testTransientRejectionRetriesSamePositionBeforeSendingNextWheel() async {
+        let pipeline = IncrementalPipelineStub(states: [.initialized, .unreliableOverlap, .historicalRepeat, .appended])
         let harness = IncrementalControllerHarness()
         let controller = makeController(pipeline: pipeline, harness: harness)
-
         start(controller)
         harness.pendingWork.removeFirst()()
         await settleMainActor()
         controller.toggleAutoScroll()
-        harness.pendingSteps.removeLast()()
-        harness.pendingWork.removeFirst()()
-        await settleMainActor()
-
-        XCTAssertEqual(harness.scrolledRects.count, 1)
-        XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
+        for count in [1, 1, 2] {
+            harness.pendingSteps.removeLast()()
+            harness.pendingWork.removeFirst()()
+            await settleMainActor()
+            XCTAssertEqual(harness.scrolledRects.count, count)
+            XCTAssertTrue(controller.isAutoScrollingEnabledForTesting())
+        }
+        XCTAssertEqual(controller.scrollingDiagnostics["interruption"], "recovered")
         controller.cancel()
     }
 
-    func testUnreliableOverlapPausesAutomaticScrollAndPreservesSession() async throws {
-        let pipeline = IncrementalPipelineStub(states: [.initialized, .unreliableOverlap])
-        let harness = IncrementalControllerHarness()
-        let controller = makeController(pipeline: pipeline, harness: harness)
-
-        start(controller)
-        harness.pendingWork.removeFirst()()
-        await settleMainActor()
-        controller.toggleAutoScroll()
-        harness.pendingSteps.removeLast()()
-        harness.pendingWork.removeFirst()()
-        await settleMainActor()
-
-        XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
-        XCTAssertTrue(controller.isActive)
-        XCTAssertEqual(harness.scrolledRects.count, 1)
-        controller.cancel()
+    func testPersistentRejectionPausesWithoutExtraWheelEvents() async {
+        for state: ScrollingScreenshotIngestState in [.historicalRepeat, .unreliableOverlap] {
+            let pipeline = IncrementalPipelineStub(states: [.initialized, state, state, state])
+            let harness = IncrementalControllerHarness()
+            let controller = makeController(pipeline: pipeline, harness: harness)
+            start(controller)
+            harness.pendingWork.removeFirst()()
+            await settleMainActor()
+            controller.toggleAutoScroll()
+            for attempt in 1...3 {
+                harness.pendingSteps.removeLast()()
+                harness.pendingWork.removeFirst()()
+                await settleMainActor()
+                XCTAssertEqual(controller.isAutoScrollingEnabledForTesting(), attempt < 3)
+                XCTAssertEqual(harness.scrolledRects.count, 1)
+            }
+            XCTAssertTrue(controller.isActive)
+            controller.cancel()
+        }
     }
 
     func testFinishDuringFirstIngestDrainsItBeforeTheFinalSample() async {

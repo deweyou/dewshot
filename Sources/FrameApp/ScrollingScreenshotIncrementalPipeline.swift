@@ -6,6 +6,7 @@ struct ScrollingScreenshotProcessingFrame: @unchecked Sendable {
     let image: CGImage
     let scale: CGFloat
     let rect: CGRect
+    var expectedPixelShift: Int? = nil
 }
 
 struct ScrollingScreenshotProcessedSample: @unchecked Sendable {
@@ -43,7 +44,7 @@ final class ScrollingScreenshotIncrementalPipeline: ScrollingScreenshotIncrement
         }
 
         let progress = try fullResolutionAccumulator.ingest(
-            ScrollingScreenshotFrame(image: frame.image, scale: frame.scale)
+            ScrollingScreenshotFrame(image: frame.image, scale: frame.scale), expectedPixelShift: frame.expectedPixelShift
         )
         guard progress.state == .initialized || progress.state == .appended else {
             return ScrollingScreenshotProcessedSample(progress: progress, previewImage: nil)

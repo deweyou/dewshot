@@ -34,8 +34,8 @@ New HUD or interactive AppKit features should add component E2E coverage for the
   rejected-frame preservation, historical repetition, static footer handling,
   bounded fingerprints, canvas resource limits, and single final encoding
 - closed-loop automatic scrolling: no next scroll before frame classification,
-  three-sample bottom confirmation, historical-repeat stopping, unreliable-match
-  pausing, a real detached default worker covering ingest and Finish without
+  three-sample bottom confirmation, bounded retries for repeated or unmatched frames,
+  bidirectional list motion with changing hover and scrollbar pixels, a real detached default worker covering ingest and Finish without
   actor-isolation violations, and a default live path that never calls batch restitching
 - scrolling overlap matching on sparse white-background pages where a small
   amount of meaningful content moves without exceeding whole-frame noise

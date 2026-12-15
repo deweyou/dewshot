@@ -84,7 +84,9 @@ public final class ScrollingScreenshotAccumulator {
         self.configuration = configuration
     }
 
-    public func ingest(_ frame: ScrollingScreenshotFrame) throws -> ScrollingScreenshotIngestResult {
+    public func ingest(
+        _ frame: ScrollingScreenshotFrame, expectedPixelShift: Int? = nil
+    ) throws -> ScrollingScreenshotIngestResult {
         let pixelFrame = try PixelFrame(frame)
         guard let previousAcceptedFrame else {
             try validateCanvasSize(width: pixelFrame.width, height: pixelFrame.height)
@@ -114,6 +116,15 @@ public final class ScrollingScreenshotAccumulator {
         let fingerprint = PixelFrameFingerprint(pixelFrame)
         if historicalFingerprints.dropLast().contains(fingerprint) {
             return progress(state: .historicalRepeat, confidence: 1)
+        }
+
+        // Verify the wheel step against the full viewport before trimming identical
+        // margins. White gaps between rows can otherwise look like fixed headers.
+        if let shift = expectedPixelShift,
+           !hasScrollProgress || changedEdge.top == (shift < 0),
+           let confidence = previousAcceptedFrame.confidence(forShift: shift, to: pixelFrame) {
+            return try extend(with: pixelFrame, fingerprint: fingerprint, displacement: shift,
+                              fixedRows: 0, confidence: confidence)
         }
 
         let maximumStaticTopRows = max(1, pixelFrame.height / 3)
@@ -150,10 +161,8 @@ public final class ScrollingScreenshotAccumulator {
             return progress(state: .historicalRepeat, confidence: 1)
         }
 
-        let preferredOverlap = PixelFrame.preferredOverlap(
-            for: pixelFrame.height - fixedBottomRows,
-            fixedTopRows: fixedTopRows
-        )
+        let preferredOverlap = expectedPixelShift.map { max(1, contentFrame.height - Int(clamping: $0.magnitude)) }
+            ?? PixelFrame.preferredOverlap(for: pixelFrame.height - fixedBottomRows, fixedTopRows: fixedTopRows)
         let appendCandidate = PixelFrame.verticalOverlap(
             betweenPreviousPixels: window,
             previousWidth: outputWidth,
@@ -174,46 +183,17 @@ public final class ScrollingScreenshotAccumulator {
             preferredOverlap: preferredOverlap
         )
 
-        if let appendCandidate,
-           appendCandidate.isBetter(than: prependCandidate) {
-            let newContentRowCount = contentFrame.height - appendCandidate.overlap
-            let nextHeight = outputContentHeight + newContentRowCount + fixedBottomRows
-            try validateCanvasSize(width: outputWidth, height: nextHeight)
-
-            let addedRows = newContentRowCount + fixedBottomRows
-            try rows.replace(end..<rows.count, with: pixelFrame.pixels.suffix(addedRows * bytesPerRow))
-            changedEdge = (false, addedRows)
-            accept(
-                pixelFrame,
-                outputHeight: nextHeight,
-                fingerprint: fingerprint
-            )
-            return progress(
-                state: .appended,
-                appendedPixelHeight: newContentRowCount,
-                verticalDisplacement: newContentRowCount,
-                confidence: appendCandidate.confidence
-            )
+        if let appendCandidate, appendCandidate.isBetter(than: prependCandidate) {
+            let distance = contentFrame.height - appendCandidate.overlap
+            return try extend(with: pixelFrame, fingerprint: fingerprint, displacement: distance,
+                              fixedRows: fixedBottomRows, confidence: appendCandidate.confidence,
+                              expectedPixelShift: expectedPixelShift)
         }
-
         if let prependCandidate {
-            let newContentRowCount = contentFrame.height - prependCandidate.overlap
-            let nextHeight = totalPixelHeight + newContentRowCount
-            try validateCanvasSize(width: outputWidth, height: nextHeight)
-            let offset = fixedTopRows * bytesPerRow
-            try rows.replace(offset..<offset, with: contentFrame.pixels.prefix(newContentRowCount * bytesPerRow))
-            changedEdge = (true, newContentRowCount + fixedTopRows)
-            accept(
-                pixelFrame,
-                outputHeight: nextHeight,
-                fingerprint: fingerprint
-            )
-            return progress(
-                state: .appended,
-                appendedPixelHeight: newContentRowCount,
-                verticalDisplacement: -newContentRowCount,
-                confidence: prependCandidate.confidence
-            )
+            let distance = prependCandidate.overlap - contentFrame.height
+            return try extend(with: pixelFrame, fingerprint: fingerprint, displacement: distance,
+                              fixedRows: fixedTopRows, confidence: prependCandidate.confidence,
+                              expectedPixelShift: expectedPixelShift)
         }
 
         return progress(state: .unreliableOverlap)
@@ -334,6 +314,33 @@ public final class ScrollingScreenshotAccumulator {
             throw ScrollingScreenshotStitchingError.outputEncodingFailed
         }
         return image
+    }
+
+    private func extend(
+        with frame: PixelFrame, fingerprint: PixelFrameFingerprint,
+        displacement: Int, fixedRows: Int, confidence: Double, expectedPixelShift: Int? = nil
+    ) throws -> ScrollingScreenshotIngestResult {
+        // Repeating rows can produce plausible matches a whole page away. A single
+        // outstanding pixel wheel step cannot justify reversing or skipping that far.
+        let count = abs(displacement)
+        if let expectedPixelShift,
+           displacement.signum() != expectedPixelShift.signum() || (count + 3) / 4 > expectedPixelShift.magnitude {
+            return progress(state: .unreliableOverlap)
+        }
+        let nextHeight = totalPixelHeight + count
+        try validateCanvasSize(width: outputWidth, height: nextHeight)
+        let stride = outputWidth * PixelFrame.bytesPerPixel
+        if displacement < 0 {
+            let start = fixedRows * stride
+            try rows.replace(start..<start, with: frame.pixels[start..<(start + count * stride)])
+        } else {
+            let end = (totalPixelHeight - fixedRows) * stride
+            try rows.replace(end..<rows.count, with: frame.pixels.suffix((count + fixedRows) * stride))
+        }
+        changedEdge = (displacement < 0, count + fixedRows)
+        accept(frame, outputHeight: nextHeight, fingerprint: fingerprint)
+        return progress(state: .appended, appendedPixelHeight: count,
+                        verticalDisplacement: displacement, confidence: confidence)
     }
 
     private func validateCanvasSize(width: Int, height: Int) throws {
@@ -609,6 +616,42 @@ private struct PixelFrame {
             }
         }
         return minY < height
+    }
+
+    // A wheel delta is a hypothesis, not a measurement. Require matching detail
+    // across the viewport and substantially less error than a stationary frame.
+    // Ignore narrow scrollbar gutters and small hover tint changes.
+    func confidence(forShift shift: Int, to next: PixelFrame) -> Double? {
+        guard width == next.width, height == next.height, width >= 128, height >= 128,
+              shift != 0, shift.magnitude <= height / 4 else { return nil }
+        let overlap = height - abs(shift)
+        let gutter = width / 25
+        let xStep = max(1, width / 128)
+        let yStep = max(1, overlap / 256)
+        var evidence = 0
+        var worstErrorRate = 0.0
+        for band in 0..<8 {
+            var stationary = 0, shifted = 0, samples = 0
+            for y in stride(from: band * overlap / 8, to: (band + 1) * overlap / 8, by: yStep) {
+                let old = (y + max(0, shift)) * width
+                let new = (y + max(0, -shift)) * width
+                for x in stride(from: gutter, to: width - gutter, by: xStep) {
+                    let a = (old + x) * Self.bytesPerPixel
+                    let b = (new + x) * Self.bytesPerPixel
+                    for channel in 0..<3 {
+                        let value = Int(next.pixels[b + channel])
+                        if abs(Int(pixels[a + channel]) - value) > 24 { shifted += 1 }
+                        if abs(Int(pixels[b + channel]) - value) > 24 { stationary += 1 }
+                    }
+                    samples += 3
+                }
+            }
+            guard shifted * 50 <= samples else { return nil }
+            if stationary * 100 >= samples, stationary > shifted * 5 { evidence += 1 }
+            worstErrorRate = max(worstErrorRate, Double(shifted) / Double(samples))
+        }
+        guard evidence >= 4 else { return nil }
+        return 1 - worstErrorRate
     }
 
     func hasSamePixels(as otherFrame: PixelFrame) -> Bool {
