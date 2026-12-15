@@ -1,5 +1,6 @@
 import AppKit
 import FrameCore
+import OSLog
 
 typealias ScrollingScreenshotStitch = ([CapturedScreenshot]) throws -> CapturedScreenshot
 typealias ScrollingScreenshotPreviewStitch = ([CapturedScreenshot]) throws -> ScrollingScreenshotPreviewSnapshot
@@ -50,11 +51,14 @@ extension ScrollingScreenshotSessionControlling {
 final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionControlling {
     typealias CaptureRegion = (CGRect) throws -> CapturedScreenshot
     typealias ScrollRegion = @MainActor (CGRect) -> Void
-    typealias ScrollRegionWithFraction = @MainActor (CGRect, CGFloat) -> Void
+    typealias ScrollRegionWithFraction = @MainActor (CGRect, CGFloat, CGScrollEventUnit) -> Void
     typealias ScheduleStep = @MainActor (TimeInterval, @escaping @MainActor @Sendable () -> Void) -> Void
     typealias PerformStitch = (@escaping () -> Void) -> Void
     typealias IncrementalPipelineFactory = () -> any ScrollingScreenshotIncrementalProcessing
     typealias PermissionCheck = @MainActor () -> Bool
+
+    private static let devLog = AppLaunchMode.current.isDevelopment
+        ? Logger(subsystem: "dev.deweyou.dewshot.dev", category: "ScrollingCapture") : nil
 
     private let showsButtonLabels: @MainActor () -> Bool
     private let automaticScrolling: @MainActor () -> Bool
@@ -131,10 +135,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         self.captureRegion = captureRegion
         if let scrollRegion {
             self.scrollRegion = scrollRegion
-            self.scrollRegionWithFraction = { rect, _ in scrollRegion(rect) }
+            self.scrollRegionWithFraction = { rect, _, _ in scrollRegion(rect) }
         } else {
             self.scrollRegion = { rect in
-                ScrollingScreenshotSessionController.defaultScroll(rect, scrollFraction: 0.22)
+                ScrollingScreenshotSessionController.defaultScroll(rect, scrollFraction: 0.22, unit: .pixel)
             }
             self.scrollRegionWithFraction = directedScroll ?? ScrollingScreenshotSessionController.defaultScroll
         }
@@ -204,7 +208,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             activeSession?.phase = .running
             let requested = automaticScrolling()
             let enabled = requested && canAutoScroll()
-            activeSession?.awaitingInitialAutoScroll = enabled
+            Self.devLog?.notice("Start auto requested=\(requested, privacy: .public) enabled=\(enabled, privacy: .public)")
             activeSession?.isAutoScrollingEnabled = enabled
             activeSession?.showsAutoScrollPermissionHelp = requested && !enabled
             activeSession?.notice = enabled ? nil : .manualHint
@@ -318,7 +322,9 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
 
         session.showsAutoScrollPermissionHelp = false
-        session.awaitingInitialAutoScroll = false
+        if !session.isAutoScrollingEnabled && !session.hasAutoScrollProgress {
+            session.wheelUnit = .pixel
+        }
         session.didPauseAutoScroll = session.isAutoScrollingEnabled
         session.isAutoScrollingEnabled.toggle()
         session.notice = session.isAutoScrollingEnabled ? nil : .manualHint
@@ -519,6 +525,11 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             return
         }
 
+        if !session.hasAutoScrollProgress || progress.state == .unreliableOverlap || progress.state == .historicalRepeat {
+            if session.notice != .pointerOutside || progress.state != .noProgress {
+                Self.devLog?.notice("Wheel result=\(String(describing: progress.state), privacy: .public) steps=\(session.completedScrollSteps, privacy: .public)")
+            }
+        }
         // A stationary page while the pointer is over the controls is not the end of the page.
         if progress.state == .noProgress, session.notice == .pointerOutside {
             postIncrementalAutoScrollAndScheduleCapture(sessionID: sessionID)
@@ -527,7 +538,9 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
         switch progress.state {
         case .initialized, .appended:
-            if progress.state == .appended { session.awaitingInitialAutoScroll = false }
+            if progress.state == .appended, session.completedScrollSteps > 0 {
+                session.hasAutoScrollProgress = true
+            }
             let delayed = session.consecutiveAutoScrollNoProgressSamples > 0
             session.consecutiveAutoScrollNoProgressSamples = 0
             session.reliableSteps = !delayed && progress.confidence >= 0.9 ? session.reliableSteps + 1 : 0
@@ -538,11 +551,12 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             postIncrementalAutoScrollAndScheduleCapture(sessionID: sessionID)
         case .noProgress:
             session.consecutiveAutoScrollNoProgressSamples += 1
-            // The target can swallow the first wheel event while the selection overlay closes.
-            // Retry only on startup, after two unchanged frames. Never push past a detected bottom.
-            if session.completedScrollSteps == 1,
-               session.consecutiveAutoScrollNoProgressSamples == 2,
-               session.awaitingInitialAutoScroll {
+            // Try a discrete wheel notch only before the first successful automatic step.
+            // At the bottom of a moving list, extra events could scroll its parent.
+            if !session.hasAutoScrollProgress,
+               session.wheelUnit == .pixel,
+               session.consecutiveAutoScrollNoProgressSamples == 2 {
+                session.wheelUnit = .line
                 session.autoScrollFraction = 0.12
                 activeSession = session
                 postIncrementalAutoScrollAndScheduleCapture(sessionID: sessionID)
@@ -550,7 +564,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             }
             if session.consecutiveAutoScrollNoProgressSamples >= maximumConsecutiveIncrementalNoProgressSamples {
                 session.isAutoScrollingEnabled = false
-                session.notice = session.awaitingInitialAutoScroll ? .startupStalled : .noNewContent
+                session.notice = session.hasAutoScrollProgress ? .noNewContent : .startupStalled
                 scrollingDiagnostics["stop_reason"] = "no_motion"
             }
             activeSession = session
@@ -595,6 +609,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                 session.reliableSteps = 0
                 activeSession = session
                 if session.notice != previous, let hudPanel {
+                    Self.devLog?.notice("Pointer inside selection=\(inside, privacy: .public)")
                     // Keep the hovered pause button alive during the pointer transition.
                     updateHUDNotice(hudNotice(for: session), relativeTo: hudPanel, selection: session.selection.rect)
                 }
@@ -604,7 +619,11 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                 }
             }
         }
-        scrollRegionWithFraction(session.selection.rect, session.scrollsUp ? -session.autoScrollFraction : session.autoScrollFraction)
+        let fraction = session.scrollsUp ? -session.autoScrollFraction : session.autoScrollFraction
+        if !session.hasAutoScrollProgress {
+            Self.devLog?.notice("Posting wheel in lines=\(session.wheelUnit == .line, privacy: .public)")
+        }
+        scrollRegionWithFraction(session.selection.rect, fraction, session.wheelUnit)
         session.completedScrollSteps += 1
         activeSession = session
         scheduleNextIncrementalSample()
@@ -1439,17 +1458,22 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         return downsampledImage
     }
 
-    private static func defaultScroll(_ rect: CGRect, scrollFraction: CGFloat) {
-        scrollEvent(for: rect, scrollFraction: scrollFraction)?.post(tap: .cghidEventTap)
+    private static func defaultScroll(_ rect: CGRect, scrollFraction: CGFloat, unit: CGScrollEventUnit) {
+        scrollEvent(for: rect, scrollFraction: scrollFraction, unit: unit)?.post(tap: .cghidEventTap)
     }
 
-    static func scrollEvent(for rect: CGRect, scrollFraction: CGFloat) -> CGEvent? {
+    static func scrollEvent(
+        for rect: CGRect, scrollFraction: CGFloat, unit: CGScrollEventUnit = .pixel
+    ) -> CGEvent? {
+        let pixels = scrollWheelDelta(for: rect, scrollFraction: scrollFraction)
+        // Keep the probe small. Apps choose their own distance per wheel notch.
+        let lines = min(3, max(1, abs(pixels) / 100)) * pixels.signum()
         // A global wheel event also positions the pointer. Keep its native location.
-        CGEvent(
+        return CGEvent(
             scrollWheelEvent2Source: nil,
-            units: .pixel,
+            units: unit,
             wheelCount: 1,
-            wheel1: -scrollWheelDelta(for: rect, scrollFraction: scrollFraction),
+            wheel1: unit == .line ? -lines : -pixels,
             wheel2: 0,
             wheel3: 0
         )
@@ -1617,7 +1641,8 @@ private struct ScrollingScreenshotSession {
     var scrollsUp = false
     var processedSampleCount = 0
     var didPauseAutoScroll = false
-    var awaitingInitialAutoScroll = false
+    var hasAutoScrollProgress = false
+    var wheelUnit: CGScrollEventUnit = .pixel
     var completedScrollSteps = 0
     var isAutoScrollingEnabled = false
     var consecutiveAutoScrollNoProgressSamples = 0

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Retry auto-scroll with a standard mouse wheel step when a list does not respond to pixel scrolling.
+
 - Show labels below scrolling screenshot controls when Show Button Labels is enabled in Capture Toolbar settings.
 
 - Use a checkmark for Finish in the scrolling toolbar. Play and Pause control auto-scroll, and a separate arrow shows the current direction.

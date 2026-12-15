@@ -69,6 +69,18 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         }
     }
 
+    func testDiscreteWheelUsesSmallSignedStepsWithoutMovingPointer() throws {
+        for fraction: CGFloat in [0.12, -0.12] {
+            let before = try XCTUnwrap(CGEvent(source: nil)).location
+            let event = try XCTUnwrap(ScrollingScreenshotSessionController.scrollEvent(
+                for: CGRect(x: 0, y: 0, width: 300, height: 700), scrollFraction: fraction, unit: .line
+            ))
+            if before == CGEvent(source: nil)?.location { XCTAssertEqual(event.location, before) }
+            XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventIsContinuous), 0)
+            XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventDeltaAxis1), fraction > 0 ? -1 : 1)
+        }
+    }
+
     func testLeavingSelectionWaitsForPointerAndPausePreventsResume() async throws {
         let harness = IncrementalControllerHarness()
         let pipeline = IncrementalPipelineStub(states: [.initialized, .appended] + Array(repeating: .noProgress, count: 7))
@@ -77,7 +89,10 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         harness.pointer = inside
         let controller = ScrollingScreenshotSessionController(
             automaticScrolling: { true },
-            directedScroll: { _, fraction in harness.fractions.append(fraction) },
+            directedScroll: { _, fraction, unit in
+                harness.fractions.append(fraction)
+                harness.units.append(unit)
+            },
             pointerLocation: { harness.pointer },
             showsInterface: true,
             captureRegion: { try self.makeCapturedFrame(rect: $0) },
@@ -118,7 +133,10 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         let pipeline = IncrementalPipelineStub(states: [.initialized, .appended, .appended, .appended, .noProgress])
         let controller = ScrollingScreenshotSessionController(
             automaticScrolling: { true },
-            directedScroll: { _, fraction in harness.fractions.append(fraction) },
+            directedScroll: { _, fraction, unit in
+                harness.fractions.append(fraction)
+                harness.units.append(unit)
+            },
             showsInterface: false,
             captureRegion: { try self.makeCapturedFrame(rect: $0) },
             scheduleStep: { delay, step in harness.delays.append(delay); harness.pendingSteps.append(step) },
@@ -209,7 +227,10 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         let harness = IncrementalControllerHarness()
         let controller = ScrollingScreenshotSessionController(
             automaticScrolling: { true },
-            directedScroll: { _, fraction in harness.fractions.append(fraction) },
+            directedScroll: { _, fraction, unit in
+                harness.fractions.append(fraction)
+                harness.units.append(unit)
+            },
             showsInterface: false,
             captureRegion: { try self.makeCapturedFrame(rect: $0) },
             scheduleStep: { _, step in harness.pendingSteps.append(step) },
@@ -224,13 +245,41 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
             XCTAssertEqual(harness.fractions, index < 2 ? [0.22] : [0.22, 0.12])
         }
         XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
+        XCTAssertEqual(harness.units, [.pixel, .line])
         XCTAssertEqual(controller.hudNoticeForTesting(), "页面没有移动，请在选区内手动滚动")
+        controller.cancel()
+    }
+
+    func testManualStartLearnsLineScrollingAndKeepsItAfterPause() async {
+        let pipeline = IncrementalPipelineStub(states: [.initialized, .noProgress, .noProgress, .appended])
+        let harness = IncrementalControllerHarness()
+        let controller = ScrollingScreenshotSessionController(
+            directedScroll: { _, _, unit in harness.units.append(unit) },
+            showsInterface: false,
+            captureRegion: { try self.makeCapturedFrame(rect: $0) },
+            scheduleStep: { _, step in harness.pendingSteps.append(step) },
+            performStitch: { harness.pendingWork.append($0) },
+            incrementalPipelineFactory: { pipeline }, canAutoScroll: { true }
+        )
+        start(controller)
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        controller.toggleAutoScroll()
+        for _ in 0..<3 {
+            harness.pendingSteps.removeLast()()
+            harness.pendingWork.removeFirst()()
+            await settleMainActor()
+        }
+        XCTAssertEqual(harness.units, [.pixel, .line, .line])
+        controller.toggleAutoScroll()
+        controller.toggleAutoScroll()
+        XCTAssertEqual(harness.units, [.pixel, .line, .line, .line])
         controller.cancel()
     }
 
     func testAutomaticScrollConfirmsBottomWithoutSendingMoreScrollEvents() async throws {
         let pipeline = IncrementalPipelineStub(
-            states: [.initialized, .noProgress, .noProgress, .noProgress]
+            states: [.initialized, .appended, .noProgress, .noProgress, .noProgress]
         )
         let harness = IncrementalControllerHarness()
         let controller = makeController(pipeline: pipeline, harness: harness)
@@ -241,13 +290,13 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         controller.toggleAutoScroll()
         XCTAssertEqual(harness.scrolledRects.count, 1)
 
-        for _ in 0..<3 {
+        for _ in 0..<4 {
             harness.pendingSteps.removeLast()()
             harness.pendingWork.removeFirst()()
             await settleMainActor()
         }
 
-        XCTAssertEqual(harness.scrolledRects.count, 1)
+        XCTAssertEqual(harness.scrolledRects.count, 2)
         XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
         XCTAssertTrue(controller.isActive)
         controller.cancel()
@@ -429,6 +478,7 @@ private final class IncrementalControllerHarness {
     var captures = 0
     var pointer = CGPoint.zero
     var fractions: [CGFloat] = []
+    var units: [CGScrollEventUnit] = []
     var delays: [TimeInterval] = []
     var scrolledRects: [CGRect] = []
 }
