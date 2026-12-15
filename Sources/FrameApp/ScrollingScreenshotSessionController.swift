@@ -70,13 +70,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     private let showsInterface: Bool
     private let captureRegion: CaptureRegion
     private var targetWindow: WindowCandidate?
-    private var targetPane: CGRect?
-    private let detectPane: @MainActor (CGPoint, WindowCandidate) async -> CGRect?
-    private var targetProbe: Task<Void, Never>?
     private let windowAtPoint: (@MainActor (CGPoint) -> WindowCandidate?)?
-    private let pointerLocation: (@MainActor () -> CGPoint)?
-    private let scrollRegion: ScrollRegion
-    private let directedScroll: DirectedScroll
+    private let directedScroll: DirectedScroll?
     private let stitchScreenshots: ScrollingScreenshotStitch
     private let recoverScreenshots: ScrollingScreenshotStitch
     private let stitchPreview: ScrollingScreenshotPreviewStitch
@@ -116,9 +111,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         showsButtonLabels: @escaping @MainActor () -> Bool = { false },
         automaticScrolling: @escaping @MainActor () -> Bool = { false },
         directedScroll: DirectedScroll? = nil,
-        pointerLocation: (@MainActor () -> CGPoint)? = nil,
         windowAtPoint: (@MainActor (CGPoint) -> WindowCandidate?)? = nil,
-        detectPane: @escaping @MainActor (CGPoint, WindowCandidate) async -> CGRect? = ScrollingPaneDetector.detect,
         maximumScrollSteps: Int = 2000,
         showsInterface: Bool = true,
         captureRegion: @escaping CaptureRegion,
@@ -137,20 +130,14 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         self.showsButtonLabels = showsButtonLabels
         self.automaticScrolling = automaticScrolling
         self.stepDelay = stepDelay
-        self.pointerLocation = pointerLocation
         self.windowAtPoint = windowAtPoint
-        self.detectPane = detectPane
         self.maximumScrollSteps = maximumScrollSteps
         self.showsInterface = showsInterface
         self.captureRegion = captureRegion
         if let scrollRegion {
-            self.scrollRegion = scrollRegion
             self.directedScroll = { rect, _, _ in scrollRegion(rect) }
         } else {
-            self.scrollRegion = { rect in
-                ScrollingScreenshotSessionController.defaultScroll(rect, up: false, unit: .pixel)
-            }
-            self.directedScroll = directedScroll ?? ScrollingScreenshotSessionController.defaultScroll
+            self.directedScroll = directedScroll
         }
         self.stitchScreenshots = stitch ?? Self.defaultStitch
         self.recoverScreenshots = recoverStitch ?? Self.defaultRecoveringStitch
@@ -172,7 +159,6 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         self.init(
             showsButtonLabels: { SettingsStore.captureToolbar().showsLabels },
             automaticScrolling: { SettingsStore.automaticScrolling() },
-            pointerLocation: { NSEvent.mouseLocation },
             windowAtPoint: { WindowCandidateProvider().candidate(at: $0) },
             captureRegion: { rect in
                 try captureService.captureScrollingFrame(rect: rect)
@@ -215,17 +201,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             onFailure: onFailure
         )
 
-        targetProbe?.cancel()
-        targetPane = nil
         let center = CGPoint(x: selection.rect.midX, y: selection.rect.midY)
         targetWindow = windowAtPoint?(center)
-        if let targetWindow, let id = activeSession?.id {
-            targetProbe = Task { [weak self, detectPane] in
-                let pane = await detectPane(center, targetWindow)
-                guard !Task.isCancelled, self?.activeSession?.id == id else { return }
-                self?.targetPane = pane
-            }
-        }
         if incrementalPipeline != nil {
             activeSession?.phase = .running
             let requested = automaticScrolling()
@@ -363,8 +340,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             return
         }
 
-        if session.isAutoScrollingEnabled {
-            scrollRegion(session.selection.rect)
+        if session.isAutoScrollingEnabled, sendScroll(for: session) {
             incrementAutoScrollStepCount()
         }
     }
@@ -388,6 +364,17 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
               session.phase == (final ? .finishing : .running),
               let pipeline = incrementalPipeline,
               incrementalProcessingSessionID == nil else {
+            return
+        }
+
+        // Never stitch an occluding window into a capture, including the last frame.
+        if session.processedSampleCount > 0, targetWindow != nil, !targetIsVisible(in: session.selection.rect) {
+            if final {
+                scheduleIncrementalFinalization(for: session)
+            } else {
+                if session.notice != .missingTarget { pauseForMissingTarget(session) }
+                scheduleNextIncrementalSample()
+            }
             return
         }
 
@@ -548,16 +535,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
 
         if !session.hasAutoScrollProgress || progress.state == .unreliableOverlap || progress.state == .historicalRepeat {
-            if session.notice != .pointerOutside || progress.state != .noProgress {
-                Self.devLog?.notice("Wheel result=\(String(describing: progress.state), privacy: .public) steps=\(session.completedScrollSteps, privacy: .public)")
-            }
+            Self.devLog?.notice("Wheel result=\(String(describing: progress.state), privacy: .public) steps=\(session.completedScrollSteps, privacy: .public)")
         }
-        // A stationary page while the pointer is over the controls is not the end of the page.
-        if progress.state == .noProgress, session.notice == .pointerOutside {
-            postIncrementalAutoScrollAndScheduleCapture(sessionID: sessionID)
-            return
-        }
-
         switch progress.state {
         case .initialized, .appended:
             if progress.state == .appended, session.completedScrollSteps > 0 {
@@ -613,40 +592,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             return
         }
 
-        if let pointerLocation {
-            let point = pointerLocation()
-            // The capture crop can be smaller than the scroll pane. Never send a wheel
-            // to another window or to an identified sibling pane.
-            let overControl = hudPanel?.frame.contains(point) == true || scrollPanel?.frame.contains(point) == true
-            let inside: Bool
-            if overControl {
-                inside = false
-            } else if let targetWindow {
-                inside = (targetPane ?? session.selection.rect.insetBy(dx: -1, dy: -1)).contains(point)
-                    && windowAtPoint?(point) == targetWindow
-            } else {
-                inside = session.selection.rect.insetBy(dx: -1, dy: -1).contains(point)
-            }
-            if !inside || session.notice == .pointerOutside {
-                let previous = session.notice
-                session.notice = inside ? nil : .pointerOutside
-                session.consecutiveAutoScrollNoProgressSamples = 0
-                activeSession = session
-                if session.notice != previous, let hudPanel {
-                    Self.devLog?.notice("Pointer inside scroll area=\(inside, privacy: .public)")
-                    // Keep the hovered pause button alive during the pointer transition.
-                    updateHUDNotice(hudNotice(for: session), relativeTo: hudPanel, selection: session.selection.rect)
-                }
-                if !inside {
-                    scheduleNextIncrementalSample()
-                    return
-                }
-            }
+        guard sendScroll(for: session) else {
+            scheduleNextIncrementalSample()
+            return
         }
-        if !session.hasAutoScrollProgress {
-            Self.devLog?.notice("Posting wheel in lines=\(session.wheelUnit == .line, privacy: .public)")
-        }
-        directedScroll(session.selection.rect, session.scrollsUp, session.wheelUnit)
         session.completedScrollSteps += 1
         activeSession = session
         scheduleNextIncrementalSample()
@@ -715,8 +664,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             activeSession = session
             requestPreviewUpdate(for: session.samples, sessionID: session.id)
 
-            if session.isAutoScrollingEnabled {
-                scrollRegion(session.selection.rect)
+            if session.isAutoScrollingEnabled, sendScroll(for: session) {
                 incrementAutoScrollStepCount()
             }
             scheduleNextSample()
@@ -754,8 +702,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     }
 
     private func finishSession() {
-        targetProbe?.cancel()
-        targetProbe = nil
+        targetWindow = nil
         scheduledStepGeneration += 1
         previewRenderGeneration += 1
         isPreviewRendering = false
@@ -1512,22 +1459,70 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         return downsampledImage
     }
 
-    private static func defaultScroll(_ rect: CGRect, up: Bool, unit: CGScrollEventUnit) {
-        scrollEvent(for: rect, up: up, unit: unit)?.post(tap: .cghidEventTap)
+    private func targetIsVisible(in rect: CGRect) -> Bool {
+        guard let windowAtPoint else { return directedScroll != nil }
+        guard let targetWindow else { return false }
+        return windowAtPoint(CGPoint(x: rect.midX, y: rect.midY)) == targetWindow
     }
 
-    static func scrollEvent(for rect: CGRect, up: Bool, unit: CGScrollEventUnit = .pixel) -> CGEvent? {
-        // Use a private event source and preserve the real pointer position.
-        guard let source = CGEventSource(stateID: .privateState) else { return nil }
+    private func sendScroll(for session: ScrollingScreenshotSession) -> Bool {
+        let rect = session.selection.rect
+        guard targetIsVisible(in: rect) else {
+            pauseForMissingTarget(session)
+            return false
+        }
+        if let directedScroll {
+            directedScroll(rect, session.scrollsUp, session.wheelUnit)
+            return true
+        }
+        guard let targetWindow, let event = Self.scrollEvent(
+            for: rect, window: targetWindow, up: session.scrollsUp, unit: session.wheelUnit
+        ) else {
+            pauseForMissingTarget(session)
+            return false
+        }
+        event.postToPid(targetWindow.ownerProcessID)
+        return true
+    }
+
+    private func pauseForMissingTarget(_ session: ScrollingScreenshotSession) {
+        var paused = session
+        paused.isAutoScrollingEnabled = false
+        paused.didPauseAutoScroll = true
+        paused.notice = .missingTarget
+        activeSession = paused
+        updateHUDControls()
+    }
+
+    static func scrollEvent(
+        for rect: CGRect, window: WindowCandidate, up: Bool, unit: CGScrollEventUnit = .pixel
+    ) -> CGEvent? {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        guard window.bounds.contains(center), window.id != 0, window.ownerProcessID > 0,
+              let primary = NSScreen.screens.first else { return nil }
+        // A foreign window has no local NSWindow. AppKit converts the supplied point
+        // from the primary screen's bottom-left to the recipient's top-left coordinates.
+        let offset = CGPoint(x: center.x - window.bounds.minX, y: window.bounds.maxY - center.y)
+        let local = window.ownerProcessID == getpid()
+            ? CGPoint(x: offset.x, y: center.y - window.bounds.minY)
+            : CGPoint(x: offset.x, y: primary.frame.maxY - offset.y)
         let distance: Int32 = unit == .line ? 1 : scrollWheelDelta(for: rect)
-        return CGEvent(
-            scrollWheelEvent2Source: source,
-            units: unit,
-            wheelCount: 2,
-            wheel1: up ? distance : -distance,
-            wheel2: 0,
-            wheel3: 0
-        )
+        guard let source = CGEventSource(stateID: .privateState),
+              let wheel = CGEvent(scrollWheelEvent2Source: source, units: unit, wheelCount: 2,
+                                  wheel1: up ? distance : -distance, wheel2: 0, wheel3: 0),
+              let event = NSEvent.mouseEvent(
+                with: .mouseMoved, location: local, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: Int(window.id), context: nil, eventNumber: 0, clickCount: 0, pressure: 0
+              )?.cgEvent else { return nil }
+
+        // Preserve AppKit's window number and local hit point. Assigning event.location
+        // again clears that point. Only the converted wheel is posted, never a mouse move.
+        event.type = .scrollWheel
+        for field: CGEventField in [.scrollWheelEventDeltaAxis1, .scrollWheelEventPointDeltaAxis1,
+                                    .scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventIsContinuous] {
+            event.setDoubleValueField(field, value: wheel.getDoubleValueField(field))
+        }
+        return event
     }
 
     private static func scrollWheelDelta(for rect: CGRect) -> Int32 {
@@ -1691,7 +1686,7 @@ private struct ScrollingScreenshotSession {
 private enum ScrollingScreenshotNotice {
     case manualHint
     case noNewContent
-    case pointerOutside
+    case missingTarget
     case startupStalled
     case earlierContent
     case unmatched
@@ -1703,7 +1698,7 @@ private enum ScrollingScreenshotNotice {
     func message(strings: AppStrings) -> String {
         switch (strings.language, self) {
         case (.zhHans, .manualHint): "请缓慢滚动"
-        case (.zhHans, .pointerOutside): "将鼠标移回滚动区域即可继续"
+        case (.zhHans, .missingTarget): "无法定位原窗口，请恢复窗口后继续或手动滚动"
         case (.zhHans, .startupStalled): "页面没有移动，请在选区内手动滚动"
         case (.zhHans, .noNewContent): "未发现新内容，可以完成"
         case (.zhHans, .earlierContent): "已回到截过的位置，可继续滚动或完成"
@@ -1714,7 +1709,7 @@ private enum ScrollingScreenshotNotice {
         case (.zhHans, .captureLimit): "已达到长截图上限。点「完成」保留已捕获部分。"
         case (.zhHans, .automaticLimit): "已达到自动滚动上限。可手动继续或点「完成」。"
         case (.en, .manualHint): "Scroll slowly"
-        case (.en, .pointerOutside): "Move the pointer back over the scroll area to continue."
+        case (.en, .missingTarget): "Restore the original window and resume, or scroll manually."
         case (.en, .startupStalled): "Page didn’t move. Scroll manually inside the selection."
         case (.en, .noNewContent): "No new content. You can finish."
         case (.en, .earlierContent): "Already captured. Keep scrolling or choose Finish."

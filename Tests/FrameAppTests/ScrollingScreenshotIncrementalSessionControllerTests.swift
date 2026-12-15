@@ -55,30 +55,27 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         XCTAssertEqual(target.midY, -450)
     }
 
-    func testWheelKeepsNativePointerLocationAndCarriesSignedPixelDelta() throws {
-        let screen = try XCTUnwrap(NSScreen.main)
-        let rect = CGRect(x: screen.frame.minX + 35, y: screen.frame.minY + 25, width: 300, height: 500)
-
+    func testWheelTargetsWindowLocalCropCenterWithSignedDeltas() throws {
+        let window = WindowCandidate(id: 987654, ownerProcessID: 12345,
+                                     bounds: CGRect(x: -1300, y: -210, width: 900, height: 900))
+        let rect = CGRect(x: -1250, y: 20, width: 300, height: 500)
         for up in [false, true] {
-            let before = try XCTUnwrap(CGEvent(source: nil)).location
-            let event = try XCTUnwrap(ScrollingScreenshotSessionController.scrollEvent(for: rect, up: up))
-            let after = try XCTUnwrap(CGEvent(source: nil)).location
-            if before == after { XCTAssertEqual(event.location, before) }
-            XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1), up ? 20 : -20)
-            XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventIsContinuous), 1)
+            for unit: CGScrollEventUnit in [.pixel, .line] {
+                let event = try XCTUnwrap(ScrollingScreenshotSessionController.scrollEvent(
+                    for: rect, window: window, up: up, unit: unit
+                ))
+                XCTAssertEqual(event.type, .scrollWheel)
+                XCTAssertEqual(NSEvent(cgEvent: event)?.windowNumber, Int(window.id))
+                XCTAssertEqual(event.location, CGPoint(x: 200, y: 420))
+                let field: CGEventField = unit == .pixel ? .scrollWheelEventPointDeltaAxis1 : .scrollWheelEventDeltaAxis1
+                let distance: Int64 = unit == .pixel ? 20 : 1
+                XCTAssertEqual(event.getIntegerValueField(field), up ? distance : -distance)
+                XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventIsContinuous), unit == .pixel ? 1 : 0)
+            }
         }
-    }
-
-    func testDiscreteWheelUsesSmallSignedStepsWithoutMovingPointer() throws {
-        for up in [false, true] {
-            let before = try XCTUnwrap(CGEvent(source: nil)).location
-            let event = try XCTUnwrap(ScrollingScreenshotSessionController.scrollEvent(
-                for: CGRect(x: 0, y: 0, width: 300, height: 700), up: up, unit: .line
-            ))
-            if before == CGEvent(source: nil)?.location { XCTAssertEqual(event.location, before) }
-            XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventIsContinuous), 0)
-            XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventDeltaAxis1), up ? 1 : -1)
-        }
+        XCTAssertNil(ScrollingScreenshotSessionController.scrollEvent(
+            for: rect.offsetBy(dx: 2000, dy: 0), window: window, up: false
+        ))
     }
 
     func testWebListExcludesFixedHeaderAndRejectsUnrelatedGroups() {
@@ -90,79 +87,47 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         XCTAssertNil(ScrollingPaneDetector.listViewport(groups: [list, area], in: area))
     }
 
-    func testPointerMayLeaveCropWithinPaneButCannotCrossPanesOrWindows() async {
+    func testScrollLocksToCropCenterAndPausesWhenTargetChanges() async throws {
         let harness = IncrementalControllerHarness()
-        let pipeline = IncrementalPipelineStub(states: [.initialized, .appended, .appended, .appended, .appended])
-        let window = WindowCandidate(id: 1, ownerProcessID: getpid(), bounds: CGRect(x: 0, y: 0, width: 200, height: 100))
+        let pipeline = IncrementalPipelineStub(states: [.initialized, .appended, .appended, .noProgress])
+        let bounds = CGRect(x: 0, y: 0, width: 200, height: 100)
+        let original = WindowCandidate(id: 1, ownerProcessID: 42, bounds: bounds)
+        harness.front = original
         let controller = ScrollingScreenshotSessionController(
             automaticScrolling: { true },
             directedScroll: { _, up, _ in harness.directions.append(up) },
-            pointerLocation: { harness.pointer },
-            windowAtPoint: { $0.y < 80 ? window : nil },
-            detectPane: { _, _ in CGRect(x: 0, y: 0, width: 100, height: 100) },
-            showsInterface: false,
+            windowAtPoint: { point in
+                XCTAssertEqual(point, CGPoint(x: 12, y: 22))
+                return harness.front
+            },
             captureRegion: { try self.makeCapturedFrame(rect: $0) },
             scheduleStep: { _, step in harness.pendingSteps.append(step) },
             performStitch: { harness.pendingWork.append($0) },
             incrementalPipelineFactory: { pipeline }, canAutoScroll: { true }
         )
         start(controller)
-        await settleMainActor()
-        for (x, y, expected) in [(11, 22, 1), (65, 65, 2), (120, 22, 2), (45, 85, 2), (46, 40, 3)] {
-            harness.pointer = CGPoint(x: x, y: y)
+        defer { controller.cancel() }
+        func sample() async {
             harness.pendingSteps.popLast()?()
             harness.pendingWork.removeFirst()()
             await settleMainActor()
-            XCTAssertEqual(harness.directions.count, expected)
-        }
-        controller.cancel()
-    }
-
-    func testLeavingSelectionWaitsForPointerAndPausePreventsResume() async throws {
-        let harness = IncrementalControllerHarness()
-        let pipeline = IncrementalPipelineStub(states: [.initialized, .appended] + Array(repeating: .noProgress, count: 7))
-        let inside = CGPoint(x: 14, y: 24)
-        let outside = CGPoint(x: 12, y: 2)
-        harness.pointer = inside
-        let controller = ScrollingScreenshotSessionController(
-            automaticScrolling: { true },
-            directedScroll: { _, up, unit in
-                harness.directions.append(up)
-                harness.units.append(unit)
-            },
-            pointerLocation: { harness.pointer },
-            showsInterface: true,
-            captureRegion: { try self.makeCapturedFrame(rect: $0) },
-            scheduleStep: { _, step in harness.pendingSteps.append(step) },
-            performStitch: { harness.pendingWork.append($0) },
-            incrementalPipelineFactory: { pipeline }, canAutoScroll: { true }
-        )
-        start(controller)
-        func sample() async {
-            if !harness.pendingSteps.isEmpty { harness.pendingSteps.removeLast()() }
-            harness.pendingWork.removeFirst()()
-            await settleMainActor()
         }
         await sample()
-        XCTAssertEqual(harness.directions.count, 1)
-        harness.pointer = outside
-        let pause = try XCTUnwrap(controller.pauseButtonForTesting)
-        for _ in 0..<5 { await sample() }
-        XCTAssertEqual(harness.directions.count, 1)
-        XCTAssertEqual(controller.hudNoticeForTesting(), "将鼠标移回滚动区域即可继续")
-        harness.pointer = inside
         await sample()
         XCTAssertEqual(harness.directions.count, 2)
-        XCTAssertNil(controller.hudNoticeForTesting())
-        harness.pointer = outside
-        await sample()
-        XCTAssertTrue(controller.pauseButtonForTesting === pause)
-        pause.performClick(nil)
-        harness.pointer = inside
-        await sample()
+        harness.front = WindowCandidate(id: 2, ownerProcessID: 42, bounds: bounds)
+        harness.pendingSteps.popLast()?()
+        XCTAssertTrue(harness.pendingWork.isEmpty)
         XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
         XCTAssertEqual(harness.directions.count, 2)
-        controller.cancel()
+        harness.front = original
+        controller.toggleAutoScroll()
+        XCTAssertEqual(harness.directions.count, 3)
+        let pause = try XCTUnwrap(controller.pauseButtonForTesting)
+        pause.performClick(nil)
+        await sample()
+        XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
+        XCTAssertEqual(harness.directions.count, 3)
     }
 
     func testAutomaticStartAndUpwardDirectionUseBoundedCadence() async {
@@ -512,7 +477,7 @@ private final class IncrementalControllerHarness {
     var pendingSteps: [@MainActor @Sendable () -> Void] = []
     var pendingWork: [() -> Void] = []
     var captures = 0
-    var pointer = CGPoint.zero
+    var front: WindowCandidate?
     var directions: [Bool] = []
     var units: [CGScrollEventUnit] = []
     var delays: [TimeInterval] = []

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Click a highlighted scroll area to capture a detected list. The pointer can move beyond the crop within the same detected pane. Manual region selection remains available.
+- Click a highlighted scroll area to capture a detected list. Manual region selection remains available.
 
 - Retry auto-scroll with a standard mouse wheel step when a list does not respond to pixel scrolling.
 
@@ -10,7 +10,7 @@
 
 - Use a checkmark for Finish in the scrolling toolbar. Place Play and Pause inside the selection when space allows, keeping them out of the saved image. A separate arrow shows the current direction.
 
-- Keep the pointer free during scrolling screenshots. Auto-scroll waits while you move to the toolbar and resumes on return unless you pressed Pause.
+- Start and resume auto-scroll with the pointer outside the selection. Wheel events target the original window at the center of the crop.
 
 - Keep the scrolling preview and toolbar above the dimmed background. Highlight the full Finish button, explain missing auto-scroll permission and retry once if the page does not move at startup.
 
