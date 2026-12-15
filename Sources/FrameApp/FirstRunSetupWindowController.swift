@@ -21,6 +21,7 @@ final class FirstRunSetupState {
         case ready
     }
 
+    var showingTutorial = false
     private(set) var phase: Phase
     private(set) var grantedOptionalPermissions: Set<PermissionSettingsPage>
     private let hasAccess: () -> Bool
@@ -49,6 +50,7 @@ final class FirstRunSetupState {
             phase = .ready
         } else if phase == .ready {
             phase = .needsPermission
+            showingTutorial = false
         }
         grantedOptionalPermissions = readOptionalPermissions()
     }
@@ -119,8 +121,10 @@ final class FirstRunSetupWindowController: NSObject, NSWindowDelegate {
             }
         )
         let host = NSHostingController(rootView: view)
+        let frame = CGRect(origin: .zero, size: host.view.fittingSize)
+        host.sizingOptions = []
         let window = NSWindow(
-            contentRect: CGRect(origin: .zero, size: host.view.fittingSize),
+            contentRect: frame,
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -130,7 +134,7 @@ final class FirstRunSetupWindowController: NSObject, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
         window.contentViewController = host
-        window.setContentSize(host.view.fittingSize)
+        window.setFrame(frame, display: false)
         window.delegate = self
         window.center()
         self.window = window
@@ -188,35 +192,47 @@ struct FirstRunSetupView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            hero
-            if requiresShortcuts {
-                shortcutHints.padding(.top, 22)
-            }
-            permissions.padding(.top, 24)
-            TelemetryConsentToggle(
-                strings: strings, expandsLabel: true,
-                defaultSelection: AppTelemetry.defaultWelcomeSharing(bundleID: Bundle.main.bundleIdentifier)
-            ) {
-                AppTelemetry.setup(granted: state.phase == .ready)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 18)
-            Divider()
-            primaryButton.padding(.top, 16)
-        }
-        .padding(.horizontal, 28)
-        .padding(.top, 30)
-        .padding(.bottom, 20)
-        .frame(width: 476)
-        .fixedSize()
-        .background {
-            Rectangle().fill(.regularMaterial)
-                .overlay {
-                    LinearGradient(colors: [.accentColor.opacity(0.16), .accentColor.opacity(0.025)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
+            if state.showingTutorial {
+                CaptureLesson()
+                Text(chinese ? "拖动框选，截取屏幕" : "Drag to capture an area")
+                    .font(.system(size: 23, weight: .bold))
+                    .padding(.top, 24)
+                if requiresShortcuts {
+                    shortcutHints.padding(.top, 16)
                 }
-                .ignoresSafeArea()
+            } else {
+                hero
+                permissions.padding(.top, 28)
+                TelemetryConsentToggle(
+                    strings: strings, expandsLabel: true,
+                    defaultSelection: AppTelemetry.defaultWelcomeSharing(bundleID: Bundle.main.bundleIdentifier)
+                ) {
+                    AppTelemetry.setup(granted: state.phase == .ready)
+                }
+                .padding(.horizontal, 68)
+                .padding(.top, 24)
+            }
+            Spacer(minLength: 8)
+            HStack {
+                if state.showingTutorial {
+                    Button {
+                        state.showingTutorial = false
+                    } label: {
+                        Image(systemName: "chevron.left").font(.headline).frame(width: 30, height: 30)
+                            .background(.primary.opacity(0.08), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(editingShortcut)
+                    .accessibilityLabel(chinese ? "返回" : "Back")
+                }
+                Spacer()
+                primaryButton
+            }
+            .padding(20)
         }
+        .frame(width: 580, height: 590)
+        .background(.regularMaterial)
+        .ignoresSafeArea()
         .onAppear { AppTelemetry.setup(granted: state.phase == .ready) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             if let shortcuts = shortcutControls.configuredShortcuts?() {
@@ -230,23 +246,21 @@ struct FirstRunSetupView: View {
         }
     }
 
+    private var chinese: Bool { strings.language == .zhHans }
+
     private var hero: some View {
-        VStack(spacing: 8) {
-            WelcomeBrandMark()
-                .fill(colorScheme == .dark ? Color.white : Color.black)
-                .frame(width: 62, height: 62)
+        VStack(spacing: 10) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable().frame(width: 76, height: 76)
                 .accessibilityHidden(true)
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                Text(verbatim: "Dew").italic()
-                Text(verbatim: "Shot")
-            }
-            .font(.system(size: 29, weight: .semibold, design: .serif))
-            .tracking(-0.8)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(strings.firstRunTitle)
-            .accessibilityAddTraits(.isHeader)
+            Text(chinese ? "设置 DewShot" : "Set up DewShot")
+                .font(.system(size: 27, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
+            Text(state.phase == .ready ? strings.firstRunReady : strings.firstRunPermissionExplanation)
+                .font(.system(size: 14))
+                .foregroundStyle(.secondary)
         }
-        .frame(maxWidth: .infinity)
+        .padding(.top, 34)
     }
 
     private var shortcutHints: some View {
@@ -304,33 +318,15 @@ struct FirstRunSetupView: View {
     }
 
     private var permissions: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(strings.settingsPermissions)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.secondary)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.leading, 2)
-
-            VStack(spacing: 0) {
-                permissionRow(.screenRecording, title: strings.settingsScreenRecordingPermission,
-                                      purpose: strings.settingsScreenRecordingPurpose, icon: "record.circle")
-                Divider().padding(.leading, 48)
-                permissionRow(
-                    .accessibility,
-                    title: strings.settingsAccessibilityPermission,
-                    purpose: strings.settingsAccessibilityPurpose,
-                    icon: "figure.arms.open"
-                )
-                Divider().padding(.leading, 48)
-                permissionRow(
-                    .inputMonitoring,
-                    title: strings.settingsInputMonitoringPermission,
-                    purpose: strings.settingsInputMonitoringPurpose,
-                    icon: "keyboard"
-                )
-            }
-            .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+        VStack(spacing: 12) {
+            permissionRow(.screenRecording, title: strings.settingsScreenRecordingPermission,
+                          purpose: strings.settingsScreenRecordingPurpose, icon: "camera.viewfinder")
+            permissionRow(.accessibility, title: strings.settingsAccessibilityPermission,
+                          purpose: strings.settingsAccessibilityPurpose, icon: "figure.arms.open")
+            permissionRow(.inputMonitoring, title: strings.settingsInputMonitoringPermission,
+                          purpose: strings.settingsInputMonitoringPurpose, icon: "keyboard")
         }
+        .padding(.horizontal, 48)
     }
 
     private func permissionRow(
@@ -339,15 +335,21 @@ struct FirstRunSetupView: View {
         purpose: String,
         icon: String
     ) -> some View {
-        HStack(spacing: 10) {
+        let tint: Color = switch page {
+        case .screenRecording: .indigo
+        case .accessibility: .blue
+        case .inputMonitoring: .teal
+        }
+        return HStack(spacing: 16) {
             Image(systemName: icon)
-                .font(.system(size: 15))
-                .foregroundStyle(.secondary)
-                .frame(width: 24)
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(tint.gradient, in: RoundedRectangle(cornerRadius: 11))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(title).font(.system(size: 13, weight: .medium))
+                    Text(title).font(.system(size: 16, weight: .semibold))
                     if page != .screenRecording {
                         Text(strings.language == .zhHans ? "可选" : "Optional")
                             .font(.system(size: 10, weight: .medium))
@@ -364,15 +366,15 @@ struct FirstRunSetupView: View {
             }
             Spacer(minLength: 8)
             if page == .screenRecording ? state.phase == .ready : state.grantedOptionalPermissions.contains(page) {
-                Label(strings.settingsPermissionGranted, systemImage: "checkmark.circle.fill")
+                Label(strings.settingsPermissionGranted, systemImage: "checkmark")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color.green)
+                    .foregroundStyle(Color.primary)
                     .accessibilityLabel("\(title), \(strings.settingsPermissionGranted)")
             } else {
                 Button {
                     if page == .screenRecording { state.requestPermission() } else { page.open(guide: strings) }
                 } label: {
-                    Text(strings.settingsOpenSystemSettings)
+                    Text(chinese ? "开启" : "Enable")
                         .font(.system(size: 12, weight: .medium))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
@@ -382,8 +384,14 @@ struct FirstRunSetupView: View {
                 .accessibilityLabel("\(title), \(strings.settingsOpenSystemSettings)")
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.horizontal, 20)
+        .frame(height: 76)
+        .background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .fill(.white.opacity(colorScheme == .dark ? 0.09 : 0.82))
+                .shadow(color: .black.opacity(0.10), radius: 10, y: 3)
+                .shadow(color: .black.opacity(0.06), radius: 2)
+        }
     }
 
     var canStartCapture: Bool {
@@ -403,54 +411,20 @@ struct FirstRunSetupView: View {
     }
 
     private var primaryButton: some View {
-        Button {
-            if canStartCapture { onStartCapture() }
-        } label: {
-            Label(strings.firstRunStartCapture, systemImage: "viewfinder")
-                .font(.system(size: 13, weight: .semibold))
-                .padding(.horizontal, 20)
-                .frame(minHeight: 36)
+        let tutorial = state.showingTutorial
+        return Button(tutorial ? strings.firstRunStartCapture : (chinese ? "继续" : "Continue")) {
+            if tutorial {
+                if canStartCapture { onStartCapture() }
+            } else {
+                state.refresh()
+                state.showingTutorial = state.phase == .ready
+            }
         }
-        .buttonStyle(FirstCaptureButtonStyle())
+        .controlSize(.large)
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.capsule)
         .keyboardShortcut(.defaultAction)
-        .disabled(!canStartCapture)
+        .disabled(tutorial ? !canStartCapture : state.phase != .ready)
         .help(permissionMessage)
-        .accessibilityHint(permissionMessage)
-    }
-}
-
-private struct FirstCaptureButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.colorScheme) private var colorScheme
-
-    func makeBody(configuration: Configuration) -> some View {
-        let ink = colorScheme == .dark ? Color.white : Color.black
-        let paper = colorScheme == .dark ? Color.black : Color.white
-        return configuration.label
-            .foregroundStyle(isEnabled ? paper : Color.secondary)
-            .background(ink.opacity(isEnabled ? (configuration.isPressed ? 0.75 : 0.92) : 0.07),
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
-}
-
-private struct WelcomeBrandMark: Shape {
-    func path(in rect: CGRect) -> Path {
-        // Trace the app icon's stepped silhouette independently of its white tile.
-        var path = Path()
-        path.move(to: CGPoint(x: 0, y: 0.5))
-        path.addLine(to: CGPoint(x: 0.36, y: 0.5))
-        path.addQuadCurve(to: CGPoint(x: 0.5, y: 0.36), control: CGPoint(x: 0.5, y: 0.5))
-        path.addLine(to: CGPoint(x: 0.5, y: 0.14))
-        path.addQuadCurve(to: CGPoint(x: 0.64, y: 0), control: CGPoint(x: 0.5, y: 0))
-        path.addLine(to: CGPoint(x: 0.86, y: 0))
-        path.addQuadCurve(to: CGPoint(x: 1, y: 0.14), control: CGPoint(x: 1, y: 0))
-        path.addLine(to: CGPoint(x: 1, y: 0.86))
-        path.addQuadCurve(to: CGPoint(x: 0.86, y: 1), control: CGPoint(x: 1, y: 1))
-        path.addLine(to: CGPoint(x: 0.14, y: 1))
-        path.addQuadCurve(to: CGPoint(x: 0, y: 0.86), control: CGPoint(x: 0, y: 1))
-        path.closeSubpath()
-        return path.applying(CGAffineTransform(translationX: rect.minX, y: rect.minY)
-            .scaledBy(x: rect.width, y: rect.height))
     }
 }

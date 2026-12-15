@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Set up permissions first, then preview a screenshot selection and edit shortcuts. The drag guide moves from DewShot to the bottom of System Settings.
+
 - Keep the scrolling screenshot preview close to the selection as the image grows taller and narrower.
 
 - Keep the recording setup toolbar below the selection when switching from a screenshot. Both toolbars use the same placement near screen edges.

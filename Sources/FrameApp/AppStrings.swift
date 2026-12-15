@@ -1545,16 +1545,9 @@ struct AppStrings {
     func permissionGuideMessage(appName: String) -> String {
         switch language {
         case .zhHans:
-            "在系统设置中打开 \(appName) 的开关。"
+            "打开 \(appName) 的开关。找不到？拖到上方列表。"
         case .en:
-            "Turn on \(appName) in System Settings."
-        }
-    }
-
-    var permissionGuideDrag: String {
-        switch language {
-        case .zhHans: "列表里没有？拖进去添加"
-        case .en: "Missing from the list? Drag to add."
+            "Turn on \(appName). Not listed? Drag it to the list above."
         }
     }
 

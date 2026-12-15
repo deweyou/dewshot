@@ -2,18 +2,19 @@
 
 DewShot needs macOS Screen Recording permission because it captures pixels directly from the display instead of using the system screenshot picker.
 
-The first-run window shows both capture shortcuts and offers Screen Recording
-setup and a first screenshot. It also offers optional Accessibility and Input
-Monitoring setup. Those entries open their System Settings pages with the
-drag-in guide. Screen Recording access and two available shortcuts enable Get Started.
+The first page requires Screen Recording and offers optional Accessibility and
+Input Monitoring setup. Each opens its System Settings page with a drag guide.
+Continue opens a selection demo and, when global shortcuts are enabled, both
+shortcut editors. Screen Recording access and two available shortcuts enable
+Get Started, which begins the first screenshot.
 Until the user selects it, DewShot has no menu bar item or active global
 shortcuts. Closing the welcome window quits the app. The next launch resumes
 setup, including after a permission-related relaunch.
 
 On recent macOS versions, the permission prompt may mention bypassing the system private window picker or directly accessing screen and audio. That wording is expected for apps that request Screen Recording or Screen & System Audio Recording access.
 
-When DewShot opens the Screen Recording pane, it shows a guide next to System
-Settings. Turn on DewShot if it is already listed. If it is missing, drag the app
+When DewShot opens the Screen Recording pane, it shows a guide at the bottom right of System
+Settings. It moves from the source window when available on the same display, unless Reduce Motion is on. Turn on DewShot if it is already listed. If it is missing, drag the app
 from the guide into the list or use the system add button. Follow any macOS
 prompt to quit and reopen. The guide dismisses when DewShot can detect access.
 
@@ -60,6 +61,8 @@ Then reopen the current app bundle and request permission again.
 
 For public ZIP or DMG distribution, sign the production variant with
 Developer ID Application and submit it for Apple notarization.
+
+The existing `setup_step` and `capture_step` events cover the first screenshot success rate. Moving between welcome pages does not count as a new setup visit.
 
 The production and development bundle identifiers have separate TCC records:
 

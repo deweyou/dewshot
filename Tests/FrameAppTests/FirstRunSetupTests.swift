@@ -95,6 +95,19 @@ final class FirstRunSetupTests: XCTestCase {
     }
 
     @MainActor
+    func testRevokedAccessReturnsFromTutorialToPermissions() {
+        var granted = true
+        let state = FirstRunSetupState(hasAccess: { granted }, requestAccess: {}, openSettings: {})
+        state.showingTutorial = true
+        state.refresh()
+        XCTAssertTrue(state.showingTutorial)
+        granted = false
+        state.refresh()
+        XCTAssertFalse(state.showingTutorial)
+        XCTAssertEqual(state.phase, .needsPermission)
+    }
+
+    @MainActor
     func testWelcomeViewFitsBothLanguagesAcrossPermissionPhases() {
         _ = NSApplication.shared
         for strings in [AppStrings(language: .en), AppStrings(language: .zhHans)] {
@@ -120,7 +133,7 @@ final class FirstRunSetupTests: XCTestCase {
                     state.refresh()
                 }
                 let host = NSHostingView(rootView: view)
-                XCTAssertEqual(host.fittingSize.width, 476)
+                XCTAssertEqual(host.fittingSize.width, 580)
                 XCTAssertGreaterThan(host.fittingSize.height, 450)
                 XCTAssertLessThan(host.fittingSize.height, 620)
                 fittedHeights.append(host.fittingSize.height)
@@ -137,12 +150,13 @@ final class FirstRunSetupTests: XCTestCase {
         status.messages[.screenshot] = "Shortcut already in use"
         let view = FirstRunSetupView(
             strings: AppStrings(language: .en), screenshotShortcut: .default, recordingShortcut: .defaultRecording,
-            state: FirstRunSetupState(hasAccess: { false }, requestAccess: {}, openSettings: {}),
+            state: FirstRunSetupState(hasAccess: { true }, requestAccess: {}, openSettings: {}),
             shortcutControls: FirstRunShortcutControls(status: status, apply: { kind, shortcut in
                 applied.append((kind, shortcut))
                 return nil
             }), onStartCapture: {}
         )
+        view.state.showingTutorial = true
         let host = NSHostingView(rootView: view)
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
                               styleMask: [.titled], backing: .buffered, defer: false)
@@ -206,15 +220,17 @@ final class FirstRunSetupTests: XCTestCase {
     func testWelcomeViewWrapsLongShortcutsWithoutClipping() {
         _ = NSApplication.shared
         let modifiers = Set(ScreenshotShortcutModifier.allCases)
-        let host = NSHostingView(rootView: FirstRunSetupView(
+        let view = FirstRunSetupView(
             strings: AppStrings(language: .en),
             screenshotShortcut: ScreenshotShortcut(key: .letter("A"), modifiers: modifiers),
             recordingShortcut: ScreenshotShortcut(key: .letter("R"), modifiers: modifiers),
-            state: FirstRunSetupState(hasAccess: { false }, requestAccess: {}, openSettings: {}),
+            state: FirstRunSetupState(hasAccess: { true }, requestAccess: {}, openSettings: {}),
             onStartCapture: {}
-        ))
+        )
+        view.state.showingTutorial = true
+        let host = NSHostingView(rootView: view)
 
-        XCTAssertEqual(host.fittingSize.width, 476)
+        XCTAssertEqual(host.fittingSize.width, 580)
         XCTAssertLessThan(host.fittingSize.height, 620)
     }
 }

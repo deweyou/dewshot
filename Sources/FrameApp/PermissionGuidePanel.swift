@@ -21,6 +21,7 @@ enum PermissionSettingsPage {
         case .accessibility: "Privacy_Accessibility"
         case .inputMonitoring: "Privacy_ListenEvent"
         }
+        let source = NSApp.keyWindow?.frame ?? NSApp.mainWindow?.frame
         guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)"),
               NSWorkspace.shared.open(url),
               let strings,
@@ -31,7 +32,7 @@ enum PermissionSettingsPage {
         case .accessibility: strings.settingsAccessibilityPermission
         case .inputMonitoring: strings.settingsInputMonitoringPermission
         }
-        PermissionGuidePanel.shared.show(title: title, strings: strings, hasAccess: { hasAccess })
+        PermissionGuidePanel.shared.show(title: title, strings: strings, source: source, hasAccess: { hasAccess })
     }
 }
 
@@ -43,13 +44,12 @@ final class PermissionGuidePanel {
     private var panel: NSPanel?
     private var followTask: Task<Void, Never>?
 
-    func show(title: String, strings: AppStrings, hasAccess: @escaping () -> Bool) {
+    func show(title: String, strings: AppStrings, source: CGRect?, hasAccess: @escaping () -> Bool) {
         dismiss()
         let bundle = Bundle.main
         let appName = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "DewShot"
         let icon = NSWorkspace.shared.icon(forFile: bundle.bundleURL.path)
         let card = PermissionGuideCard(
-            title: title,
             strings: strings,
             appName: appName,
             bundleURL: bundle.bundleURL,
@@ -71,11 +71,13 @@ final class PermissionGuidePanel {
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
-        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        // Keep the guide on the Settings stage when Stage Manager hides the welcome window.
+        panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .canJoinAllApplications]
         self.panel = panel
 
         followTask = Task { [weak self] in
             // A macOS permission prompt can delay activation while Settings is already running.
+            var launchFrame = source
             var anchorID: CGWindowID?
             var settingsWasRunning = false
             let launchDeadline = ContinuousClock.now + .seconds(5)
@@ -91,7 +93,8 @@ final class PermissionGuidePanel {
                     if !self.position(panel, beside: settings.processIdentifier, anchorID: &anchorID) {
                         panel.orderOut(nil)
                     } else if !panel.isVisible {
-                        panel.orderFrontRegardless()
+                        self.present(panel, from: launchFrame)
+                        launchFrame = nil
                     }
                 } else {
                     let settingsIsRunning = !NSRunningApplication.runningApplications(
@@ -108,6 +111,24 @@ final class PermissionGuidePanel {
                 }
                 try? await Task.sleep(for: .milliseconds(400))
             }
+        }
+    }
+
+    private func present(_ panel: NSPanel, from source: CGRect?) {
+        let target = panel.frame
+        guard let source, panel.screen?.frame.intersects(source) == true,
+              !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            panel.orderFrontRegardless()
+            return
+        }
+        panel.setFrameOrigin(CGPoint(x: source.midX - target.width / 2, y: source.midY - target.height / 2))
+        panel.alphaValue = 0.2
+        panel.orderFrontRegardless()
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.36
+            context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.85, 0.32, 1.08)
+            panel.animator().alphaValue = 1
+            panel.animator().setFrame(target, display: true)
         }
     }
 
@@ -160,22 +181,15 @@ final class PermissionGuidePanel {
             return CGPoint(x: max(inset.minX, inset.maxX - size.width), y: inset.minY)
         }
 
-        let y = min(max(window.maxY - size.height, inset.minY), max(inset.minY, inset.maxY - size.height))
-        let x = min(max(window.midX - size.width / 2, inset.minX), max(inset.minX, inset.maxX - size.width))
-        let placements = [
-            CGPoint(x: window.maxX + gap, y: y),
-            CGPoint(x: window.minX - gap - size.width, y: y),
-            CGPoint(x: x, y: window.minY - gap - size.height),
-            CGPoint(x: x, y: window.maxY + gap),
-        ]
-
-        return placements.first { inset.contains(CGRect(origin: $0, size: size)) }
-            ?? CGPoint(x: inset.minX, y: inset.minY)
+        // Leave the sidebar clear and keep the drag source near the permission list.
+        let x = window.maxX - gap - size.width
+        let y = window.minY + gap
+        return CGPoint(x: min(max(x, inset.minX), max(inset.minX, inset.maxX - size.width)),
+                       y: min(max(y, inset.minY), max(inset.minY, inset.maxY - size.height)))
     }
 }
 
 private struct PermissionGuideCard: View {
-    let title: String
     let strings: AppStrings
     let appName: String
     let bundleURL: URL
@@ -183,55 +197,44 @@ private struct PermissionGuideCard: View {
     let dismiss: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 13) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title)
-                    .font(.system(size: 16, weight: .semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                Button(action: dismiss) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(strings.quickAccessClose)
+        HStack(spacing: 14) {
+            Button(action: dismiss) {
+                Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+                    .frame(width: 26, height: 26)
+                    .background(.primary.opacity(0.07), in: Circle())
             }
-
-            Text(strings.permissionGuideMessage(appName: appName))
-                .font(.system(size: 13))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack(spacing: 10) {
-                Image(nsImage: icon)
-                    .resizable()
-                    .frame(width: 36, height: 36)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
+            .buttonStyle(.plain)
+            .accessibilityLabel(strings.quickAccessClose)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.up").font(.system(size: 21, weight: .heavy))
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityHidden(true)
+                    Text(strings.permissionGuideMessage(appName: appName))
+                        .font(.system(size: 13, weight: .medium))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack(spacing: 8) {
+                    Image(nsImage: icon).resizable().frame(width: 30, height: 30)
+                        .accessibilityHidden(true)
                     Text(appName)
-                        .font(.system(size: 13, weight: .semibold))
-                    Text(strings.permissionGuideDrag)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 8)
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityHidden(true)
+                .padding(.horizontal, 10)
+                .frame(height: 42)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.primary.opacity(0.1)))
+                .overlay {
+                    PermissionAppDragSource(bundleURL: bundleURL, icon: icon)
+                        .accessibilityHidden(true)
+                }
+                .accessibilityElement(children: .combine)
             }
-            .padding(9)
-            .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-            .overlay {
-                PermissionAppDragSource(bundleURL: bundleURL, icon: icon)
-                    .accessibilityHidden(true)
-            }
-            .accessibilityElement(children: .combine)
         }
-        .padding(16)
-        .frame(width: 310)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 20))
+        .padding(14)
+        .frame(width: 460)
+        .background(.thickMaterial, in: RoundedRectangle(cornerRadius: 20))
         .overlay {
             RoundedRectangle(cornerRadius: 20)
                 .strokeBorder(.primary.opacity(0.10), lineWidth: 1)
