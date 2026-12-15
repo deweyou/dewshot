@@ -46,7 +46,7 @@ final class ScrollingScreenshotPreviewPanelController: ScrollingScreenshotPrevie
             defer: false
         )
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .transient]
-        panel.level = .statusBar
+        panel.level = RecordingBoundaryOverlayController.controlsLevel
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -132,6 +132,8 @@ final class ScrollingScreenshotPreviewPanelController: ScrollingScreenshotPrevie
                 < secondScreen.frame.intersection(selectionRect).area
         }?.frame ?? NSScreen.main?.frame
     }
+
+    var panelLevelForTesting: NSWindow.Level? { panel?.level }
 
     func panelSizeForTesting() -> CGSize? {
         panel?.frame.size

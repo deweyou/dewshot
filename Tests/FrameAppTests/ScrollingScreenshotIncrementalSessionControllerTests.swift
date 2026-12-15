@@ -55,6 +55,18 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         XCTAssertEqual(target.midY, -450)
     }
 
+    func testWheelTargetsSelectionCenterAndCarriesSignedPixelDelta() throws {
+        let screen = try XCTUnwrap(NSScreen.main)
+        let rect = CGRect(x: screen.frame.minX + 35, y: screen.frame.minY + 25, width: 300, height: 500)
+        let target = CaptureService.quartzCaptureRect(for: rect)
+        for fraction: CGFloat in [0.22, -0.22] {
+            let event = try XCTUnwrap(ScrollingScreenshotSessionController.scrollEvent(for: rect, scrollFraction: fraction))
+            XCTAssertEqual(event.location, CGPoint(x: target.midX, y: target.midY))
+            XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1), fraction > 0 ? -110 : 110)
+            XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventIsContinuous), 1)
+        }
+    }
+
     func testAutomaticStartAndUpwardDirectionAdaptToProgress() async {
         let harness = IncrementalControllerHarness()
         let pipeline = IncrementalPipelineStub(states: [.initialized, .appended, .appended, .appended, .noProgress])
@@ -143,6 +155,30 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         harness.pendingWork.removeFirst()()
         await settleMainActor()
         XCTAssertEqual(harness.scrolledRects.count, 2)
+        controller.cancel()
+    }
+
+    func testAutomaticStartRetriesOnceAfterTwoStillFramesThenStops() async {
+        let pipeline = IncrementalPipelineStub(states: [.initialized, .noProgress, .noProgress, .noProgress])
+        let harness = IncrementalControllerHarness()
+        let controller = ScrollingScreenshotSessionController(
+            automaticScrolling: { true },
+            directedScroll: { _, fraction in harness.fractions.append(fraction) },
+            showsInterface: false,
+            captureRegion: { try self.makeCapturedFrame(rect: $0) },
+            scheduleStep: { _, step in harness.pendingSteps.append(step) },
+            performStitch: { harness.pendingWork.append($0) },
+            incrementalPipelineFactory: { pipeline }, canAutoScroll: { true }
+        )
+        start(controller)
+        for index in 0...3 {
+            if index > 0 { harness.pendingSteps.removeLast()() }
+            harness.pendingWork.removeFirst()()
+            await settleMainActor()
+            XCTAssertEqual(harness.fractions, index < 2 ? [0.22] : [0.22, 0.12])
+        }
+        XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
+        XCTAssertEqual(controller.hudNoticeForTesting(), "页面没有移动，请在选区内手动滚动")
         controller.cancel()
     }
 

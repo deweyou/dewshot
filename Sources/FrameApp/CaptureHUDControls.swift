@@ -17,6 +17,7 @@ final class HUDIconButton: NSButton {
         }
     }
     var isFormatToggle = false
+    var hoverFrameForTesting: CGRect { hoverLayer.frame }
     private let hoverLayer = CALayer()
     private let primaryLayer = CALayer()
     private let slashLayer = CAShapeLayer()
@@ -142,7 +143,9 @@ final class HUDIconButton: NSButton {
             primaryLayer.frame = captionView == nil ? bounds.insetBy(dx: 4, dy: 5) : circle
         }
         hoverLayer.cornerRadius = diameter / 2
-        hoverLayer.frame = circle
+        hoverLayer.frame = imagePosition == .imageLeading && !title.isEmpty
+            ? bounds.insetBy(dx: 2, dy: (bounds.height - diameter) / 2)
+            : circle
         slashLayer.frame = CGRect(
             x: bounds.midX - 11,
             y: (iconView?.frame.midY ?? bounds.midY) - 11,

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep the scrolling preview and toolbar above the dimmed background. Highlight the full Finish button, explain missing auto-scroll permission and retry once if the page does not move at startup.
+
 - Clear click and keyboard hints on pause and report disk space errors during recording.
 
 - Choose MP4 or GIF from the toolbar. Set an optional countdown, GIF resolution, cursor visibility and click highlighting in Recording settings. Cancel preparation before the first frame.

@@ -2,6 +2,9 @@ import AppKit
 
 @MainActor
 final class RecordingBoundaryOverlayController {
+    static let maskLevel = NSWindow.Level.screenSaver
+    static let controlsLevel = NSWindow.Level(rawValue: maskLevel.rawValue + 1)
+
     private var panel: NSPanel?
     private var boundaryView: RecordingBoundaryView?
     private var displayedSelectionRect: CGRect?
@@ -27,7 +30,7 @@ final class RecordingBoundaryOverlayController {
             defer: false
         )
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .transient]
-        panel.level = .screenSaver
+        panel.level = Self.maskLevel
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false

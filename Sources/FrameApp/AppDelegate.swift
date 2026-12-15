@@ -2,6 +2,7 @@ import AVFoundation
 import AppKit
 import FrameCore
 import ImageIO
+import OSLog
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -95,6 +96,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         strings = AppStrings.current()
         WebsiteUpdater.shared.isCaptureBusy = { [weak self] in self?.isCaptureFlowBusy ?? false }
         AppTelemetry.resetDevelopmentConsentOnLaunch(bundleID: Bundle.main.bundleIdentifier, defaults: .standard)
+        if launchMode.isDevelopment && launchMode.usesGlobalShortcuts {
+            Logger(subsystem: "dev.deweyou.dewshot.dev", category: "DevSession").notice(
+                "Auto-scroll enabled=\(SettingsStore.automaticScrolling(), privacy: .public) postAccess=\(AccessibilityPermission.hasAccess, privacy: .public)"
+            )
+        }
         AppTelemetry.refresh()
         SettingsStore.appTheme().apply(to: NSApp)
         try? captureHistoryStore.cleanup()

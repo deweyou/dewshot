@@ -68,6 +68,8 @@ final class ScrollingScreenshotPreviewPanelControllerTests: XCTestCase {
 
         XCTAssertEqual(controller.panelSizeForTesting(), CGSize(width: 220, height: 320))
         XCTAssertTrue(controller.panelIgnoresMouseEventsForTesting())
+        XCTAssertGreaterThan(try XCTUnwrap(controller.panelLevelForTesting).rawValue,
+                             RecordingBoundaryOverlayController.maskLevel.rawValue)
         XCTAssertIdentical(controller.previewImageForTesting(), image)
         XCTAssertEqual(controller.statusForTesting(), .unreliableOverlap)
         let visibleFrames = try XCTUnwrap(controller.visibleFramesForTesting())

@@ -156,7 +156,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             },
             incrementalPipelineFactory: {
                 ScrollingScreenshotIncrementalPipeline()
-            }
+            },
+            openAccessibilitySettings: { PermissionSettingsPage.accessibility.open(guide: .current()) }
         )
     }
 
@@ -194,6 +195,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             activeSession?.phase = .running
             let requested = automaticScrolling()
             let enabled = requested && canAutoScroll()
+            activeSession?.awaitingInitialAutoScroll = enabled
             activeSession?.isAutoScrollingEnabled = enabled
             activeSession?.showsAutoScrollPermissionHelp = requested && !enabled
             activeSession?.notice = enabled ? nil : .manualHint
@@ -307,6 +309,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
 
         session.showsAutoScrollPermissionHelp = false
+        session.awaitingInitialAutoScroll = false
         session.isAutoScrollingEnabled.toggle()
         session.notice = session.isAutoScrollingEnabled ? nil : .manualHint
         session.consecutiveAutoScrollNoProgressSamples = 0
@@ -508,6 +511,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
         switch progress.state {
         case .initialized, .appended:
+            if progress.state == .appended { session.awaitingInitialAutoScroll = false }
             let delayed = session.consecutiveAutoScrollNoProgressSamples > 0
             session.consecutiveAutoScrollNoProgressSamples = 0
             session.reliableSteps = !delayed && progress.confidence >= 0.9 ? session.reliableSteps + 1 : 0
@@ -518,9 +522,19 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             postIncrementalAutoScrollAndScheduleCapture(sessionID: sessionID)
         case .noProgress:
             session.consecutiveAutoScrollNoProgressSamples += 1
+            // The target can swallow the first wheel event while the selection overlay closes.
+            // Retry only on startup, after two unchanged frames. Never push past a detected bottom.
+            if session.completedScrollSteps == 1,
+               session.consecutiveAutoScrollNoProgressSamples == 2,
+               session.awaitingInitialAutoScroll {
+                session.autoScrollFraction = 0.12
+                activeSession = session
+                postIncrementalAutoScrollAndScheduleCapture(sessionID: sessionID)
+                return
+            }
             if session.consecutiveAutoScrollNoProgressSamples >= maximumConsecutiveIncrementalNoProgressSamples {
                 session.isAutoScrollingEnabled = false
-                session.notice = .noNewContent
+                session.notice = session.awaitingInitialAutoScroll ? .startupStalled : .noNewContent
                 scrollingDiagnostics["stop_reason"] = "no_motion"
             }
             activeSession = session
@@ -879,7 +893,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             defer: false
         )
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .transient]
-        panel.level = .statusBar
+        panel.level = RecordingBoundaryOverlayController.controlsLevel
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = false
@@ -1354,6 +1368,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     }
 
     private static func defaultScroll(_ rect: CGRect, scrollFraction: CGFloat) {
+        scrollEvent(for: rect, scrollFraction: scrollFraction)?.post(tap: .cghidEventTap)
+    }
+
+    static func scrollEvent(for rect: CGRect, scrollFraction: CGFloat) -> CGEvent? {
         let target = CaptureService.quartzCaptureRect(for: rect)
         guard let event = CGEvent(
             scrollWheelEvent2Source: nil,
@@ -1363,11 +1381,11 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             wheel2: 0,
             wheel3: 0
         ) else {
-            return
+            return nil
         }
 
         event.location = CGPoint(x: target.midX, y: target.midY)
-        event.post(tap: .cghidEventTap)
+        return event
     }
 
     private static func scrollWheelDelta(
@@ -1407,6 +1425,15 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
     func boundaryOverlaySelectionRectForTesting() -> CGRect? {
         boundaryOverlayController.selectionRectForTesting()
+    }
+
+    var hudLevelsForTesting: [NSWindow.Level] {
+        [hudPanel, noticePanel].compactMap { $0?.level }
+    }
+
+    var hoverFramesForTesting: [CGRect] {
+        hudPanel?.contentView?.layoutSubtreeIfNeeded()
+        return hudStackView?.arrangedSubviews.compactMap { ($0 as? HUDIconButton)?.hoverFrameForTesting } ?? []
     }
 
     func hudUsesGlassForTesting() -> Bool {
@@ -1512,6 +1539,7 @@ private struct ScrollingScreenshotSession {
     var reliableSteps = 0
     var scrollsUp = false
     var processedSampleCount = 0
+    var awaitingInitialAutoScroll = false
     var completedScrollSteps = 0
     var isAutoScrollingEnabled = false
     var consecutiveAutoScrollNoProgressSamples = 0
@@ -1523,6 +1551,7 @@ private struct ScrollingScreenshotSession {
 private enum ScrollingScreenshotNotice {
     case manualHint
     case noNewContent
+    case startupStalled
     case earlierContent
     case unmatched
     case tooFast
@@ -1533,6 +1562,7 @@ private enum ScrollingScreenshotNotice {
     func message(strings: AppStrings) -> String {
         switch (strings.language, self) {
         case (.zhHans, .manualHint): "请缓慢滚动"
+        case (.zhHans, .startupStalled): "页面没有移动，请在选区内手动滚动"
         case (.zhHans, .noNewContent): "未发现新内容，可以完成"
         case (.zhHans, .earlierContent): "已回到截过的位置，可继续滚动或完成"
         case (.zhHans, .tooFast): "可能滚动太快，请往回滚一点"
@@ -1542,6 +1572,7 @@ private enum ScrollingScreenshotNotice {
         case (.zhHans, .captureLimit): "已达到长截图上限。点「完成」保留已捕获部分。"
         case (.zhHans, .automaticLimit): "已达到自动滚动上限。可手动继续或点「完成」。"
         case (.en, .manualHint): "Scroll slowly"
+        case (.en, .startupStalled): "Page didn’t move. Scroll manually inside the selection."
         case (.en, .noNewContent): "No new content. You can finish."
         case (.en, .earlierContent): "Already captured. Keep scrolling or choose Finish."
         case (.en, .unmatched): "Couldn't stitch the next part. Scroll back and retry slowly, or choose Finish."
