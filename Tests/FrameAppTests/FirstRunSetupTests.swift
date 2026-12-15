@@ -161,6 +161,7 @@ final class FirstRunSetupTests: XCTestCase {
                 return nil
             }), onStartCapture: {}
         )
+        XCTAssertTrue(view.showsShortcutEditors)
         let host = NSHostingView(rootView: view)
         let window = NSWindow(contentRect: CGRect(origin: .zero, size: host.fittingSize),
                               styleMask: [.titled], backing: .buffered, defer: false)
@@ -221,6 +222,20 @@ final class FirstRunSetupTests: XCTestCase {
             status.messages[kind] = nil
         }
         XCTAssertTrue(welcome(.default, .defaultRecording).canStartCapture)
+    }
+
+    @MainActor
+    func testWelcomeShowsBothConfiguredShortcutsBeforeEditing() {
+        let view = FirstRunSetupView(
+            strings: AppStrings(language: .zhHans),
+            screenshotShortcut: ScreenshotShortcut(key: .letter("K"), modifiers: [.option]),
+            recordingShortcut: ScreenshotShortcut(key: .letter("B"), modifiers: [.command]),
+            state: FirstRunSetupState(hasAccess: { false }, requestAccess: {}, openSettings: {}),
+            onStartCapture: {}
+        )
+        XCTAssertFalse(view.showsShortcutEditors)
+        XCTAssertTrue(view.shortcutSummary.contains("⌥K"))
+        XCTAssertTrue(view.shortcutSummary.contains("⌘B"))
     }
 
     @MainActor

@@ -17,7 +17,7 @@
 
 The website download requires an Apple silicon Mac with macOS 26 or later. Download the disk image from the [DewShot website](https://dewshot.deweyou.me/en/), open it, and drag DewShot into Applications. Earlier versions were published as Frame on [GitHub Releases](https://github.com/deweyou/dewshot/releases).
 
-1. Grant Screen Recording access and set your screenshot and recording shortcuts on the first page. Resolve any conflicts shown beside the shortcuts, then select Continue to preview a capture. Get Started adds DewShot to the menu bar, activates the shortcuts, and starts your first screenshot. If you close setup early, it resumes on the next launch.
+1. Grant Screen Recording access and review both shortcuts on the first page. Select Edit to change them. Conflicts expand the shortcut card automatically. Resolve any conflicts, then select Continue to preview a capture. Get Started adds DewShot to the menu bar, activates the shortcuts, and starts your first screenshot. If you close setup early, it resumes on the next launch.
 2. Press `⌘⇧A` for a screenshot or `⌘⇧R` to start a recording. Both actions are also in the menu bar.
 3. Use the corner preview to copy or save the result.
 
