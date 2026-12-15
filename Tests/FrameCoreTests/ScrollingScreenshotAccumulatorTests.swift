@@ -134,6 +134,15 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
         )
     }
 
+    func testFinalSnapshotRemainsValidIfCaptureResumes() throws {
+        let accumulator = ScrollingScreenshotAccumulator()
+        _ = try accumulator.ingest(try makeFrame(rows: [.red, .green, .blue, .yellow]))
+        let snapshot = try accumulator.makeImage()
+        _ = try accumulator.ingest(try makeFrame(rows: [.blue, .yellow, .cyan, .magenta]))
+        XCTAssertEqual(try rowColors(in: snapshot), [.red, .green, .blue, .yellow])
+        XCTAssertEqual(try accumulator.makeImage().height, 6)
+    }
+
     func testResourceLimitRejectsAppendWithoutChangingCanvas() throws {
         let accumulator = ScrollingScreenshotAccumulator(
             configuration: ScrollingScreenshotAccumulatorConfiguration(

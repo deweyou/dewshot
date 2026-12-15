@@ -258,16 +258,16 @@ public final class ScrollingScreenshotAccumulator {
             throw ScrollingScreenshotStitchingError.insufficientFrames
         }
 
-        var pixels = outputPixels
-        guard let context = CGContext(
-            data: &pixels,
-            width: outputWidth,
-            height: totalPixelHeight,
-            bitsPerComponent: 8,
-            bytesPerRow: outputWidth * PixelFrame.bytesPerPixel,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ), let image = context.makeImage() else {
+        // The provider owns the snapshot, including while a later retry mutates the canvas.
+        guard let provider = CGDataProvider(data: Data(outputPixels) as CFData),
+              let image = CGImage(
+                width: outputWidth, height: totalPixelHeight,
+                bitsPerComponent: 8, bitsPerPixel: 32,
+                bytesPerRow: outputWidth * PixelFrame.bytesPerPixel,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent
+              ) else {
             throw ScrollingScreenshotStitchingError.outputEncodingFailed
         }
         return image
@@ -525,6 +525,7 @@ private struct PixelFrame {
             return false
         }
 
+        if pixels == otherFrame.pixels { return true }
         return Self.regionsAreNearlyIdentical(
             pixels,
             startRow: 0,
