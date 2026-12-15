@@ -195,7 +195,7 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
 
     func testAutomaticStartAndUpwardDirectionUseBoundedCadence() async {
         let harness = IncrementalControllerHarness()
-        let pipeline = IncrementalPipelineStub(states: [.initialized, .appended, .appended, .appended, .noProgress])
+        let pipeline = IncrementalPipelineStub(states: [.initialized, .appended, .noProgress, .retracing, .appended, .noProgress])
         let controller = ScrollingScreenshotSessionController(
             automaticScrolling: { true },
             directedScroll: { _, up, unit in
@@ -211,14 +211,14 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         start(controller)
         XCTAssertTrue(controller.isAutoScrollingEnabledForTesting())
         XCTAssertTrue(harness.directions.isEmpty)
-        for index in 0...4 {
+        for index in 0...5 {
             if index > 0 { harness.pendingSteps.removeLast()() }
             harness.pendingWork.removeFirst()()
             await settleMainActor()
-            if index == 0 { controller.setScrollDirection(up: true) }
+            if index == 1 { controller.setScrollDirection(up: true) }
         }
-        XCTAssertEqual(harness.directions, [false, true, true, true])
-        XCTAssertEqual(harness.delays, Array(repeating: 0.15, count: 5))
+        XCTAssertEqual(harness.directions, [false, false, true, true, true])
+        XCTAssertEqual(harness.delays, Array(repeating: 0.15, count: 6))
         controller.cancel()
     }
 

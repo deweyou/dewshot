@@ -36,6 +36,7 @@ public struct ScrollingScreenshotAccumulatorConfiguration: Equatable {
 public enum ScrollingScreenshotIngestState: Equatable {
     case initialized
     case appended
+    case retracing
     case noProgress
     case historicalRepeat
     case unreliableOverlap
@@ -71,6 +72,7 @@ public final class ScrollingScreenshotAccumulator {
     private var previewRows = [UInt8]()
     private var cachedHeight = 0
     private var changedEdge = (top: false, rows: 0)
+    private var viewportTop = 0
     private var previousAcceptedFrame: PixelFrame?
     private var historicalFingerprints: [PixelFrameFingerprint] = []
 
@@ -114,17 +116,18 @@ public final class ScrollingScreenshotAccumulator {
         }
 
         let fingerprint = PixelFrameFingerprint(pixelFrame)
-        if historicalFingerprints.dropLast().contains(fingerprint) {
+        let historical = historicalFingerprints.dropLast().contains(fingerprint)
+        let shift = expectedPixelShift ?? 0
+        let covered = shift < 0 ? viewportTop : totalPixelHeight - pixelFrame.height - viewportTop
+        if historical && (shift == 0 || covered <= 0) {
             return progress(state: .historicalRepeat, confidence: 1)
         }
 
-        // Verify the wheel step against the full viewport before trimming identical
-        // margins. White gaps between rows can otherwise look like fixed headers.
-        if let shift = expectedPixelShift,
-           !hasScrollProgress || changedEdge.top == (shift < 0),
-           let confidence = previousAcceptedFrame.confidence(forShift: shift, to: pixelFrame) {
-            return try extend(with: pixelFrame, fingerprint: fingerprint, displacement: shift,
-                              fixedRows: 0, confidence: confidence)
+        // Verify the wheel step before trimming identical margins. White gaps
+        // between rows can otherwise look like fixed headers.
+        if let confidence = previousAcceptedFrame.confidence(forShift: shift, to: pixelFrame) {
+            return try advance(with: pixelFrame, fingerprint: fingerprint, shift: shift,
+                               covered: covered, fixedRows: 0, confidence: confidence)
         }
 
         let maximumStaticTopRows = max(1, pixelFrame.height / 3)
@@ -146,6 +149,24 @@ public final class ScrollingScreenshotAccumulator {
         }
 
         let bytesPerRow = outputWidth * PixelFrame.bytesPerPixel
+        // Sparse views and pinned headers may fail the full-frame motion check.
+        // Verify the predicted intersection with the canvas before crossing it.
+        if shift != 0, covered > 0, previousAcceptedFrame.height == pixelFrame.height,
+           shift.magnitude <= contentFrame.height / 2 {
+            let start = viewportTop + shift + fixedTopRows
+            let end = start + contentFrame.height
+            let lower = max(fixedTopRows, start)
+            let upper = min(totalPixelHeight - fixedBottomRows, end)
+            try rows.read((lower * bytesPerRow)..<(upper * bytesPerRow), into: &window)
+            let range = ((lower - start) * bytesPerRow)..<((upper - start) * bytesPerRow)
+            if window.prefix(range.count).elementsEqual(contentFrame.pixels[range]) {
+                return try advance(with: pixelFrame, fingerprint: fingerprint, shift: shift,
+                                   covered: covered, fixedRows: shift < 0 ? fixedTopRows : fixedBottomRows,
+                                   confidence: 1)
+            }
+        }
+        if historical { return progress(state: .historicalRepeat, confidence: 1) }
+
         let outputContentHeight = totalPixelHeight - fixedBottomRows
         let end = outputContentHeight * bytesPerRow
         // Match the same three-frame history as recentRows, then reuse the buffer for the head.
@@ -316,9 +337,25 @@ public final class ScrollingScreenshotAccumulator {
         return image
     }
 
+    private func advance(
+        with frame: PixelFrame, fingerprint: PixelFrameFingerprint, shift: Int,
+        covered: Int, fixedRows: Int, confidence: Double
+    ) throws -> ScrollingScreenshotIngestResult {
+        // A single step can cross the old boundary. Only store the exposed strip.
+        if abs(shift) <= covered {
+            viewportTop += shift
+            previousAcceptedFrame = frame
+            return progress(state: .retracing, verticalDisplacement: shift, confidence: confidence)
+        }
+        let extra = shift.signum() * (abs(shift) - covered)
+        return try extend(with: frame, fingerprint: fingerprint, displacement: extra,
+                          fixedRows: fixedRows, confidence: confidence, viewportShift: shift)
+    }
+
     private func extend(
         with frame: PixelFrame, fingerprint: PixelFrameFingerprint,
-        displacement: Int, fixedRows: Int, confidence: Double, expectedPixelShift: Int? = nil
+        displacement: Int, fixedRows: Int, confidence: Double, expectedPixelShift: Int? = nil,
+        viewportShift: Int? = nil
     ) throws -> ScrollingScreenshotIngestResult {
         // Repeating rows can produce plausible matches a whole page away. A single
         // outstanding pixel wheel step cannot justify reversing or skipping that far.
@@ -337,10 +374,11 @@ public final class ScrollingScreenshotAccumulator {
             let end = (totalPixelHeight - fixedRows) * stride
             try rows.replace(end..<rows.count, with: frame.pixels.suffix((count + fixedRows) * stride))
         }
+        viewportTop = displacement < 0 ? 0 : nextHeight - frame.height
         changedEdge = (displacement < 0, count + fixedRows)
         accept(frame, outputHeight: nextHeight, fingerprint: fingerprint)
         return progress(state: .appended, appendedPixelHeight: count,
-                        verticalDisplacement: displacement, confidence: confidence)
+                        verticalDisplacement: viewportShift ?? displacement, confidence: confidence)
     }
 
     private func validateCanvasSize(width: Int, height: Int) throws {

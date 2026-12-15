@@ -21,8 +21,10 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
         let page = try XCTUnwrap(context.makeImage())
         for direction in [1, -1] {
             let accumulator = ScrollingScreenshotAccumulator()
-            for step in 0...20 {
-                let offset = direction == 1 ? step * 40 : (20 - step) * 40
+            let path = Array(0...20) + Array((-2...19).reversed())
+            for (index, step) in path.enumerated() {
+                let offset = 480 + direction * (step - 10) * 40
+                let shift = (index <= 20 ? direction : -direction) * 40
                 let sample = try XCTUnwrap(page.cropping(to: CGRect(x: 0, y: offset, width: width, height: height)))
                 context.draw(sample, in: CGRect(x: 0, y: 0, width: width, height: height))
                 context.setFillColor(gray: 0.4, alpha: 1)
@@ -30,13 +32,41 @@ final class ScrollingScreenshotAccumulatorTests: XCTestCase {
                 context.setFillColor(gray: 0, alpha: 0.06)
                 context.fill(CGRect(x: 0, y: 160 + offset % 80, width: 310, height: 80))
                 let image = try XCTUnwrap(context.makeImage()?.cropping(to: CGRect(x: 0, y: 1120, width: width, height: height)))
-                let result = try accumulator.ingest(.init(image: image, scale: 2), expectedPixelShift: direction * 40)
-                if step > 0 { XCTAssertEqual(result.verticalDisplacement, direction * 40) }
-                guard result.totalPixelHeight == height + step * 40 else {
+                let result = try accumulator.ingest(.init(image: image, scale: 2), expectedPixelShift: shift)
+                if index > 0 { XCTAssertEqual(result.verticalDisplacement, shift) }
+                if index > 20 && step >= 0 { XCTAssertEqual(result.state, .retracing) }
+                let span = index <= 20 ? step : 20 - min(0, step)
+                guard result.totalPixelHeight == height + span * 40 else {
                     XCTFail("direction \(direction), step \(step), result \(result)")
                     break
                 }
             }
+        }
+    }
+
+    func testRetraceBothWaysAndCrossBoundaryByOnlyOneRow() throws {
+        let colors = (0..<16).map { TestColor(r: UInt8($0 * 16), g: 100, b: 200) }
+        for pinned in [false, true] {
+            let accumulator = ScrollingScreenshotAccumulator()
+            func sample(_ offset: Int, _ shift: Int) throws -> ScrollingScreenshotIngestResult {
+                let rows = Array(colors[offset..<(offset + 8)])
+                let frame = try makeFrame(rows: pinned ? [.white] + rows + [.black] : rows)
+                return try accumulator.ingest(frame, expectedPixelShift: shift)
+            }
+            _ = try sample(3, 0)
+            XCTAssertEqual(try sample(6, 3).appendedPixelHeight, 3)
+            XCTAssertEqual(try sample(4, -2).state, .retracing)
+            XCTAssertEqual(try sample(4, -2).state, .noProgress)
+            XCTAssertEqual(try sample(6, 2).state, .retracing)
+            XCTAssertEqual(try sample(3, -3).state, .retracing)
+            XCTAssertEqual(try sample(5, 2).state, .retracing)
+            let top = try sample(2, -3)
+            XCTAssertEqual(top.verticalDisplacement, -3)
+            XCTAssertEqual(top.appendedPixelHeight, 1)
+            XCTAssertEqual(try sample(5, 3).state, .retracing)
+            XCTAssertEqual(try sample(7, 2).appendedPixelHeight, 1)
+            let expected = Array(colors[2..<15])
+            XCTAssertEqual(try rowColors(in: accumulator.makeImage()), pinned ? [.white] + expected + [.black] : expected)
         }
     }
 

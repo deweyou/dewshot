@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep scrolling automatically when reversing direction through captured content. Only newly revealed rows extend the screenshot.
+
 - Retry window detection when the selection overlay briefly blocks the first automatic scroll. Resume can now recover the original target.
 
 - Fix automatic scrolling in Feishu and other apps with click-through windows above their content.
