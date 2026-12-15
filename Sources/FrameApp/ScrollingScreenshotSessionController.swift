@@ -70,6 +70,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     private let showsInterface: Bool
     private let captureRegion: CaptureRegion
     private var targetWindow: WindowCandidate?
+    private var pendingWindow: WindowCandidate?
+    private let frontWindowAtPoint: (@MainActor (CGPoint) -> WindowCandidate?)?
     private let windowAtPoint: (@MainActor (CGPoint) -> WindowCandidate?)?
     private let directedScroll: DirectedScroll?
     private let stitchScreenshots: ScrollingScreenshotStitch
@@ -112,6 +114,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         automaticScrolling: @escaping @MainActor () -> Bool = { false },
         directedScroll: DirectedScroll? = nil,
         windowAtPoint: (@MainActor (CGPoint) -> WindowCandidate?)? = nil,
+        frontWindowAtPoint: (@MainActor (CGPoint) -> WindowCandidate?)? = nil,
         maximumScrollSteps: Int = 2000,
         showsInterface: Bool = true,
         captureRegion: @escaping CaptureRegion,
@@ -131,6 +134,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         self.automaticScrolling = automaticScrolling
         self.stepDelay = stepDelay
         self.windowAtPoint = windowAtPoint
+        self.frontWindowAtPoint = frontWindowAtPoint
         self.maximumScrollSteps = maximumScrollSteps
         self.showsInterface = showsInterface
         self.captureRegion = captureRegion
@@ -163,6 +167,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                 let hit = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
                 return WindowCandidateProvider().scrollTarget(at: point, hitWindowNumber: hit)
             },
+            frontWindowAtPoint: { WindowCandidateProvider().candidate(at: $0) },
             captureRegion: { rect in
                 try captureService.captureScrollingFrame(rect: rect)
             },
@@ -206,6 +211,9 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
         let center = CGPoint(x: selection.rect.midX, y: selection.rect.midY)
         targetWindow = windowAtPoint?(center)
+        // The selection overlay can still be the hit-test result after orderOut.
+        // Pin the underlying capture candidate before waiting for it to disappear.
+        pendingWindow = targetWindow == nil ? frontWindowAtPoint?(center) : nil
         if incrementalPipeline != nil {
             activeSession?.phase = .running
             let requested = automaticScrolling()
@@ -329,6 +337,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
         session.pendingWheelPoints = nil
         session.rejectedSamples = 0
+        session.targetRetries = 0
         session.didPauseAutoScroll = session.isAutoScrollingEnabled
         session.isAutoScrollingEnabled.toggle()
         session.notice = session.isAutoScrollingEnabled ? nil : .manualHint
@@ -373,7 +382,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
 
         // Never stitch an occluding window into a capture, including the last frame.
-        if session.processedSampleCount > 0, targetWindow != nil, !targetIsVisible(in: session.selection.rect) {
+        if session.processedSampleCount > 0, targetWindow != nil || pendingWindow != nil,
+           !captureWindowIsVisible(in: session.selection.rect) {
             if final {
                 scheduleIncrementalFinalization(for: session)
             } else {
@@ -615,6 +625,22 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             return
         }
 
+        if targetWindow == nil, pendingWindow != nil, !resolvePendingTarget(in: session.selection.rect),
+           session.targetRetries < 3 {
+            session.targetRetries += 1
+            activeSession = session
+            scheduledStepGeneration += 1
+            let generation = scheduledStepGeneration
+            scheduleStep(0.08) { [weak self] in
+                guard let self, self.scheduledStepGeneration == generation else { return }
+                if self.activeSession?.isAutoScrollingEnabled == true {
+                    self.postIncrementalAutoScrollAndScheduleCapture(sessionID: sessionID)
+                } else {
+                    self.scheduleNextIncrementalSample()
+                }
+            }
+            return
+        }
         guard sendScroll(for: session) else {
             scheduleNextIncrementalSample()
             return
@@ -728,6 +754,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
     private func finishSession() {
         targetWindow = nil
+        pendingWindow = nil
         scheduledStepGeneration += 1
         previewRenderGeneration += 1
         isPreviewRendering = false
@@ -1484,6 +1511,24 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         return downsampledImage
     }
 
+    private func captureWindowIsVisible(in rect: CGRect) -> Bool {
+        if let pendingWindow {
+            return frontWindowAtPoint?(CGPoint(x: rect.midX, y: rect.midY)) == pendingWindow
+        }
+        return targetIsVisible(in: rect)
+    }
+
+    private func resolvePendingTarget(in rect: CGRect) -> Bool {
+        let center = CGPoint(x: rect.midX, y: rect.midY)
+        guard let pendingWindow, frontWindowAtPoint?(center) == pendingWindow,
+              let hit = windowAtPoint?(center), hit.ownerProcessID == pendingWindow.ownerProcessID else {
+            return false
+        }
+        targetWindow = hit
+        self.pendingWindow = nil
+        return true
+    }
+
     private func targetIsVisible(in rect: CGRect) -> Bool {
         guard let windowAtPoint else { return directedScroll != nil }
         guard let targetWindow else { return false }
@@ -1698,6 +1743,7 @@ private struct ScrollingScreenshotSession {
     var latestPreview: CapturedScreenshot?
     var needsFinalSample = false
     var pendingWheelPoints: Int32?
+    var targetRetries = 0
     var rejectedSamples = 0
     var scrollsUp = false
     var processedSampleCount = 0

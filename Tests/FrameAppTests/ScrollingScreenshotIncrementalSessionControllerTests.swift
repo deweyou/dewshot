@@ -87,6 +87,69 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         XCTAssertNil(ScrollingPaneDetector.listViewport(groups: [list, area], in: area))
     }
 
+    func testDismissedSelectionOverlayCanDelayFirstHitWithoutLosingTarget() async {
+        let harness = IncrementalControllerHarness()
+        let controller = await startWithPendingTarget(harness)
+        defer { controller.cancel() }
+        XCTAssertTrue(controller.isAutoScrollingEnabledForTesting())
+        XCTAssertEqual(harness.delays, [0.08])
+        XCTAssertTrue(harness.directions.isEmpty)
+        harness.hit = WindowCandidate(id: 8, ownerProcessID: 42, bounds: harness.front!.bounds)
+        harness.pendingSteps.removeLast()()
+        XCTAssertEqual(harness.directions, [false])
+        XCTAssertEqual(harness.delays.last, 0.15)
+    }
+
+    func testReplacedWindowCannotReceiveRetriesAndResumeRechecksOriginal() async {
+        let harness = IncrementalControllerHarness()
+        let controller = await startWithPendingTarget(harness)
+        defer { controller.cancel() }
+        let original = harness.front
+        harness.front = WindowCandidate(id: 9, ownerProcessID: 42, bounds: original!.bounds)
+        harness.hit = harness.front
+        for _ in 0..<3 { harness.pendingSteps.removeLast()() }
+        XCTAssertFalse(controller.isAutoScrollingEnabledForTesting())
+        XCTAssertTrue(harness.directions.isEmpty)
+        harness.front = original
+        harness.hit = original
+        controller.toggleAutoScroll()
+        XCTAssertEqual(harness.directions, [false])
+    }
+
+    func testPendingTargetRetryRespectsPauseAndCancel() async {
+        for pause in [true, false] {
+            let harness = IncrementalControllerHarness()
+            let controller = await startWithPendingTarget(harness)
+            if pause { controller.toggleAutoScroll() } else { controller.cancel() }
+            harness.hit = harness.front
+            harness.pendingSteps.removeLast()()
+            XCTAssertTrue(harness.directions.isEmpty)
+            XCTAssertEqual(harness.pendingSteps.count, pause ? 1 : 0)
+            controller.cancel()
+        }
+    }
+
+    private func startWithPendingTarget(
+        _ harness: IncrementalControllerHarness
+    ) async -> ScrollingScreenshotSessionController {
+        harness.front = WindowCandidate(id: 7, ownerProcessID: 42, bounds: CGRect(x: 0, y: 0, width: 200, height: 100))
+        let controller = ScrollingScreenshotSessionController(
+            automaticScrolling: { true },
+            directedScroll: { _, up, _ in harness.directions.append(up) },
+            windowAtPoint: { _ in harness.hit },
+            frontWindowAtPoint: { _ in harness.front },
+            showsInterface: false,
+            captureRegion: { try self.makeCapturedFrame(rect: $0) },
+            scheduleStep: { delay, step in harness.delays.append(delay); harness.pendingSteps.append(step) },
+            performStitch: { harness.pendingWork.append($0) },
+            incrementalPipelineFactory: { IncrementalPipelineStub(states: [.initialized]) }, canAutoScroll: { true }
+        )
+        start(controller)
+        harness.pendingWork.removeFirst()()
+        await settleMainActor()
+        return controller
+    }
+
     func testScrollLocksToCropCenterAndPausesWhenTargetChanges() async throws {
         let harness = IncrementalControllerHarness()
         let pipeline = IncrementalPipelineStub(states: [.initialized, .appended, .appended, .noProgress])
@@ -480,6 +543,7 @@ private final class IncrementalControllerHarness {
     var pendingSteps: [@MainActor @Sendable () -> Void] = []
     var pendingWork: [() -> Void] = []
     var captures = 0
+    var hit: WindowCandidate?
     var front: WindowCandidate?
     var directions: [Bool] = []
     var units: [CGScrollEventUnit] = []
