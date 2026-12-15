@@ -385,6 +385,78 @@ final class ScrollingScreenshotIncrementalSessionControllerTests: XCTestCase {
         controller.cancel()
     }
 
+    func testManualHintsExpireAndOnlyReappearAfterRecovery() async throws {
+        let harness = IncrementalControllerHarness()
+        let misses = Array(repeating: ScrollingScreenshotIngestState.unreliableOverlap, count: 3)
+        let pipeline = IncrementalPipelineStub(states: [.initialized] + misses + [.unreliableOverlap, .appended] + misses)
+        let controller = makeController(pipeline: pipeline, harness: harness)
+        start(controller)
+        defer { controller.cancel() }
+        func advance() async {
+            if harness.pendingWork.isEmpty { harness.pendingSteps.removeLast()() }
+            harness.pendingWork.removeFirst()()
+            await settleMainActor()
+        }
+        await advance()
+        XCTAssertEqual(controller.hudNoticeForTesting(), "请缓慢滚动")
+        try await Task.sleep(for: .milliseconds(2150))
+        XCTAssertNil(controller.hudNoticeForTesting())
+        await advance()
+        await advance()
+        XCTAssertNil(controller.hudNoticeForTesting())
+        await advance()
+        XCTAssertEqual(controller.hudNoticeForTesting(), "请往回滚一点")
+        try await Task.sleep(for: .milliseconds(2150))
+        await advance()
+        XCTAssertNil(controller.hudNoticeForTesting())
+        await advance()
+        for _ in 0..<3 { await advance() }
+        XCTAssertEqual(controller.hudNoticeForTesting(), "请往回滚一点")
+        controller.toggleAutoScroll()
+        controller.toggleAutoScroll()
+        XCTAssertNil(controller.hudNoticeForTesting())
+    }
+
+    func testAutomaticCorrectionHalvesTheOutstandingStepAndIsBounded() async {
+        for recovers in [true, false] {
+            let harness = IncrementalControllerHarness()
+            let misses = Array(repeating: ScrollingScreenshotIngestState.unreliableOverlap, count: 3)
+            let states: [ScrollingScreenshotIngestState] = [.initialized, .appended] + misses + misses
+                + (recovers ? [.appended, .appended, .appended, .appended] : misses)
+            let pipeline = IncrementalPipelineStub(states: states)
+            let controller = ScrollingScreenshotSessionController(
+                automaticScrolling: { true },
+                directedScroll: { _, up, _ in harness.directions.append(up) },
+                showsInterface: false,
+                captureRegion: { try self.makeCapturedFrame(rect: $0) },
+                scheduleStep: { _, step in harness.pendingSteps.append(step) },
+                performStitch: { harness.pendingWork.append($0) },
+                incrementalPipelineFactory: { pipeline }, canAutoScroll: { true }
+            )
+            controller.start(
+                selection: .init(rect: CGRect(x: 10, y: 20, width: 4, height: 160), kind: .region),
+                strings: .init(language: .zhHans), onComplete: { _ in }, onCancel: {},
+                onFailure: { XCTFail(String(describing: $0)) }
+            )
+            for i in states.indices {
+                if i > 0 { harness.pendingSteps.removeLast()() }
+                harness.pendingWork.removeFirst()()
+                await settleMainActor()
+            }
+            XCTAssertEqual(Array(harness.directions.prefix(4)), [false, false, true, true])
+            XCTAssertEqual(Array(pipeline.shifts.prefix(9)), [nil, 20, 20, 20, 20, 10, 10, 10, 5])
+            XCTAssertEqual(controller.isAutoScrollingEnabledForTesting(), recovers)
+            if recovers {
+                XCTAssertEqual(pipeline.shifts.last!, 20)
+                XCTAssertNil(controller.hudNoticeForTesting())
+            } else {
+                XCTAssertEqual(harness.directions.count, 4)
+                XCTAssertEqual(controller.hudNoticeForTesting(), "请往回滚一点")
+            }
+            controller.cancel()
+        }
+    }
+
     func testPersistentRejectionPausesWithoutExtraWheelEvents() async {
         for state: ScrollingScreenshotIngestState in [.historicalRepeat, .unreliableOverlap] {
             let pipeline = IncrementalPipelineStub(states: [.initialized, state, state, state])
@@ -554,6 +626,7 @@ private final class IncrementalControllerHarness {
 private final class IncrementalPipelineStub: ScrollingScreenshotIncrementalProcessing, @unchecked Sendable {
     private var states: [ScrollingScreenshotIngestState]
     private let previewImage: NSImage
+    private(set) var shifts: [Int?] = []
     private(set) var ingestCount = 0
     private(set) var finishCallCount = 0
 
@@ -563,6 +636,7 @@ private final class IncrementalPipelineStub: ScrollingScreenshotIncrementalProce
     }
 
     func ingest(_ frame: ScrollingScreenshotProcessingFrame) throws -> ScrollingScreenshotProcessedSample {
+        shifts.append(frame.expectedPixelShift)
         ingestCount += 1
         let state = states.removeFirst()
         let totalHeight = state == .appended ? 6 : 4

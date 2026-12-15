@@ -89,6 +89,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     private let boundaryOverlayController = RecordingBoundaryOverlayController()
     private var activeSession: ScrollingScreenshotSession?
     private var scheduledStepGeneration = 0
+    private let streamsManualFrames: Bool
+    private var manualStream: ScrollingFrameStream?
+    private var frameSize: (width: Int, height: Int)?
+    private var noticeExpiry: Task<Void, Never>?
     private var scrollPanel: NSPanel?
     private var hudPanel: NSPanel?
     private var hudStackView: NSStackView?
@@ -110,6 +114,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
     init(
         stepDelay: TimeInterval = 0.30,
+        streamsManualFrames: Bool = false,
         showsButtonLabels: @escaping @MainActor () -> Bool = { false },
         automaticScrolling: @escaping @MainActor () -> Bool = { false },
         directedScroll: DirectedScroll? = nil,
@@ -133,6 +138,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         self.showsButtonLabels = showsButtonLabels
         self.automaticScrolling = automaticScrolling
         self.stepDelay = stepDelay
+        self.streamsManualFrames = streamsManualFrames
         self.windowAtPoint = windowAtPoint
         self.frontWindowAtPoint = frontWindowAtPoint
         self.maximumScrollSteps = maximumScrollSteps
@@ -161,6 +167,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
     convenience init(captureService: CaptureService = CaptureService()) {
         self.init(
+            streamsManualFrames: true,
             showsButtonLabels: { SettingsStore.captureToolbar().showsLabels },
             automaticScrolling: { SettingsStore.automaticScrolling() },
             windowAtPoint: { point in
@@ -188,6 +195,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         onRetryableFailure: @escaping (Error) -> Void,
         onFailure: @escaping (Error) -> Void
     ) {
+        stopManualStream()
+        frameSize = nil
         closeInterface()
         scheduledStepGeneration += 1
         previewRenderGeneration += 1
@@ -221,7 +230,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             Self.devLog?.notice("Start auto requested=\(requested, privacy: .public) enabled=\(enabled, privacy: .public)")
             activeSession?.isAutoScrollingEnabled = enabled
             activeSession?.showsAutoScrollPermissionHelp = requested && !enabled
-            activeSession?.notice = enabled ? nil : .manualHint
+            if !requested {
+                activeSession?.notice = .manualHint
+                expireNotice(.manualHint)
+            }
         }
         if showsInterface {
             showInterface(selection: selection, strings: strings)
@@ -241,6 +253,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         session.phase = .running
         session.notice = .manualHint
         activeSession = session
+        expireNotice(.manualHint)
         updateHUDControls()
         previewPresenter?.show(selectionRect: session.selection.rect)
         if incrementalPipeline != nil {
@@ -261,6 +274,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         isPreviewRendering = false
         pendingPreviewSamples = nil
         session.needsFinalSample = session.notice != .captureFailure && session.notice != .captureLimit
+        stopManualStream()
         session.phase = .finishing
         session.isAutoScrollingEnabled = false
         session.showsAutoScrollPermissionHelp = false
@@ -340,7 +354,12 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         session.targetRetries = 0
         session.didPauseAutoScroll = session.isAutoScrollingEnabled
         session.isAutoScrollingEnabled.toggle()
-        session.notice = session.isAutoScrollingEnabled ? nil : .manualHint
+        session.notice = nil
+        session.reducedDistance = nil
+        session.stableSteps = 0
+        session.didWarnAboutOverlap = false
+        session.firstMissTime = nil
+        if session.isAutoScrollingEnabled { stopManualStream() }
         session.consecutiveAutoScrollNoProgressSamples = 0
         activeSession = session
         updateHUDControls()
@@ -373,7 +392,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
     }
 
-    private func captureIncrementalSample(final: Bool = false) {
+    private func captureIncrementalSample(final: Bool = false, streamedImage: CGImage? = nil) {
         guard let session = activeSession,
               session.phase == (final ? .finishing : .running),
               let pipeline = incrementalPipeline,
@@ -394,19 +413,23 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
 
         do {
-            let screenshot = try captureRegion(session.selection.rect)
-            guard let image = screenshot.image.cgImage(
-                forProposedRect: nil,
-                context: nil,
-                hints: nil
-            ) else {
-                throw ScrollingScreenshotStitchingError.outputEncodingFailed
+            let rect = session.selection.rect
+            let image: CGImage
+            if let streamedImage {
+                image = streamedImage
+            } else {
+                let screenshot = try captureRegion(rect)
+                guard let snapshot = screenshot.image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+                    throw ScrollingScreenshotStitchingError.outputEncodingFailed
+                }
+                image = snapshot
             }
-            let scale = CGFloat(image.width) / max(screenshot.image.size.width, 1)
+            frameSize = (image.width, image.height)
+            let scale = CGFloat(image.width) / max(rect.width, 1)
             let processingFrame = ScrollingScreenshotProcessingFrame(
                 image: image,
                 scale: scale,
-                rect: screenshot.rect,
+                rect: rect,
                 expectedPixelShift: session.pendingWheelPoints.flatMap { points in
                     if session.wheelUnit == .line {
                         return session.lineStepPixels.map { points < 0 ? -$0 : $0 }
@@ -443,6 +466,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         switch result {
         case let .success(sample):
             session.processedSampleCount += 1
+            session.canvasHeight = sample.progress.totalPixelHeight
             activeSession = session
             applyIncrementalProgress(sample, sessionID: sessionID)
             guard let currentSession = activeSession,
@@ -475,13 +499,15 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         activeSession?.pendingWheelPoints = nil
         activeSession?.isAutoScrollingEnabled = false
         activeSession?.showsAutoScrollPermissionHelp = false
+        stopManualStream()
+        scheduledStepGeneration += 1
         activeSession?.notice = limit ? .captureLimit : .captureFailure
         updateHUDControls()
     }
 
     @objc func retrySample() {
         guard activeSession?.phase == .running, activeSession?.notice == .captureFailure else { return }
-        activeSession?.notice = .manualHint
+        activeSession?.notice = nil
         updateHUDControls()
         captureIncrementalSample()
     }
@@ -503,9 +529,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         }
         let status: ScrollingScreenshotPreviewStatus
         switch sample.progress.state {
-        case .retracing:
-            return
-        case .initialized, .appended:
+        case .initialized, .appended, .retracing:
             status = .capturing
         case .noProgress, .historicalRepeat:
             status = .noNewContent
@@ -513,8 +537,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             status = .unreliableOverlap
         }
 
-        previewPresenter?.update(image: sample.previewImage, status: status)
         if let previewImage = sample.previewImage {
+            previewPresenter?.update(image: previewImage, status: status)
             lastPreviewPixelHeight = sample.progress.totalPixelHeight
             publishPreview(
                 image: previewImage,
@@ -536,26 +560,41 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
 
         if !session.isAutoScrollingEnabled {
             let previousNotice = session.notice
-            if progress.state == .noProgress || progress.state == .appended {
-                session.pendingWheelPoints = nil
-                activeSession = session
+            let showedPermissionHelp = session.showsAutoScrollPermissionHelp
+            if progress.state != .unreliableOverlap {
+                session.rejectedSamples = 0
+                session.firstMissTime = nil
             }
             switch progress.state {
-            case .appended where previousNotice != .automaticLimit:
-                session.showsAutoScrollPermissionHelp = false
-                session.notice = nil
-            case .unreliableOverlap:
-                session.notice = previousNotice == .unmatched ? .unmatched : .tooFast
-                if session.notice != previousNotice {
+            case .appended, .retracing, .noProgress:
+                session.pendingWheelPoints = nil
+                session.didWarnAboutOverlap = false
+                if progress.state != .noProgress && previousNotice != .automaticLimit {
                     session.showsAutoScrollPermissionHelp = false
+                    session.notice = nil
+                } else if previousNotice == .unmatched {
+                    session.notice = nil
+                }
+            case .unreliableOverlap:
+                session.rejectedSamples += 1
+                // Three streamed frames can arrive within one short animation.
+                let now = ProcessInfo.processInfo.systemUptime
+                let firstMiss = session.firstMissTime ?? now
+                session.firstMissTime = firstMiss
+                if session.rejectedSamples >= 3, !session.didWarnAboutOverlap,
+                   manualStream?.ready != true || now - firstMiss >= 0.25 {
+                    session.didWarnAboutOverlap = true
+                    session.notice = .unmatched
+                    session.showsAutoScrollPermissionHelp = false
+                    expireNotice(.unmatched)
                 }
             case .historicalRepeat:
                 session.notice = .earlierContent
-            case .initialized, .appended, .retracing, .noProgress:
+            case .initialized:
                 break
             }
-            if session.notice != previousNotice || session.showsAutoScrollPermissionHelp != activeSession?.showsAutoScrollPermissionHelp {
-                activeSession = session
+            activeSession = session
+            if session.notice != previousNotice || session.showsAutoScrollPermissionHelp != showedPermissionHelp {
                 updateHUDControls()
             }
             scheduleNextIncrementalSample()
@@ -574,6 +613,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                     session.lineStepPixels = abs(delta)
                 }
                 session.hasAutoScrollProgress = true
+                if session.reducedDistance != nil {
+                    session.stableSteps += 1
+                    if session.stableSteps >= 3 { session.reducedDistance = nil }
+                }
             }
             session.consecutiveAutoScrollNoProgressSamples = 0
             activeSession = session
@@ -611,10 +654,38 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
                 scheduleNextIncrementalSample()
                 return
             }
+            // Undo only part of a known pixel step. Never guess a line height,
+            // reverse a user gesture, or keep oscillating around a failed match.
+            if progress.state == .unreliableOverlap, session.hasAutoScrollProgress,
+               session.wheelUnit == .pixel, session.completedScrollSteps < maximumScrollSteps,
+               let pending = session.pendingWheelPoints, (pending < 0) == session.scrollsUp,
+               abs(pending) >= 10,
+               directedScroll != nil || CGEventSource.secondsSinceLastEventType(
+                   .hidSystemState, eventType: .scrollWheel
+               ) > ProcessInfo.processInfo.systemUptime - session.lastWheelTime {
+                let rollback = abs(pending) / 2
+                guard sendScroll(for: session, reversing: true, distance: rollback) else {
+                    scheduleNextIncrementalSample()
+                    return
+                }
+                // The reference frame is still the last accepted one.
+                session.pendingWheelPoints = pending - pending.signum() * rollback
+                session.reducedDistance = rollback
+                session.stableSteps = 0
+                session.rejectedSamples = 0
+                session.completedScrollSteps += 1
+                activeSession = session
+                scheduleNextIncrementalSample()
+                return
+            }
             // Keep the direction guard on a rejected position until the user
             // returns to the last good frame or the next overlap is verified.
             session.isAutoScrollingEnabled = false
             session.notice = progress.state == .historicalRepeat ? .earlierContent : .unmatched
+            if session.notice == .unmatched {
+                session.didWarnAboutOverlap = true
+                expireNotice(.unmatched)
+            }
             activeSession = session
             updateHUDControls()
             scheduleNextIncrementalSample()
@@ -655,24 +726,71 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
             }
             return
         }
-        guard sendScroll(for: session) else {
+        let distance = session.reducedDistance ?? Self.scrollWheelDelta(for: session.selection.rect)
+        session.lastWheelTime = ProcessInfo.processInfo.systemUptime
+        guard sendScroll(for: session, distance: distance) else {
             scheduleNextIncrementalSample()
             return
         }
-        let distance = Self.scrollWheelDelta(for: session.selection.rect)
         session.pendingWheelPoints = session.scrollsUp ? -distance : distance
         session.completedScrollSteps += 1
         activeSession = session
         scheduleNextIncrementalSample()
     }
 
+    private func stopManualStream() {
+        manualStream?.stop()
+        manualStream = nil
+    }
+
+    private func consumeLatestFrame(_ source: ScrollingFrameStream) {
+        guard source === manualStream, incrementalProcessingSessionID == nil,
+              let image = source.take() else { return }
+        scheduledStepGeneration += 1
+        captureIncrementalSample(streamedImage: image)
+    }
+
+    private func expireNotice(_ notice: ScrollingScreenshotNotice) {
+        noticeExpiry?.cancel()
+        let id = activeSession?.id
+        noticeExpiry = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            guard let self, self.activeSession?.id == id, self.activeSession?.notice == notice else { return }
+            self.activeSession?.notice = nil
+            self.updateHUDControls()
+        }
+    }
+
     private func scheduleNextIncrementalSample() {
+        if streamsManualFrames, let session = activeSession, !session.isAutoScrollingEnabled,
+           session.notice != .missingTarget, let frameSize {
+            if let manualStream {
+                if incrementalProcessingSessionID == nil, let image = manualStream.take() {
+                    captureIncrementalSample(streamedImage: image)
+                    return
+                }
+            } else {
+                let source = ScrollingFrameStream { [weak self] in self?.consumeLatestFrame($0) }
+                manualStream = source
+                let rect = session.selection.rect
+                Task { await source.start(rect: rect, width: frameSize.width, height: frameSize.height) }
+            }
+        }
         scheduledStepGeneration += 1
         let generation = scheduledStepGeneration
         let delay = activeSession?.isAutoScrollingEnabled == true ? 0.15 : stepDelay
         scheduleStep(delay) { [weak self] in
             guard let self,
                   self.scheduledStepGeneration == generation else {
+                return
+            }
+            // Idle streams produce no complete frames. Flush a deferred preview or
+            // retry a failed match once the page settles, otherwise stay asleep.
+            if self.manualStream?.ready == true, let session = self.activeSession,
+               session.notice != .missingTarget,
+               session.rejectedSamples == 0 || session.didWarnAboutOverlap,
+               self.lastPreviewPixelHeight == session.canvasHeight {
+                self.scheduleNextIncrementalSample()
                 return
             }
             self.captureIncrementalSample()
@@ -767,6 +885,8 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
     }
 
     private func finishSession() {
+        stopManualStream()
+        noticeExpiry?.cancel()
         targetWindow = nil
         pendingWindow = nil
         scheduledStepGeneration += 1
@@ -1217,6 +1337,10 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         guard var session = activeSession, session.phase == .running,
               session.notice != .captureLimit, session.notice != .automaticLimit,
               session.notice != .captureFailure else { return }
+        if session.scrollsUp != up {
+            session.reducedDistance = nil
+            session.stableSteps = 0
+        }
         session.scrollsUp = up
         session.consecutiveAutoScrollNoProgressSamples = 0
         activeSession = session
@@ -1549,18 +1673,21 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         return windowAtPoint(CGPoint(x: rect.midX, y: rect.midY)) == targetWindow
     }
 
-    private func sendScroll(for session: ScrollingScreenshotSession) -> Bool {
+    private func sendScroll(
+        for session: ScrollingScreenshotSession, reversing: Bool = false, distance: Int32? = nil
+    ) -> Bool {
+        let up = session.scrollsUp != reversing
         let rect = session.selection.rect
         guard targetIsVisible(in: rect) else {
             pauseForMissingTarget(session)
             return false
         }
         if let directedScroll {
-            directedScroll(rect, session.scrollsUp, session.wheelUnit)
+            directedScroll(rect, up, session.wheelUnit)
             return true
         }
         guard let targetWindow, let event = Self.scrollEvent(
-            for: rect, window: targetWindow, up: session.scrollsUp, unit: session.wheelUnit
+            for: rect, window: targetWindow, up: up, unit: session.wheelUnit, pixelDistance: distance
         ) else {
             pauseForMissingTarget(session)
             return false
@@ -1574,13 +1701,15 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         paused.pendingWheelPoints = nil
         paused.isAutoScrollingEnabled = false
         paused.didPauseAutoScroll = true
+        stopManualStream()
         paused.notice = .missingTarget
         activeSession = paused
         updateHUDControls()
     }
 
     static func scrollEvent(
-        for rect: CGRect, window: WindowCandidate, up: Bool, unit: CGScrollEventUnit = .pixel
+        for rect: CGRect, window: WindowCandidate, up: Bool, unit: CGScrollEventUnit = .pixel,
+        pixelDistance: Int32? = nil
     ) -> CGEvent? {
         let center = CGPoint(x: rect.midX, y: rect.midY)
         guard window.bounds.contains(center), window.id != 0, window.ownerProcessID > 0,
@@ -1591,7 +1720,7 @@ final class ScrollingScreenshotSessionController: ScrollingScreenshotSessionCont
         let local = window.ownerProcessID == getpid()
             ? CGPoint(x: offset.x, y: center.y - window.bounds.minY)
             : CGPoint(x: offset.x, y: primary.frame.maxY - offset.y)
-        let distance: Int32 = unit == .line ? 1 : scrollWheelDelta(for: rect)
+        let distance: Int32 = unit == .line ? 1 : (pixelDistance ?? scrollWheelDelta(for: rect))
         guard let source = CGEventSource(stateID: .privateState),
               let wheel = CGEvent(scrollWheelEvent2Source: source, units: unit, wheelCount: 2,
                                   wheel1: up ? distance : -distance, wheel2: 0, wheel3: 0),
@@ -1760,6 +1889,12 @@ private struct ScrollingScreenshotSession {
     var pendingWheelPoints: Int32?
     var targetRetries = 0
     var rejectedSamples = 0
+    var canvasHeight = 0
+    var didWarnAboutOverlap = false
+    var firstMissTime: TimeInterval?
+    var reducedDistance: Int32?
+    var stableSteps = 0
+    var lastWheelTime: TimeInterval = 0
     var scrollsUp = false
     var processedSampleCount = 0
     var didPauseAutoScroll = false
@@ -1779,7 +1914,6 @@ private enum ScrollingScreenshotNotice {
     case startupStalled
     case earlierContent
     case unmatched
-    case tooFast
     case captureFailure
     case captureLimit
     case automaticLimit
@@ -1791,9 +1925,7 @@ private enum ScrollingScreenshotNotice {
         case (.zhHans, .startupStalled): "页面没有移动，请在选区内手动滚动"
         case (.zhHans, .noNewContent): "未发现新内容，可以完成"
         case (.zhHans, .earlierContent): "已回到截过的位置，可继续滚动或完成"
-        case (.zhHans, .tooFast): "可能滚动太快，请往回滚一点"
-        case (.en, .tooFast): "Scrolling too fast? Scroll back a little."
-        case (.zhHans, .unmatched): "请往回滚一点，继续截图"
+        case (.zhHans, .unmatched): "请往回滚一点"
         case (.zhHans, .captureFailure): "捕获中断，可重试或完成"
         case (.zhHans, .captureLimit): "已达到长截图上限。点「完成」保留已捕获部分。"
         case (.zhHans, .automaticLimit): "已达到自动滚动上限。可手动继续或点「完成」。"
@@ -1802,7 +1934,7 @@ private enum ScrollingScreenshotNotice {
         case (.en, .startupStalled): "Page didn’t move. Scroll manually inside the selection."
         case (.en, .noNewContent): "No new content. You can finish."
         case (.en, .earlierContent): "Already captured. Keep scrolling or choose Finish."
-        case (.en, .unmatched): "Couldn't stitch the next part. Scroll back and retry slowly, or choose Finish."
+        case (.en, .unmatched): "Scroll back a little."
         case (.en, .captureFailure): "Capture interrupted. Retry or finish."
         case (.en, .captureLimit): "Capture limit reached. Choose Finish to keep what was captured."
         case (.en, .automaticLimit): "Auto-scroll limit reached. Scroll manually or choose Finish."

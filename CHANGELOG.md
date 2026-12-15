@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Capture manual scrolling continuously and refresh the preview up to five times a second. Automatic scrolling can retry a missed match with smaller steps. Brief hints disappear on their own.
+
 - Keep scrolling automatically when reversing direction through captured content. Only newly revealed rows extend the screenshot.
 
 - Retry window detection when the selection overlay briefly blocks the first automatic scroll. Resume can now recover the original target.

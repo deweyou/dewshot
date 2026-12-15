@@ -25,12 +25,17 @@ final class ScrollingScreenshotIncrementalPipeline: ScrollingScreenshotIncrement
     private let fullResolutionAccumulator: ScrollingScreenshotAccumulator
     private var firstFrameScale: CGFloat?
     private var lastPreview: NSImage?
+    private var previewDirty = false
+    private var nextPreviewTime: TimeInterval = 0
+    private let uptime: @Sendable () -> TimeInterval
     private var selectionRect: CGRect?
 
     init(
         previewMaximumPixelWidth: Int = 440,
+        uptime: @escaping @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
         fullResolutionConfiguration: ScrollingScreenshotAccumulatorConfiguration = .init()
     ) {
+        self.uptime = uptime
         self.previewMaximumPixelWidth = max(1, previewMaximumPixelWidth)
         fullResolutionAccumulator = ScrollingScreenshotAccumulator(
             configuration: fullResolutionConfiguration
@@ -46,16 +51,24 @@ final class ScrollingScreenshotIncrementalPipeline: ScrollingScreenshotIncrement
         let progress = try fullResolutionAccumulator.ingest(
             ScrollingScreenshotFrame(image: frame.image, scale: frame.scale), expectedPixelShift: frame.expectedPixelShift
         )
-        guard progress.state == .initialized || progress.state == .appended else {
+        if progress.state == .initialized || progress.state == .appended { previewDirty = true }
+        let now = uptime()
+        guard previewDirty, now >= nextPreviewTime else {
             return ScrollingScreenshotProcessedSample(progress: progress, previewImage: nil)
         }
 
+        nextPreviewTime = now + 0.2
+        refreshPreview()
+        return ScrollingScreenshotProcessedSample(progress: progress, previewImage: lastPreview)
+    }
+
+    private func refreshPreview() {
         let previewImage = try? fullResolutionAccumulator.makePreview(
             maximumWidth: previewMaximumPixelWidth, maximumHeight: previewMaximumPixelHeight
         )
 
         lastPreview = previewImage.map { NSImage(cgImage: $0, size: CGSize(width: $0.width, height: $0.height)) }
-        return ScrollingScreenshotProcessedSample(progress: progress, previewImage: lastPreview)
+        previewDirty = false
     }
 
     func finish(outputID: UUID) throws -> CapturedScreenshot {
@@ -64,6 +77,7 @@ final class ScrollingScreenshotIncrementalPipeline: ScrollingScreenshotIncrement
             throw ScrollingScreenshotStitchingError.insufficientFrames
         }
 
+        if previewDirty { refreshPreview() }
         var cardPreview = lastPreview
         if lastPreview == nil || lastPreview?.size.height == CGFloat(previewMaximumPixelHeight),
            let card = try? fullResolutionAccumulator.makeCardPreview(maximumWidth: previewMaximumPixelWidth),

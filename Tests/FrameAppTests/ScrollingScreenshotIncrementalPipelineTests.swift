@@ -1,8 +1,39 @@
+import os
 import AppKit
 import XCTest
 @testable import FrameApp
 
 final class ScrollingScreenshotIncrementalPipelineTests: XCTestCase {
+    @MainActor
+    func testManualStreamCoalescesFramesAndIgnoresLateCallbacksAfterStop() async throws {
+        var notifications = 0
+        let stream = ScrollingFrameStream { _ in notifications += 1 }
+        func buffer(width: Int) throws -> CVPixelBuffer {
+            var result: CVPixelBuffer?
+            let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:]] as CFDictionary
+            let status = CVPixelBufferCreate(nil, width, 32, kCVPixelFormatType_32BGRA, attributes, &result)
+            XCTAssertEqual(status, kCVReturnSuccess)
+            return try XCTUnwrap(result)
+        }
+
+        var initial: CVPixelBuffer? = try buffer(width: 32)
+        weak var discarded = initial
+        stream.offer(try XCTUnwrap(initial))
+        initial = nil
+        for width in 33...64 { stream.offer(try buffer(width: width)) }
+        XCTAssertNil(discarded)
+        await Task.yield()
+        XCTAssertEqual(notifications, 1)
+        XCTAssertEqual(stream.take()?.width, 64)
+        XCTAssertNil(stream.take())
+        stream.offer(try buffer(width: 32))
+        stream.stop()
+        stream.offer(try buffer(width: 32))
+        await Task.yield()
+        XCTAssertNil(stream.take())
+        XCTAssertEqual(notifications, 1)
+    }
+
     func testIngestCanRunFromDetachedBackgroundTask() async throws {
         let pipeline = UncheckedSendableBox(
             ScrollingScreenshotIncrementalPipeline(previewMaximumPixelWidth: 4)
@@ -17,8 +48,21 @@ final class ScrollingScreenshotIncrementalPipelineTests: XCTestCase {
         XCTAssertNotNil(sample.previewImage)
     }
 
+    func testPendingPreviewFlushesWhenMotionStops() throws {
+        let clock = OSAllocatedUnfairLock(initialState: 0.0)
+        let pipeline = ScrollingScreenshotIncrementalPipeline(
+            previewMaximumPixelWidth: 4, uptime: { clock.withLock { $0 } }
+        )
+        let second = try makeFrame(rows: [.blue, .yellow, .cyan, .magenta])
+        _ = try pipeline.ingest(makeFrame(rows: [.red, .green, .blue, .yellow]))
+        XCTAssertNil(try pipeline.ingest(second).previewImage)
+        clock.withLock { $0 = 0.21 }
+        XCTAssertEqual(try pipeline.ingest(second).previewImage?.size.height, 6)
+        XCTAssertNil(try pipeline.ingest(second).previewImage)
+    }
+
     func testAcceptedFramesProducePreviewAndFinishEncodesAcceptedCanvas() throws {
-        let pipeline = ScrollingScreenshotIncrementalPipeline(previewMaximumPixelWidth: 4)
+        let pipeline = ScrollingScreenshotIncrementalPipeline(previewMaximumPixelWidth: 4, uptime: { 0 })
         let first = try makeFrame(rows: [.red, .green, .blue, .yellow])
         let second = try makeFrame(rows: [.blue, .yellow, .cyan, .magenta])
 
@@ -30,7 +74,8 @@ final class ScrollingScreenshotIncrementalPipelineTests: XCTestCase {
         XCTAssertNotNil(initial.previewImage)
         XCTAssertEqual(appended.progress.state, .appended)
         XCTAssertEqual(appended.progress.totalPixelHeight, 6)
-        XCTAssertNotNil(appended.previewImage)
+        XCTAssertNil(appended.previewImage)
+        XCTAssertEqual(output.scrollingPreview?.size.height, 6)
         XCTAssertFalse(output.pngData.isEmpty)
         XCTAssertEqual(output.image.cgImage(forProposedRect: nil, context: nil, hints: nil)?.height, 6)
     }
