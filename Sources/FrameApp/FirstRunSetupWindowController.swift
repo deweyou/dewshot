@@ -246,21 +246,39 @@ struct FirstRunSetupView: View {
 
     private var chinese: Bool { strings.language == .zhHans }
 
-    private static let settingsIcon: NSImage = {
-        let workspace = NSWorkspace.shared
-        guard let url = workspace.urlForApplication(withBundleIdentifier: "com.apple.systempreferences") else {
-            return NSApp.applicationIconImage
+    private static let logo = Bundle.main.url(forResource: "dewshot-logo", withExtension: "svg")
+        .flatMap { NSImage(contentsOf: $0) }
+
+    @ViewBuilder
+    private var welcomeIcon: some View {
+        if let logo = Self.logo {
+            let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+            let mark = Image(nsImage: logo)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .foregroundStyle(LinearGradient(colors: [.white, .white.opacity(0.82)],
+                                                 startPoint: .top, endPoint: .bottom))
+                .frame(width: 30, height: 30)
+                .shadow(color: .black.opacity(0.2), radius: 2, y: 1)
+                .frame(width: 56, height: 56)
+            if #available(macOS 26, *) {
+                mark.glassEffect(.regular, in: shape)
+            } else {
+                mark.background(.thinMaterial, in: shape)
+            }
+        } else {
+            Image(nsImage: NSApp.applicationIconImage).resizable()
         }
-        return workspace.icon(forFile: url.path)
-    }()
+    }
 
     private static let wordmark = Bundle.main.url(forResource: "dewshot-wordmark", withExtension: "svg")
         .flatMap { NSImage(contentsOf: $0) }
 
     private var hero: some View {
         VStack(spacing: 7) {
-            Image(nsImage: Self.settingsIcon)
-                .resizable().frame(width: 62, height: 62)
+            welcomeIcon
+                .frame(width: 62, height: 62)
                 .accessibilityHidden(true)
             HStack(alignment: .center, spacing: 8) {
                 Text(chinese ? "准备好使用" : "Get ready to use")

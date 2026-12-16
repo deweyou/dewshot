@@ -180,6 +180,7 @@ fi
 cp "$EXECUTABLE_PATH" "$MACOS_DIR/DewShot"
 chmod +x "$MACOS_DIR/DewShot"
 
+cp "$ROOT_DIR/assets/brand/dewshot-logo.svg" "$RESOURCES_DIR/dewshot-logo.svg"
 cp "$ROOT_DIR/assets/brand/dewshot-wordmark.svg" "$RESOURCES_DIR/dewshot-wordmark.svg"
 cp "$APP_RESOURCES_DIR/DewShot.icns" "$RESOURCES_DIR/DewShot.icns"
 cp "$APP_RESOURCES_DIR/PrivacyInfo.xcprivacy" "$RESOURCES_DIR/PrivacyInfo.xcprivacy"
