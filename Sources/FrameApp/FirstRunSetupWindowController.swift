@@ -196,8 +196,12 @@ struct FirstRunSetupView: View {
             WelcomeLandscape()
                 .drawingGroup(opaque: true)
                 .blur(radius: state.showingTutorial ? 0 : 14, opaque: true)
-                .overlay(Color(red: 0.09, green: 0.06, blue: 0.26)
-                    .opacity(state.showingTutorial ? 0 : 0.42))
+                .overlay {
+                    LinearGradient(colors: [.black.opacity(0.28), .clear],
+                                   startPoint: UnitPoint(x: 0.5, y: 0.21),
+                                   endPoint: UnitPoint(x: 0.5, y: 0.48))
+                        .opacity(state.showingTutorial ? 0 : 1)
+                }
                 .accessibilityHidden(true)
 
             if state.showingTutorial {
@@ -297,7 +301,7 @@ struct FirstRunSetupView: View {
             Text(chinese ? "在系统设置中开启以下权限，充分体验 DewShot。" :
                 "Enable these permissions in System Settings to get the most out of DewShot.")
                 .font(.system(size: 14))
-                .foregroundStyle(.white.opacity(0.8))
+                .foregroundStyle(.white.opacity(0.9))
         }
         .padding(.top, 38)
     }
@@ -413,7 +417,7 @@ struct FirstRunSetupView: View {
                     if page != .screenRecording {
                         Text(strings.language == .zhHans ? "可选" : "Optional")
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.white.opacity(0.8))
+                            .foregroundStyle(.white.opacity(0.9))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(.white.opacity(0.14), in: Capsule())
@@ -421,7 +425,7 @@ struct FirstRunSetupView: View {
                 }
                 Text(purpose)
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(.white.opacity(0.9))
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
@@ -457,9 +461,9 @@ struct FirstRunSetupView: View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         return shape
             .fill(.ultraThinMaterial)
-            .overlay(shape.fill(.white.opacity(0.055)))
-            .overlay(shape.strokeBorder(.white.opacity(0.16), lineWidth: 0.8))
-            .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+            .overlay(shape.fill(.white.opacity(0.085)))
+            .overlay(shape.strokeBorder(.white.opacity(0.24), lineWidth: 0.8))
+            .shadow(color: .black.opacity(0.07), radius: 8, y: 3)
     }
 
     var canStartCapture: Bool {

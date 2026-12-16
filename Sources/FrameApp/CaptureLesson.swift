@@ -23,7 +23,7 @@ struct CaptureLesson: View {
                     path.addRect(CGRect(x: 0, y: 0, width: 580, height: 610))
                     path.addRect(selection)
                 }
-                .fill(.black.opacity(0.32), style: FillStyle(eoFill: true))
+                .fill(.black.opacity(0.22), style: FillStyle(eoFill: true))
                 if progress > 0 && progress < 1 {
                     Path(selection).stroke(.white.opacity(0.9))
                 } else if progress == 1 {
@@ -55,8 +55,12 @@ struct CaptureLesson: View {
 struct WelcomeLandscape: View {
     var body: some View {
         ZStack {
-            LinearGradient(colors: [.indigo, Color(red: 0.88, green: 0.61, blue: 0.78), .orange],
-                           startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: [
+                .init(color: Color(red: 0.49, green: 0.48, blue: 0.84), location: 0),
+                .init(color: Color(red: 0.76, green: 0.65, blue: 0.91), location: 0.29),
+                .init(color: Color(red: 1, green: 0.76, blue: 0.75), location: 0.47),
+                .init(color: Color(red: 0.95, green: 0.67, blue: 0.83), location: 1)
+            ], startPoint: .top, endPoint: .bottom)
             Circle().fill(.yellow.opacity(0.32)).blur(radius: 36).frame(width: 154).position(x: 347, y: 246)
             Circle().fill(Color(red: 1, green: 0.93, blue: 0.77)).frame(width: 80).position(x: 347, y: 246)
             ForEach(0..<4) { i in
@@ -69,9 +73,9 @@ struct WelcomeLandscape: View {
                     p.addLine(to: CGPoint(x: 580, y: 610))
                     p.addLine(to: CGPoint(x: 0, y: 610))
                 }
-                .fill(Color(red: 0.16, green: 0.12, blue: 0.43).opacity(0.32 + Double(i) * 0.18))
+                .fill(Color(red: 0.36, green: 0.33, blue: 0.67).opacity(0.26 + Double(i) * 0.14))
             }
-            LinearGradient(colors: [.clear, Color(red: 0.07, green: 0.06, blue: 0.22)],
+            LinearGradient(colors: [.clear, Color(red: 0.31, green: 0.3, blue: 0.59)],
                            startPoint: UnitPoint(x: 0.5, y: 0.64), endPoint: .bottom)
         }
     }
