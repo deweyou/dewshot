@@ -5,6 +5,14 @@ import XCTest
 @testable import FrameApp
 
 final class FirstRunSetupTests: XCTestCase {
+    @MainActor
+    func testLessonUsesIconsOnlyAndKeepsVisibleActionOrder() {
+        let toolbar = CaptureToolbarConfiguration(order: [.recording, .text], hidden: [.delayed], showsLabels: true)
+        let lesson = CaptureLesson(strings: AppStrings(language: .zhHans), toolbar: toolbar)
+        XCTAssertFalse(lesson.toolbar.showsLabels)
+        XCTAssertEqual(lesson.toolbar.visible, toolbar.visible)
+    }
+
     func testGlobalShortcutTestingRequiresExplicitOptInForDev() {
         XCTAssertFalse(AppLaunchMode(bundleID: "dev.deweyou.dewshot.dev", arguments: []).usesGlobalShortcuts)
         XCTAssertTrue(AppLaunchMode(bundleID: "dev.deweyou.dewshot.dev", arguments: ["--hotkeys"]).usesGlobalShortcuts)
@@ -95,6 +103,19 @@ final class FirstRunSetupTests: XCTestCase {
     }
 
     @MainActor
+    func testRevokedAccessReturnsFromTutorialToPermissions() {
+        var granted = true
+        let state = FirstRunSetupState(hasAccess: { granted }, requestAccess: {}, openSettings: {})
+        state.showingTutorial = true
+        state.refresh()
+        XCTAssertTrue(state.showingTutorial)
+        granted = false
+        state.refresh()
+        XCTAssertFalse(state.showingTutorial)
+        XCTAssertEqual(state.phase, .needsPermission)
+    }
+
+    @MainActor
     func testWelcomeViewFitsBothLanguagesAcrossPermissionPhases() {
         _ = NSApplication.shared
         for strings in [AppStrings(language: .en), AppStrings(language: .zhHans)] {
@@ -112,7 +133,6 @@ final class FirstRunSetupTests: XCTestCase {
                 onStartCapture: {}
             )
 
-            var fittedHeights: [CGFloat] = []
             for phase in [FirstRunSetupState.Phase.needsPermission, .waitingForPermission, .ready] {
                 if phase == .waitingForPermission { state.requestPermission() }
                 if phase == .ready {
@@ -120,12 +140,10 @@ final class FirstRunSetupTests: XCTestCase {
                     state.refresh()
                 }
                 let host = NSHostingView(rootView: view)
-                XCTAssertEqual(host.fittingSize.width, 476)
-                XCTAssertGreaterThan(host.fittingSize.height, 450)
-                XCTAssertLessThan(host.fittingSize.height, 620)
-                fittedHeights.append(host.fittingSize.height)
+                XCTAssertEqual(host.fittingSize, CGSize(width: 580, height: 610))
             }
-            XCTAssertEqual(Set(fittedHeights).count, 1, "\(strings.language) heights: \(fittedHeights)")
+            state.showingTutorial = true
+            XCTAssertEqual(NSHostingView(rootView: view).fittingSize, CGSize(width: 580, height: 610))
         }
     }
 
@@ -137,7 +155,7 @@ final class FirstRunSetupTests: XCTestCase {
         status.messages[.screenshot] = "Shortcut already in use"
         let view = FirstRunSetupView(
             strings: AppStrings(language: .en), screenshotShortcut: .default, recordingShortcut: .defaultRecording,
-            state: FirstRunSetupState(hasAccess: { false }, requestAccess: {}, openSettings: {}),
+            state: FirstRunSetupState(hasAccess: { true }, requestAccess: {}, openSettings: {}),
             shortcutControls: FirstRunShortcutControls(status: status, apply: { kind, shortcut in
                 applied.append((kind, shortcut))
                 return nil
@@ -148,18 +166,15 @@ final class FirstRunSetupTests: XCTestCase {
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.contentView = host
         host.layoutSubtreeIfNeeded()
-        func recorders(in view: NSView) -> [ShortcutRecorderButton] {
-            if let button = view as? ShortcutRecorderButton { return [button] }
-            return view.subviews.flatMap { recorders(in: $0) }
-        }
         let buttons = recorders(in: host)
         XCTAssertEqual(buttons.count, 2)
         let recorder = try XCTUnwrap(buttons.first { $0.title == ScreenshotShortcut.default.displayName })
         let recording = try XCTUnwrap(buttons.first { $0.title == ScreenshotShortcut.defaultRecording.displayName })
-        let top = recorder.convert(recorder.bounds, to: nil)
-        let bottom = recording.convert(recording.bounds, to: nil)
-        XCTAssertGreaterThanOrEqual(top.minY, bottom.maxY)
-        XCTAssertEqual(top.minX, bottom.minX, accuracy: 1)
+        let left = recorder.convert(recorder.bounds, to: nil)
+        let right = recording.convert(recording.bounds, to: nil)
+        XCTAssertLessThan(left.maxX, right.minX)
+        XCTAssertEqual(left.midY, right.midY, accuracy: 1)
+        XCTAssertFalse(view.canStartCapture)
         XCTAssertEqual(recorder.toolTip, status.messages[.screenshot])
         XCTAssertEqual(recorder.accessibilityHelp(), recorder.toolTip)
         func press(_ letter: String, code: UInt16) throws {
@@ -179,7 +194,7 @@ final class FirstRunSetupTests: XCTestCase {
     }
 
     @MainActor
-    func testStartRequiresScreenAccessAndTwoAvailableShortcuts() {
+    func testStartRequiresScreenAccessAndAcceptsUnassignedShortcuts() {
         var granted = false
         let state = FirstRunSetupState(hasAccess: { granted }, requestAccess: {}, openSettings: {})
         let status = ShortcutRegistrationStatus()
@@ -191,8 +206,9 @@ final class FirstRunSetupTests: XCTestCase {
         XCTAssertFalse(welcome(.default, .defaultRecording).canStartCapture)
         granted = true
         state.refresh()
-        XCTAssertFalse(welcome(nil, .defaultRecording).canStartCapture)
-        XCTAssertFalse(welcome(.default, nil).canStartCapture)
+        XCTAssertTrue(welcome(nil, nil).canStartCapture)
+        XCTAssertTrue(welcome(nil, .defaultRecording).canStartCapture)
+        XCTAssertTrue(welcome(.default, nil).canStartCapture)
         XCTAssertFalse(welcome(.default, .default).canStartCapture)
         for kind in [HotKeyController.HotKeyKind.screenshot, .recording] {
             status.messages[kind] = "Conflict"
@@ -203,18 +219,42 @@ final class FirstRunSetupTests: XCTestCase {
     }
 
     @MainActor
+    func testWelcomeShowsBothConfiguredShortcutsBeforeEditing() {
+        let view = FirstRunSetupView(
+            strings: AppStrings(language: .zhHans),
+            screenshotShortcut: ScreenshotShortcut(key: .letter("K"), modifiers: [.option]),
+            recordingShortcut: ScreenshotShortcut(key: .letter("B"), modifiers: [.command]),
+            state: FirstRunSetupState(hasAccess: { false }, requestAccess: {}, openSettings: {}),
+            onStartCapture: {}
+        )
+        let host = NSHostingView(rootView: view)
+        host.setFrameSize(host.fittingSize)
+        host.layoutSubtreeIfNeeded()
+        let buttons = recorders(in: host)
+        XCTAssertEqual(Set(buttons.map(\.title)), ["⌥K", "⌘B"])
+        XCTAssertTrue(buttons.allSatisfy { $0.isEnabled && !$0.isHiddenOrHasHiddenAncestor })
+    }
+
+    @MainActor
+    private func recorders(in view: NSView) -> [ShortcutRecorderButton] {
+        if let button = view as? ShortcutRecorderButton { return [button] }
+        return view.subviews.flatMap { recorders(in: $0) }
+    }
+
+    @MainActor
     func testWelcomeViewWrapsLongShortcutsWithoutClipping() {
         _ = NSApplication.shared
         let modifiers = Set(ScreenshotShortcutModifier.allCases)
-        let host = NSHostingView(rootView: FirstRunSetupView(
+        let view = FirstRunSetupView(
             strings: AppStrings(language: .en),
             screenshotShortcut: ScreenshotShortcut(key: .letter("A"), modifiers: modifiers),
             recordingShortcut: ScreenshotShortcut(key: .letter("R"), modifiers: modifiers),
-            state: FirstRunSetupState(hasAccess: { false }, requestAccess: {}, openSettings: {}),
+            state: FirstRunSetupState(hasAccess: { true }, requestAccess: {}, openSettings: {}),
             onStartCapture: {}
-        ))
+        )
+        let host = NSHostingView(rootView: view)
 
-        XCTAssertEqual(host.fittingSize.width, 476)
-        XCTAssertLessThan(host.fittingSize.height, 620)
+        XCTAssertEqual(host.fittingSize.width, 580)
+        XCTAssertEqual(host.fittingSize.height, 610)
     }
 }

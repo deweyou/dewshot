@@ -17,13 +17,13 @@
 
 The website download requires an Apple silicon Mac with macOS 26 or later. Download the disk image from the [DewShot website](https://dewshot.deweyou.me/en/), open it, and drag DewShot into Applications. Earlier versions were published as Frame on [GitHub Releases](https://github.com/deweyou/dewshot/releases).
 
-1. Open the app and follow the welcome window to grant Screen Recording access. Set the screenshot and recording shortcuts there too. A conflict is shown beside the affected shortcut. Get Started becomes available once screen access is granted and both shortcuts are ready. Selecting it adds DewShot to the menu bar and activates the global shortcuts. Closing setup early resumes it on the next launch.
+1. Grant Screen Recording access and review both shortcuts on the first page. Click either shortcut and press a new combination to change it. Click × to clear either or both shortcuts. Resolve any remaining conflicts, then select Continue to preview a capture. Take a Screenshot adds DewShot to the menu bar, activates the shortcuts, and starts your first screenshot. If you close setup early, it resumes on the next launch.
 2. Press `⌘⇧A` for a screenshot or `⌘⇧R` to start a recording. Both actions are also in the menu bar.
 3. Use the corner preview to copy or save the result.
 
 Screenshots and recordings are processed on your Mac. No account is required to use DewShot.
 
-Use Settings → About DewShot → Software Updates to check for and install a newer website release. Sharing of feature usage, operation timings, and crash diagnostics is controlled in Settings → Privacy & Permissions.
+Use Settings → About DewShot → Software Updates to check for and install a newer website release. When you select Take a Screenshot, DewShot shares feature usage, operation timings, and crash diagnostics by default. You can turn sharing off in Settings → Privacy & Permissions.
 
 ## Menu bar and previews
 
@@ -83,7 +83,7 @@ DewShot needs the macOS Screen Recording permission so it can see what is on you
 screen when you take a screenshot or recording. The name sounds broader than
 screenshots, but macOS uses this permission for screenshot apps too.
 On first launch, the welcome window guides you through this
-permission and checks that both shortcuts are available before your first capture.
+permission and checks any assigned shortcuts before your first capture.
 If System Settings opens, the DewShot guide shows how to enable it or drag
 the app into the list when it is missing.
 

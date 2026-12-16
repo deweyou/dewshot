@@ -1523,8 +1523,8 @@ struct AppStrings {
 
     var firstRunStartCapture: String {
         switch language {
-        case .zhHans: "开始使用"
-        case .en: "Get Started"
+        case .zhHans: "开始截图"
+        case .en: "Take a Screenshot"
         }
     }
 
@@ -1542,19 +1542,20 @@ struct AppStrings {
         }
     }
 
-    func permissionGuideMessage(appName: String) -> String {
+    func permissionGuideMessage(appName: String, page: PermissionSettingsPage) -> String {
+        let list = switch (language, page) {
+        case (.zhHans, .screenRecording): "录屏与系统录音"
+        case (.zhHans, .accessibility): "辅助功能"
+        case (.zhHans, .inputMonitoring): "输入监控"
+        case (.en, .screenRecording): "Screen & System Audio Recording"
+        case (.en, .accessibility): "Accessibility"
+        case (.en, .inputMonitoring): "Input Monitoring"
+        }
         switch language {
         case .zhHans:
-            "在系统设置中打开 \(appName) 的开关。"
+            return "将 \(appName) 拖到上方「\(list)」列表并打开开关"
         case .en:
-            "Turn on \(appName) in System Settings."
-        }
-    }
-
-    var permissionGuideDrag: String {
-        switch language {
-        case .zhHans: "列表里没有？拖进去添加"
-        case .en: "Missing from the list? Drag to add."
+            return "Drag \(appName) to the \(list) list above and turn it on."
         }
     }
 

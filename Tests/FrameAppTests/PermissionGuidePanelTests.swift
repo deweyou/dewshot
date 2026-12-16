@@ -3,6 +3,20 @@ import XCTest
 @testable import FrameApp
 
 final class PermissionGuidePanelTests: XCTestCase {
+    func testGuideNamesTheDestinationListForEachPermission() {
+        let targets: [(PermissionSettingsPage, String, String)] = [
+            (.screenRecording, "录屏与系统录音", "Screen & System Audio Recording"),
+            (.accessibility, "辅助功能", "Accessibility"),
+            (.inputMonitoring, "输入监控", "Input Monitoring")
+        ]
+        for (page, zh, en) in targets {
+            let chinese = AppStrings(language: .zhHans).permissionGuideMessage(appName: "DewShot Dev", page: page)
+            let english = AppStrings(language: .en).permissionGuideMessage(appName: "DewShot", page: page)
+            XCTAssertTrue(chinese.contains("DewShot Dev 拖到上方「\(zh)」列表"))
+            XCTAssertTrue(english.contains("Drag DewShot to the \(en) list above"))
+        }
+    }
+
     @MainActor
     func testGuidePinsSettingsEvenWhenAFilePickerIsLargerAndFrontmost() {
         let settings = (id: CGWindowID(15), frame: CGRect(x: 0, y: 0, width: 700, height: 600))
@@ -14,36 +28,36 @@ final class PermissionGuidePanelTests: XCTestCase {
     }
 
     @MainActor
-    func testGuideUsesOpenSpaceBesideSettingsOnExternalDisplay() {
+    func testGuideAlignsWithBottomRightOfSettingsOnExternalDisplay() {
         let screen = CGRect(x: -1440, y: 40, width: 1440, height: 840)
         let settings = CGRect(x: -1350, y: 130, width: 850, height: 710)
-        let size = CGSize(width: 310, height: 160)
+        let size = CGSize(width: 460, height: 100)
 
         let origin = PermissionGuidePanel.origin(for: size, beside: settings, in: screen)
 
-        XCTAssertEqual(origin, CGPoint(x: -488, y: 680))
-        XCTAssertFalse(settings.intersects(CGRect(origin: origin, size: size)))
+        XCTAssertEqual(origin, CGPoint(x: -972, y: 142))
+        XCTAssertTrue(settings.contains(CGRect(origin: origin, size: size)))
     }
 
     @MainActor
-    func testGuideMovesBelowSettingsWhenNeitherSideFits() {
+    func testGuideClampsToScreenWhenSettingsIsPartlyOffscreen() {
         let screen = CGRect(x: 0, y: 40, width: 1200, height: 860)
-        let settings = CGRect(x: 190, y: 275, width: 850, height: 600)
-        let size = CGSize(width: 310, height: 160)
+        let settings = CGRect(x: 510, y: -15, width: 850, height: 600)
+        let size = CGSize(width: 460, height: 100)
 
         let origin = PermissionGuidePanel.origin(for: size, beside: settings, in: screen)
 
-        XCTAssertEqual(origin, CGPoint(x: 460, y: 103))
+        XCTAssertEqual(origin, CGPoint(x: 728, y: 52))
     }
 
     @MainActor
     func testGuideStaysVisibleWhenSettingsFillsDisplay() {
         let screen = CGRect(x: 0, y: 40, width: 1200, height: 860)
-        let size = CGSize(width: 310, height: 160)
+        let size = CGSize(width: 460, height: 100)
 
         let origin = PermissionGuidePanel.origin(for: size, beside: screen, in: screen)
 
         XCTAssertTrue(screen.contains(CGRect(origin: origin, size: size)))
-        XCTAssertLessThan(origin.x, screen.midX)
+        XCTAssertEqual(origin.x, screen.maxX - size.width - 12)
     }
 }

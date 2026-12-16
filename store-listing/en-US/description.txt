@@ -9,4 +9,4 @@ Select an area to record and save it as an MP4 or GIF. Show the pointer, clicks,
 Use it now or find it later
 Drag a screenshot into a chat or document, or pin it to your desktop for reference. Reopen recent screenshots and recordings from History.
 
-Requires macOS 26 or later. Screenshots and recordings are processed on your Mac. No account is required. You can turn off usage statistics and diagnostics on the welcome screen or in Settings.
+Requires macOS 26 or later. Screenshots and recordings are processed on your Mac. No account is required. Usage statistics and diagnostics are on by default. You can turn them off in Settings.

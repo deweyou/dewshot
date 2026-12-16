@@ -94,7 +94,7 @@ enum SettingsStore {
     static let imageAnnotationLineWidthKey = "imageAnnotationLineWidth"
     static let imageAnnotationFontSizeKey = "imageAnnotationFontSize"
     private static let imageAnnotationDetailedStyleKey = "imageAnnotationDetailedStyle"
-    private static let disabledRecordingShortcut = ""
+    private static let disabledShortcut = ""
 
     static func firstRunSetupProgress(defaults: UserDefaults = .standard) -> FirstRunSetupProgress {
         FirstRunSetupProgress(rawValue: defaults.string(forKey: firstRunSetupProgressKey) ?? "") ?? .new
@@ -107,15 +107,21 @@ enum SettingsStore {
         defaults.set(progress.rawValue, forKey: firstRunSetupProgressKey)
     }
 
-    static func screenshotShortcut(defaults: UserDefaults = .standard) -> ScreenshotShortcut {
-        ScreenshotShortcut.persistedValue(for: defaults.string(forKey: screenshotShortcutKey))
+    static func screenshotShortcut(defaults: UserDefaults = .standard) -> ScreenshotShortcut? {
+        let rawValue = defaults.string(forKey: screenshotShortcutKey)
+        guard rawValue != disabledShortcut else { return nil }
+        return ScreenshotShortcut.persistedValue(for: rawValue)
     }
 
     static func setScreenshotShortcut(
-        _ shortcut: ScreenshotShortcut,
+        _ shortcut: ScreenshotShortcut?,
         defaults: UserDefaults = .standard
     ) {
-        defaults.set(shortcut.storageValue, forKey: screenshotShortcutKey)
+        // Preserve the unassigned recording shortcut for legacy users who took its default.
+        if !hasSavedRecordingShortcut(defaults: defaults), screenshotShortcut(defaults: defaults) == .defaultRecording {
+            setRecordingShortcut(nil, defaults: defaults)
+        }
+        defaults.set(shortcut?.storageValue ?? disabledShortcut, forKey: screenshotShortcutKey)
     }
 
     static func recordingShortcut(defaults: UserDefaults = .standard) -> ScreenshotShortcut? {
@@ -130,7 +136,7 @@ enum SettingsStore {
         _ shortcut: ScreenshotShortcut?,
         defaults: UserDefaults = .standard
     ) {
-        defaults.set(shortcut?.storageValue ?? disabledRecordingShortcut, forKey: recordingShortcutKey)
+        defaults.set(shortcut?.storageValue ?? disabledShortcut, forKey: recordingShortcutKey)
     }
 
     static func hasSavedRecordingShortcut(defaults: UserDefaults = .standard) -> Bool {

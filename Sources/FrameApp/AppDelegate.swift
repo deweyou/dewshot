@@ -241,7 +241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard let self, self.hasScreenRecordingAccess() else { return false }
                 guard self.launchMode.usesGlobalShortcuts else { return true }
                 self.registerConfiguredShortcuts()
-                guard self.shortcutStatus.messages.isEmpty, SettingsStore.recordingShortcut() != nil else {
+                guard self.shortcutStatus.messages.isEmpty else {
                     self.hotKeyController?.unregister()
                     return false
                 }
@@ -400,7 +400,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let shortcut = hotKeyController?.shortcut ?? SettingsStore.screenshotShortcut()
+        guard let shortcut = hotKeyController?.shortcut ?? SettingsStore.screenshotShortcut() else { return }
         activeRecordingSession.recordKeyboardHint(recordingHintLabel(for: shortcut))
     }
 
@@ -1801,7 +1801,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindowController.update(strings: strings)
     }
 
-    private func changeScreenshotShortcut(to shortcut: ScreenshotShortcut) -> Bool {
+    private func changeScreenshotShortcut(to shortcut: ScreenshotShortcut?) -> Bool {
         applySettingsShortcut(.screenshot, value: shortcut)
     }
 
@@ -1828,7 +1828,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         do {
             defer { if isConfiguringWelcome { hotKeyController?.unregister() } }
             try hotKeyController?.register(kind, value: value)
-            if kind == .screenshot, let value { SettingsStore.setScreenshotShortcut(value) }
+            if kind == .screenshot { SettingsStore.setScreenshotShortcut(value) }
             if kind == .recording { SettingsStore.setRecordingShortcut(value) }
             shortcutStatus.messages[kind] = nil
             statusItemController?.updateShortcuts(screenshotShortcut: SettingsStore.screenshotShortcut(),
