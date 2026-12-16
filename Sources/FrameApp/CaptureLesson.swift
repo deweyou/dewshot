@@ -19,42 +19,41 @@ struct CaptureLesson: View {
             let progress = t * t * (3 - 2 * t)
             let selection = CGRect(origin: region.origin, size: CGSize(width: region.width * progress, height: region.height * progress))
             ZStack(alignment: .topLeading) {
-                landscape
-                ZStack(alignment: .topLeading) {
-                    Path { path in
-                        path.addRect(CGRect(x: 0, y: 0, width: 580, height: 610))
-                        path.addRect(selection)
-                    }
-                    .fill(.black.opacity(0.32), style: FillStyle(eoFill: true))
-                    if progress > 0 && progress < 1 {
-                        Path(selection).stroke(.white.opacity(0.9))
-                    } else if progress == 1 {
-                        Path { path in
-                            for corner in selectionChromeCornerPaths(in: region, lineWidth: 2.5) {
-                                path.addLines(corner.points)
-                            }
-                        }
-                        .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
-                        .shadow(radius: 2)
-                        LessonToolbar(strings: strings, toolbar: toolbar, region: region)
-                            .fixedSize()
-                            .allowsHitTesting(false)
-                            .position(x: region.midX, y: region.maxY + 10 + toolbar.layout.height / 2)
-                    }
-                    Image(systemName: "cursorarrow")
-                        .font(.system(size: 25)).foregroundStyle(.white)
-                        .shadow(radius: 2)
-                        .position(x: selection.maxX + 7, y: selection.maxY + 12)
+                Path { path in
+                    path.addRect(CGRect(x: 0, y: 0, width: 580, height: 610))
+                    path.addRect(selection)
                 }
-                .opacity(reduceMotion ? 1 : min(1, (5 - time) * 3, time * 4))
+                .fill(.black.opacity(0.32), style: FillStyle(eoFill: true))
+                if progress > 0 && progress < 1 {
+                    Path(selection).stroke(.white.opacity(0.9))
+                } else if progress == 1 {
+                    Path { path in
+                        for corner in selectionChromeCornerPaths(in: region, lineWidth: 2.5) {
+                            path.addLines(corner.points)
+                        }
+                    }
+                    .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+                    .shadow(radius: 2)
+                    LessonToolbar(strings: strings, toolbar: toolbar, region: region)
+                        .fixedSize()
+                        .allowsHitTesting(false)
+                        .position(x: region.midX, y: region.maxY + 10 + toolbar.layout.height / 2)
+                }
+                Image(systemName: "cursorarrow")
+                    .font(.system(size: 25)).foregroundStyle(.white)
+                    .shadow(radius: 2)
+                    .position(x: selection.maxX + 7, y: selection.maxY + 12)
             }
+            .opacity(reduceMotion ? 1 : min(1, (5 - time) * 3, time * 4))
         }
         .frame(width: 580, height: 610)
         .clipped()
         .accessibilityHidden(true)
     }
+}
 
-    private var landscape: some View {
+struct WelcomeLandscape: View {
+    var body: some View {
         ZStack {
             LinearGradient(colors: [.indigo, Color(red: 0.88, green: 0.61, blue: 0.78), .orange],
                            startPoint: .top, endPoint: .bottom)

@@ -181,7 +181,7 @@ struct FirstRunSetupView: View {
     let strings: AppStrings
     @State var screenshotShortcut: ScreenshotShortcut?
     @State var recordingShortcut: ScreenshotShortcut?
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let state: FirstRunSetupState
     var requiresShortcuts = true
     var shortcutControls = FirstRunShortcutControls()
@@ -192,7 +192,14 @@ struct FirstRunSetupView: View {
     private let permissionRefresh = Timer.publish(every: 0.7, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        VStack(spacing: 0) {
+        ZStack {
+            WelcomeLandscape()
+                .drawingGroup(opaque: true)
+                .blur(radius: state.showingTutorial ? 0 : 14, opaque: true)
+                .overlay(Color(red: 0.09, green: 0.06, blue: 0.26)
+                    .opacity(state.showingTutorial ? 0 : 0.42))
+                .accessibilityHidden(true)
+
             if state.showingTutorial {
                 CaptureLesson(strings: strings, toolbar: SettingsStore.captureToolbar())
                     .overlay(alignment: .bottom) {
@@ -204,21 +211,25 @@ struct FirstRunSetupView: View {
                         backButton.padding(14)
                     }
             } else {
-                hero.fixedSize(horizontal: false, vertical: true)
-                ScrollView {
-                    setupCards
-                        .padding(.horizontal, 48)
-                        .padding(.top, 32)
-                        .padding(.bottom, 12)
+                VStack(spacing: 0) {
+                    hero.fixedSize(horizontal: false, vertical: true)
+                    ScrollView {
+                        setupCards
+                            .padding(.horizontal, 48)
+                            .padding(.top, 32)
+                            .padding(.bottom, 12)
+                    }
+                    .scrollBounceBehavior(.basedOnSize)
+                    primaryButton
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(14)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                primaryButton
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .padding(14)
+                .environment(\.colorScheme, .dark)
             }
         }
         .frame(width: 580, height: 610)
-        .background(.regularMaterial)
+        .clipped()
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.38), value: state.showingTutorial)
         .ignoresSafeArea()
         .onAppear { AppTelemetry.setup(granted: state.phase == .ready) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
@@ -268,7 +279,7 @@ struct FirstRunSetupView: View {
             Text(chinese ? "在系统设置中开启以下权限，充分体验 DewShot。" :
                 "Enable these permissions in System Settings to get the most out of DewShot.")
                 .font(.system(size: 14))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.white.opacity(0.8))
         }
         .padding(.top, 38)
     }
@@ -336,7 +347,7 @@ struct FirstRunSetupView: View {
         VStack(spacing: 10) {
             if requiresShortcuts {
                 shortcutCard
-                Divider().padding(.vertical, 10)
+                Divider().overlay(.white.opacity(0.15)).padding(.vertical, 10)
             }
             permissionRow(
                 .screenRecording, title: chinese ? "屏幕录制" : "Screen Recording",
@@ -384,15 +395,15 @@ struct FirstRunSetupView: View {
                     if page != .screenRecording {
                         Text(strings.language == .zhHans ? "可选" : "Optional")
                             .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.white.opacity(0.8))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
-                            .background(.primary.opacity(0.065), in: Capsule())
+                            .background(.white.opacity(0.14), in: Capsule())
                     }
                 }
                 Text(purpose)
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.white.opacity(0.8))
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
@@ -413,7 +424,7 @@ struct FirstRunSetupView: View {
                         .font(.system(size: 12, weight: .medium))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
-                        .background(.primary.opacity(0.065), in: Capsule())
+                        .background(.white.opacity(0.14), in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(title), \(strings.settingsOpenSystemSettings)")
@@ -425,10 +436,12 @@ struct FirstRunSetupView: View {
     }
 
     private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .fill(.white.opacity(colorScheme == .dark ? 0.09 : 0.82))
-            .shadow(color: .black.opacity(0.09), radius: 8, y: 3)
-            .shadow(color: .black.opacity(0.05), radius: 2)
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return shape
+            .fill(.ultraThinMaterial)
+            .overlay(shape.fill(.white.opacity(0.055)))
+            .overlay(shape.strokeBorder(.white.opacity(0.16), lineWidth: 0.8))
+            .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
     }
 
     var canStartCapture: Bool {
@@ -481,11 +494,9 @@ struct FirstRunSetupView: View {
         }
         return Group {
             if #available(macOS 26, *) {
-                button.buttonStyle(WelcomeGlassButtonStyle(tint: tutorial ? nil : .accentColor))
-            } else if tutorial {
-                button.buttonStyle(.bordered).tint(.primary)
+                button.buttonStyle(WelcomeGlassButtonStyle())
             } else {
-                button.buttonStyle(.borderedProminent)
+                button.buttonStyle(.bordered).tint(.primary)
             }
         }
         .controlSize(.large)
@@ -498,7 +509,6 @@ struct FirstRunSetupView: View {
 
 @available(macOS 26, *)
 private struct WelcomeGlassButtonStyle: ButtonStyle {
-    let tint: Color?
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -506,7 +516,7 @@ private struct WelcomeGlassButtonStyle: ButtonStyle {
             .padding(.horizontal, 13)
             .foregroundStyle(isEnabled ? Color.white : Color.secondary)
             .contentShape(Capsule())
-            .glassEffect(.regular.tint(isEnabled ? tint : nil).interactive(isEnabled), in: Capsule())
+            .glassEffect(.regular.interactive(isEnabled), in: Capsule())
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
     }
 }
