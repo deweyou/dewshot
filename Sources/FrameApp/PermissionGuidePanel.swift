@@ -27,12 +27,7 @@ enum PermissionSettingsPage {
               let strings,
               !hasAccess else { return }
 
-        let title = switch self {
-        case .screenRecording: strings.screenRecordingGuideTitle
-        case .accessibility: strings.settingsAccessibilityPermission
-        case .inputMonitoring: strings.settingsInputMonitoringPermission
-        }
-        PermissionGuidePanel.shared.show(title: title, strings: strings, source: source, hasAccess: { hasAccess })
+        PermissionGuidePanel.shared.show(page: self, strings: strings, source: source)
     }
 }
 
@@ -44,13 +39,14 @@ final class PermissionGuidePanel {
     private var panel: NSPanel?
     private var followTask: Task<Void, Never>?
 
-    func show(title: String, strings: AppStrings, source: NSWindow?, hasAccess: @escaping () -> Bool) {
+    func show(page: PermissionSettingsPage, strings: AppStrings, source: NSWindow?) {
         dismiss()
         let bundle = Bundle.main
         let appName = bundle.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "DewShot"
         let icon = NSWorkspace.shared.icon(forFile: bundle.bundleURL.path)
         let card = PermissionGuideCard(
             strings: strings,
+            page: page,
             appName: appName,
             bundleURL: bundle.bundleURL,
             icon: icon,
@@ -68,7 +64,11 @@ final class PermissionGuidePanel {
             backing: .buffered,
             defer: false
         )
-        panel.title = title
+        panel.title = switch page {
+        case .screenRecording: strings.screenRecordingGuideTitle
+        case .accessibility: strings.settingsAccessibilityPermission
+        case .inputMonitoring: strings.settingsInputMonitoringPermission
+        }
         panel.contentView = host
         panel.isFloatingPanel = true
         panel.level = .floating
@@ -87,7 +87,7 @@ final class PermissionGuidePanel {
             var settingsWasRunning = false
             let launchDeadline = ContinuousClock.now + .seconds(5)
             while !Task.isCancelled, let self {
-                if hasAccess() {
+                if page.hasAccess {
                     self.dismiss()
                     return
                 }
@@ -196,6 +196,7 @@ final class PermissionGuidePanel {
 
 private struct PermissionGuideCard: View {
     let strings: AppStrings
+    let page: PermissionSettingsPage
     let appName: String
     let bundleURL: URL
     let icon: NSImage
@@ -214,8 +215,8 @@ private struct PermissionGuideCard: View {
                         .shadow(color: .black.opacity(0.18), radius: 4, y: 2)
                         .frame(width: 32, height: 32)
                         .accessibilityHidden(true)
-                    Text(strings.permissionGuideMessage(appName: appName))
-                        .font(.system(size: 13, weight: .medium))
+                    Text(strings.permissionGuideMessage(appName: appName, page: page))
+                        .font(.system(size: 13))
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 6)
@@ -239,7 +240,7 @@ private struct PermissionGuideCard: View {
         .padding(.bottom, 20)
         .frame(width: 512)
         .background(.thickMaterial, in: panelShape)
-        .overlay(panelShape.strokeBorder(.primary.opacity(0.12)).allowsHitTesting(false))
+        .overlay(panelShape.strokeBorder(.primary.opacity(0.08), lineWidth: 0.5).allowsHitTesting(false))
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -248,12 +249,12 @@ private struct PermissionGuideCard: View {
         return HStack(spacing: 8) {
             Image(nsImage: icon).resizable().frame(width: 32, height: 32)
                 .accessibilityHidden(true)
-            Text(appName).font(.system(size: 13, weight: .medium))
+            Text(appName).font(.system(size: 13))
         }
         .padding(.horizontal, 6)
         .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.8), in: shape)
-        .overlay(shape.strokeBorder(.primary.opacity(0.1)))
+        .overlay(shape.strokeBorder(.primary.opacity(0.06), lineWidth: 0.5))
         .overlay {
             PermissionAppDragSource(bundleURL: bundleURL, icon: icon)
                 .accessibilityHidden(true)

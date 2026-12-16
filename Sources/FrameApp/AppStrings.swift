@@ -1542,12 +1542,20 @@ struct AppStrings {
         }
     }
 
-    func permissionGuideMessage(appName: String) -> String {
+    func permissionGuideMessage(appName: String, page: PermissionSettingsPage) -> String {
+        let list = switch (language, page) {
+        case (.zhHans, .screenRecording): "录屏与系统录音"
+        case (.zhHans, .accessibility): "辅助功能"
+        case (.zhHans, .inputMonitoring): "输入监控"
+        case (.en, .screenRecording): "Screen & System Audio Recording"
+        case (.en, .accessibility): "Accessibility"
+        case (.en, .inputMonitoring): "Input Monitoring"
+        }
         switch language {
         case .zhHans:
-            "打开 \(appName) 的开关。找不到？拖到上方列表。"
+            return "将 \(appName) 拖到上方「\(list)」列表并打开开关"
         case .en:
-            "Turn on \(appName). Not listed? Drag it to the list above."
+            return "Drag \(appName) to the \(list) list above and turn it on."
         }
     }
 

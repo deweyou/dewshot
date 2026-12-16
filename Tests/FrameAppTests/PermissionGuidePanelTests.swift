@@ -3,6 +3,20 @@ import XCTest
 @testable import FrameApp
 
 final class PermissionGuidePanelTests: XCTestCase {
+    func testGuideNamesTheDestinationListForEachPermission() {
+        let targets: [(PermissionSettingsPage, String, String)] = [
+            (.screenRecording, "录屏与系统录音", "Screen & System Audio Recording"),
+            (.accessibility, "辅助功能", "Accessibility"),
+            (.inputMonitoring, "输入监控", "Input Monitoring")
+        ]
+        for (page, zh, en) in targets {
+            let chinese = AppStrings(language: .zhHans).permissionGuideMessage(appName: "DewShot Dev", page: page)
+            let english = AppStrings(language: .en).permissionGuideMessage(appName: "DewShot", page: page)
+            XCTAssertTrue(chinese.contains("DewShot Dev 拖到上方「\(zh)」列表"))
+            XCTAssertTrue(english.contains("Drag DewShot to the \(en) list above"))
+        }
+    }
+
     @MainActor
     func testGuidePinsSettingsEvenWhenAFilePickerIsLargerAndFrontmost() {
         let settings = (id: CGWindowID(15), frame: CGRect(x: 0, y: 0, width: 700, height: 600))
