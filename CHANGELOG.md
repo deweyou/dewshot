@@ -6,7 +6,7 @@
 
 - Usage statistics and diagnostics now default to on when you finish setup. To turn them off, open Settings → Privacy & Permissions. Existing choices are preserved.
 
-- The welcome window shows the screenshot shortcut on the left and the recording shortcut on the right, with each label close to its field. Translucent setup cards fade away as a lavender and peach sunset comes into focus for the selection demo. On macOS 26, the DewShot logo sits on a glass tile above setup, and both pages use untinted Liquid Glass buttons. The drag guide moves from DewShot to the bottom of System Settings.
+- The welcome window shows the screenshot shortcut on the left and the recording shortcut on the right, with each label close to its field. Translucent setup cards fade away as a lavender and peach sunset comes into focus for the selection demo. On macOS 26, the DewShot logo sits on a glass tile above setup, and both pages use untinted Liquid Glass buttons. The permission guide moves to the bottom of System Settings and places a Back button beside the draggable app row.
 
 - Keep the scrolling screenshot preview close to the selection as the image grows taller and narrower.
 

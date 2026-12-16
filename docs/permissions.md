@@ -16,7 +16,7 @@ On recent macOS versions, the permission prompt may mention bypassing the system
 When DewShot opens the Screen Recording pane, it shows a guide at the bottom right of System
 Settings. It moves from the source window when available on the same display, unless Reduce Motion is on. Turn on DewShot if it is already listed. If it is missing, drag the app
 from the guide into the list or use the system add button. Follow any macOS
-prompt to quit and reopen. The guide dismisses when DewShot can detect access.
+prompt to quit and reopen. The guide dismisses when DewShot can detect access. Back dismisses it and returns to the originating DewShot window if it is still open.
 
 DewShot's Settings permission section also reports two feature-specific permissions:
 
