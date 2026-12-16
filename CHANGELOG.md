@@ -6,7 +6,7 @@
 
 - Usage statistics and diagnostics now default to on when you finish setup. To turn them off, open Settings → Privacy & Permissions. Existing choices are preserved.
 
-- The welcome window shows the screenshot shortcut on the left and the recording shortcut on the right, with each label close to its field. It pairs the DewShot wordmark with system fonts and Liquid Glass buttons. The selection demo fills the second page, with a centered Take a Screenshot button. The drag guide moves from DewShot to the bottom of System Settings.
+- The welcome window shows the screenshot shortcut on the left and the recording shortcut on the right, with each label close to its field. It pairs the DewShot wordmark with system fonts and Liquid Glass buttons. The selection demo fills the second page, with a centered, untinted Liquid Glass button for taking your first screenshot on macOS 26. The drag guide moves from DewShot to the bottom of System Settings.
 
 - Keep the scrolling screenshot preview close to the selection as the image grows taller and narrower.
 

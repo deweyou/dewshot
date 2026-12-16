@@ -196,7 +196,9 @@ struct FirstRunSetupView: View {
             if state.showingTutorial {
                 CaptureLesson(strings: strings, toolbar: SettingsStore.captureToolbar())
                     .overlay(alignment: .bottom) {
-                        primaryButton.padding(.bottom, 48)
+                        primaryButton
+                            .environment(\.colorScheme, .dark)
+                            .padding(.bottom, 48)
                     }
                     .overlay(alignment: .bottomLeading) {
                         backButton.padding(14)
@@ -479,7 +481,9 @@ struct FirstRunSetupView: View {
         }
         return Group {
             if #available(macOS 26, *) {
-                button.buttonStyle(WelcomeGlassButtonStyle())
+                button.buttonStyle(WelcomeGlassButtonStyle(tint: tutorial ? nil : .accentColor))
+            } else if tutorial {
+                button.buttonStyle(.bordered).tint(.primary)
             } else {
                 button.buttonStyle(.borderedProminent)
             }
@@ -494,6 +498,7 @@ struct FirstRunSetupView: View {
 
 @available(macOS 26, *)
 private struct WelcomeGlassButtonStyle: ButtonStyle {
+    let tint: Color?
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -501,7 +506,7 @@ private struct WelcomeGlassButtonStyle: ButtonStyle {
             .padding(.horizontal, 13)
             .foregroundStyle(isEnabled ? Color.white : Color.secondary)
             .contentShape(Capsule())
-            .glassEffect(.regular.tint(isEnabled ? Color.accentColor : nil).interactive(isEnabled), in: Capsule())
+            .glassEffect(.regular.tint(isEnabled ? tint : nil).interactive(isEnabled), in: Capsule())
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
     }
 }
