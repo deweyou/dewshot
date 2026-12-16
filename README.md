@@ -17,13 +17,13 @@
 
 The website download requires an Apple silicon Mac with macOS 26 or later. Download the disk image from the [DewShot website](https://dewshot.deweyou.me/en/), open it, and drag DewShot into Applications. Earlier versions were published as Frame on [GitHub Releases](https://github.com/deweyou/dewshot/releases).
 
-1. Grant Screen Recording access and review both shortcuts on the first page. Click either shortcut and press a new combination to change it. Click × to clear either or both shortcuts. Resolve any remaining conflicts, then select Continue to preview a capture. Get Started adds DewShot to the menu bar, activates the shortcuts, and starts your first screenshot. If you close setup early, it resumes on the next launch.
+1. Grant Screen Recording access and review both shortcuts on the first page. Click either shortcut and press a new combination to change it. Click × to clear either or both shortcuts. Resolve any remaining conflicts, then select Continue to preview a capture. Take a Screenshot adds DewShot to the menu bar, activates the shortcuts, and starts your first screenshot. If you close setup early, it resumes on the next launch.
 2. Press `⌘⇧A` for a screenshot or `⌘⇧R` to start a recording. Both actions are also in the menu bar.
 3. Use the corner preview to copy or save the result.
 
 Screenshots and recordings are processed on your Mac. No account is required to use DewShot.
 
-Use Settings → About DewShot → Software Updates to check for and install a newer website release. When you select Get Started, DewShot shares feature usage, operation timings, and crash diagnostics by default. You can turn sharing off in Settings → Privacy & Permissions.
+Use Settings → About DewShot → Software Updates to check for and install a newer website release. When you select Take a Screenshot, DewShot shares feature usage, operation timings, and crash diagnostics by default. You can turn sharing off in Settings → Privacy & Permissions.
 
 ## Menu bar and previews
 

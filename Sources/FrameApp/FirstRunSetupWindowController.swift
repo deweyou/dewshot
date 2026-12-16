@@ -195,9 +195,12 @@ struct FirstRunSetupView: View {
         VStack(spacing: 0) {
             if state.showingTutorial {
                 CaptureLesson(strings: strings, toolbar: SettingsStore.captureToolbar())
-                Text(chinese ? "截图，就这么简单。" : "Screenshots made simple.")
-                    .font(.system(size: 24, weight: .semibold))
-                    .frame(maxHeight: .infinity)
+                    .overlay(alignment: .bottom) {
+                        primaryButton.padding(.bottom, 48)
+                    }
+                    .overlay(alignment: .bottomLeading) {
+                        backButton.padding(14)
+                    }
             } else {
                 hero.fixedSize(horizontal: false, vertical: true)
                 ScrollView {
@@ -207,29 +210,10 @@ struct FirstRunSetupView: View {
                         .padding(.bottom, 12)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-            }
-            HStack {
-                if state.showingTutorial {
-                    Button {
-                        state.showingTutorial = false
-                    } label: {
-                        let arrow = Image(systemName: "chevron.left")
-                            .font(.headline)
-                            .frame(width: 30, height: 30)
-                            .contentShape(Circle())
-                        if #available(macOS 26, *) {
-                            arrow.glassEffect(.regular.interactive(), in: Circle())
-                        } else {
-                            arrow.background(.primary.opacity(0.08), in: Circle())
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(chinese ? "返回" : "Back")
-                }
-                Spacer()
                 primaryButton
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .padding(14)
             }
-            .padding(14)
         }
         .frame(width: 580, height: 610)
         .background(.regularMaterial)
@@ -460,6 +444,25 @@ struct FirstRunSetupView: View {
         }
     }
 
+    private var backButton: some View {
+        Button {
+            state.showingTutorial = false
+        } label: {
+            let arrow = Image(systemName: "chevron.left")
+                .font(.headline)
+                .foregroundStyle(.white.opacity(0.85))
+                .frame(width: 30, height: 30)
+                .contentShape(Circle())
+            if #available(macOS 26, *) {
+                arrow.glassEffect(.regular.interactive(), in: Circle())
+            } else {
+                arrow.background(.white.opacity(0.12), in: Circle())
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(chinese ? "返回" : "Back")
+    }
+
     private var primaryButton: some View {
         let tutorial = state.showingTutorial
         let button = Button {
@@ -471,8 +474,8 @@ struct FirstRunSetupView: View {
             }
         } label: {
             Text(tutorial ? strings.firstRunStartCapture : (chinese ? "继续" : "Continue"))
-                .font(.system(size: 14, weight: .medium))
-                .frame(minWidth: 54)
+                .font(.system(size: tutorial ? 17 : 14, weight: tutorial ? .semibold : .medium))
+                .frame(minWidth: tutorial ? 142 : 54, minHeight: tutorial ? 46 : 30)
         }
         return Group {
             if #available(macOS 26, *) {
@@ -496,7 +499,6 @@ private struct WelcomeGlassButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(.horizontal, 13)
-            .frame(height: 30)
             .foregroundStyle(isEnabled ? Color.white : Color.secondary)
             .contentShape(Capsule())
             .glassEffect(.regular.tint(isEnabled ? Color.accentColor : nil).interactive(isEnabled), in: Capsule())

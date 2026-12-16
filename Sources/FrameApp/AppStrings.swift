@@ -1523,8 +1523,8 @@ struct AppStrings {
 
     var firstRunStartCapture: String {
         switch language {
-        case .zhHans: "开始使用"
-        case .en: "Get Started"
+        case .zhHans: "开始截图"
+        case .en: "Take a Screenshot"
         }
     }
 

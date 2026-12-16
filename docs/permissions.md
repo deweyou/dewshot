@@ -6,7 +6,7 @@ The first page requires Screen Recording and offers optional Accessibility and
 Input Monitoring setup. Each opens its System Settings page with a drag guide.
 When global shortcuts are enabled, a card above the permissions shows both shortcuts. Both shortcut fields are directly editable, with conflicts marked on the affected field.
 Continue requires Screen Recording and no unresolved shortcut conflicts. Both fields are optional. Use × in setup or Settings to clear either shortcut and use the menu bar instead.
-The second page previews a selection. Get Started begins the first screenshot.
+The second page previews a selection. Take a Screenshot begins the first screenshot.
 Until the user selects it, DewShot has no menu bar item or active global
 shortcuts. Closing the welcome window quits the app. The next launch resumes
 setup, including after a permission-related relaunch.
