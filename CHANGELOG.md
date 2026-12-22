@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- DewShot re-registers configured shortcuts after wake, when your session becomes active, and when you start a capture from the menu bar. You can also choose Re-register Shortcuts in Settings. Switching away while editing a shortcut now ends editing and restores global shortcuts.
+
 - Clear either or both shortcuts in the welcome window or Settings. Screenshot and recording commands remain available in the menu bar.
 
 - Usage statistics and diagnostics now default to on when you finish setup. To turn them off, open Settings → Privacy & Permissions. Existing choices are preserved.

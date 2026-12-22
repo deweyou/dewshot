@@ -1,4 +1,5 @@
 import Carbon
+import OSLog
 import FrameCore
 
 @MainActor
@@ -49,6 +50,7 @@ final class HotKeyController {
         )
 
         guard installStatus == noErr else {
+            shortcutLog.error("Cannot install shortcut handler: OSStatus \(installStatus)")
             throw HotKeyRegistrationError.installEventHandlerFailed(installStatus)
         }
     }
@@ -56,14 +58,17 @@ final class HotKeyController {
     func register(_ kind: HotKeyKind, value: ScreenshotShortcut?) throws {
         let id = kind == .screenshot ? screenshotHotKeyID : recordingHotKeyID
         if let value {
-            if Self.systemShortcutIsInUse(value) { throw HotKeyRegistrationError.shortcutInUse(value) }
+            if Self.systemShortcutIsInUse(value) {
+                shortcutLog.error("System shortcut conflict for action \(id)")
+                throw HotKeyRegistrationError.shortcutInUse(value)
+            }
             if hotKeyRefs[id] != nil, value == (kind == .screenshot ? shortcut : recordingShortcut) { return }
             try installHandlerIfNeeded()
             let previous = hotKeyRefs[id]
             try registerHotKey(shortcut: value, id: id)
-            if let previous { UnregisterEventHotKey(previous) }
+            if let previous { unregister(previous, id: id) }
         } else if let previous = hotKeyRefs.removeValue(forKey: id) {
-            UnregisterEventHotKey(previous)
+            unregister(previous, id: id)
         }
         if kind == .screenshot { shortcut = value }
         if kind == .recording { recordingShortcut = value }
@@ -119,9 +124,14 @@ final class HotKeyController {
         registeredHotKeyIDsForTestingStorage ?? hotKeyRefs.keys.sorted()
     }
 
+    private func unregister(_ ref: EventHotKeyRef, id: UInt32) {
+        let status = UnregisterEventHotKey(ref)
+        shortcutLog.notice("Unregister action \(id): OSStatus \(status)")
+    }
+
     func unregister() {
-        for hotKeyRef in hotKeyRefs.values {
-            UnregisterEventHotKey(hotKeyRef)
+        for (id, ref) in hotKeyRefs {
+            unregister(ref, id: id)
         }
         hotKeyRefs = [:]
         registeredHotKeyIDsForTestingStorage = nil
@@ -150,12 +160,14 @@ final class HotKeyController {
         )
 
         guard registerStatus == noErr, let hotKeyRef else {
+            shortcutLog.error("Registration failed for action \(id): OSStatus \(registerStatus)")
             if registerStatus == eventHotKeyExistsErr {
                 throw HotKeyRegistrationError.shortcutInUse(shortcut)
             }
             throw HotKeyRegistrationError.registerHotKeyFailed(registerStatus, shortcut)
         }
 
+        shortcutLog.notice("Registered action \(id)")
         hotKeyRefs[id] = hotKeyRef
     }
 }
@@ -315,6 +327,7 @@ private let hotKeyHandler: EventHandlerUPP = { _, event, userData in
         return noErr
     }
 
+    shortcutLog.notice("Received shortcut action \(hotKeyID.id)")
     let controllerPointer = UInt(bitPattern: userData)
     Task { @MainActor in
         let userData = UnsafeMutableRawPointer(bitPattern: controllerPointer)!
