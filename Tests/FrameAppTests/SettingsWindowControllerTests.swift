@@ -114,6 +114,24 @@ final class SettingsWindowControllerTests: XCTestCase {
         XCTAssertEqual(appliedShortcuts, [.default])
     }
 
+    func testShortcutRecorderEndsWhenItsWindowLosesFocus() {
+        _ = NSApplication.shared
+        let window = NSWindow(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: true)
+        let button = ShortcutRecorderButton(frame: .zero)
+        window.contentView?.addSubview(button)
+        var states: [Bool] = []
+        button.update(
+            strings: AppStrings(language: .en),
+            shortcut: .default,
+            onShortcutChange: { _ in XCTFail("Unexpected change"); return false },
+            onValidationFailure: { _ in },
+            onRecordingChange: { states.append($0) }
+        )
+        button.startRecording()
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        XCTAssertEqual(states, [true, false])
+    }
+
     func testShortcutRecorderHidesOutlineOnlyDuringInput() {
         let button = ShortcutRecorderButton(frame: .zero)
         button.startRecording()

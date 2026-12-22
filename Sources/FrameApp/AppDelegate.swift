@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var statusItemController: StatusItemController?
     private var hotKeyController: HotKeyController?
+    private var shortcutRecovery: ShortcutRecovery?
     private let shortcutStatus = ShortcutRegistrationStatus()
     private let selectionOverlayController: SelectionOverlayControlling
     private let captureService = CaptureService()
@@ -60,6 +61,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var isCapturingFullScreen = false
 
     init(
+        shortcutRecovery: ShortcutRecovery? = nil,
         selectionOverlayController: SelectionOverlayControlling = SelectionOverlayController(),
         scrollingScreenshotSessionController: ScrollingScreenshotSessionControlling = ScrollingScreenshotSessionController(),
         recordingService: RecordingServicing = ScreenCaptureRecordingService(),
@@ -75,6 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showMissingScreenRecordingPermission: (() -> Void)? = nil,
         playInvalidActionFeedback: @escaping () -> Void = { NSSound.beep() }
     ) {
+        self.shortcutRecovery = shortcutRecovery
         self.selectionOverlayController = selectionOverlayController
         self.scrollingScreenshotSessionController = scrollingScreenshotSessionController
         self.recordingService = recordingService
@@ -111,11 +114,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if SettingsStore.firstRunSetupProgress().requiresSetup {
             showFirstRunSetup()
         } else {
-            registerConfiguredShortcuts()
+            shortcutRecovery?.recover(.launch)
             showStatusItem()
-            if let message = shortcutStatus.messages[.screenshot] ?? shortcutStatus.messages[.recording] {
-                showHotKeyConflictAlert(message: message)
-            }
             if launchMode.isDevelopment, CommandLine.arguments.contains("--settings") {
                 onSettings()
             }
@@ -135,6 +135,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         self.hotKeyController = hotKeyController
+        shortcutRecovery = ShortcutRecovery(
+            attempt: { [weak self] rebuild in
+                guard let self else { return nil }
+                if rebuild { self.hotKeyController?.unregister() }
+                self.registerConfiguredShortcuts()
+                return self.shortcutStatus.messages[.screenshot] ?? self.shortcutStatus.messages[.recording]
+            },
+            launchFailure: { [weak self] in self?.showHotKeyConflictAlert(message: $0) }
+        )
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            center.addObserver(self, selector: #selector(restoreShortcuts(_:)), name: name, object: nil)
+        }
+    }
+
+    @objc private func restoreShortcuts(_ notification: Notification) {
+        shortcutRecovery?.recover(notification.name == NSWorkspace.didWakeNotification ? .wake : .session)
     }
 
     private func showStatusItem() {
@@ -169,6 +186,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        shortcutRecovery?.suspend()
         hotKeyController?.unregister()
     }
 
@@ -180,6 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !isConfiguringWelcome else { return }
         settingsWindowController.show(
             strings: strings,
+            shortcutRecovery: shortcutRecovery,
             onShortcutChange: { [weak self] shortcut in
                 self?.changeScreenshotShortcut(to: shortcut) ?? false
             },
@@ -215,6 +235,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showFirstRunSetup() {
         isConfiguringWelcome = true
+        shortcutRecovery?.suspend()
         statusItemController?.removeFromMenuBar()
         statusItemController = nil
         registerConfiguredShortcuts()
@@ -250,6 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] in
             guard let self else { return }
             self.isConfiguringWelcome = false
+            self.shortcutRecovery?.resume()
             self.showStatusItem()
             DispatchQueue.main.asyncAfter(deadline: .now() + self.overlayDismissalCaptureDelay) { [weak self] in
                 self?.startCaptureFlow(initialMode: .screenshot, entry: "welcome")
@@ -279,13 +301,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @discardableResult
     private func startCaptureFlow(initialMode: SelectionOverlayInitialMode, entry: String = "menu") -> Bool {
         guard !isConfiguringWelcome else { return false }
+        if entry == "menu" { shortcutRecovery?.recover(.menu) }
         guard !isCaptureFlowBusy, !WebsiteUpdater.shared.isInstalling else {
+            if entry == "shortcut" { shortcutLog.notice("Capture busy or installing update") }
             recordScreenshotShortcutHintIfRecording()
             playInvalidActionFeedback()
             return false
         }
 
         guard hasScreenRecordingAccess() else {
+            if entry == "shortcut" { shortcutLog.notice("Screen recording access missing") }
             if let showMissingScreenRecordingPermission {
                 showMissingScreenRecordingPermission()
             } else {
@@ -1816,6 +1841,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showHotKeyConflictAlert(message: message)
             return false
         }
+        // The clear button can change a binding outside a recording session.
+        if value == nil { shortcutRecovery?.recover(.editingEnded) }
         return true
     }
 
@@ -1880,12 +1907,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if isRecording {
+            shortcutRecovery?.suspend()
             hotKeyController.unregister()
-            return
+        } else if isConfiguringWelcome {
+            registerConfiguredShortcuts()
+            hotKeyController.unregister()
+        } else {
+            shortcutRecovery?.resume()
         }
-
-        registerConfiguredShortcuts()
-        if isConfiguringWelcome { hotKeyController.unregister() }
     }
 
     private func showHotKeyConflictAlert(message: String) {

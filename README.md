@@ -41,6 +41,10 @@ Record Screen defaults to `Command+Shift+R`.
 Customize these shortcuts in Settings with Command, Option, or Control
 and a letter or number. DewShot checks for known conflicts before saving.
 
+If a shortcut stops working, start a capture from the menu bar or choose
+Settings → Shortcuts → Re-register Shortcuts. Both actions re-register your
+configured shortcuts and leave cleared shortcuts empty.
+
 ## What You Can Do
 
 ### Screenshot

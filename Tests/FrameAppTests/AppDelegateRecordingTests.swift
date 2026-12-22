@@ -69,6 +69,25 @@ final class AppDelegateRecordingTests: XCTestCase {
         XCTAssertEqual(delegate.quickAccessRecordingForTesting(id: recordingID)?.duration, 4)
     }
 
+    func testMenuCaptureStartsEvenWhenShortcutRecoveryFails() {
+        _ = NSApplication.shared
+        let selectionOverlay = SpySelectionOverlayController()
+        var attempts: [Bool] = []
+        let recovery = ShortcutRecovery(attempt: {
+            attempts.append($0)
+            return "conflict"
+        })
+        defer { recovery.suspend() }
+        let delegate = AppDelegate(
+            shortcutRecovery: recovery,
+            selectionOverlayController: selectionOverlay,
+            hasScreenRecordingAccess: { true }
+        )
+        delegate.onCapture()
+        XCTAssertEqual(attempts, [true])
+        XCTAssertEqual(selectionOverlay.startSelectionCallCount, 1)
+    }
+
     func testCaptureFlowIgnoresRepeatedShortcutWhileSelectionIsActive() {
         _ = NSApplication.shared
         let selectionOverlay = SpySelectionOverlayController()

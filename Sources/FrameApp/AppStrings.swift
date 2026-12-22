@@ -306,6 +306,27 @@ struct AppStrings {
         }
     }
 
+    var restoreShortcuts: String {
+        switch language {
+        case .zhHans: "重新注册快捷键"
+        case .en: "Re-register Shortcuts"
+        }
+    }
+
+    var shortcutsRegistered: String {
+        switch language {
+        case .zhHans: "快捷键已重新注册"
+        case .en: "Shortcuts re-registered"
+        }
+    }
+
+    var shortcutsRetrying: String {
+        switch language {
+        case .zhHans: "正在重试…"
+        case .en: "Retrying…"
+        }
+    }
+
     var settingsShortcutRecorderPrompt: String {
         switch language {
         case .zhHans: "按下快捷键"

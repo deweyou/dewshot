@@ -17,6 +17,7 @@ final class SettingsWindowController {
 
     func show(
         strings: AppStrings,
+        shortcutRecovery: ShortcutRecovery? = nil,
         onShortcutChange: @escaping @MainActor (ScreenshotShortcut?) -> Bool,
         onRecordingShortcutChange: @escaping @MainActor (ScreenshotShortcut?) -> Bool = { _ in true },
         onShortcutRecordingChange: @escaping @MainActor (Bool) -> Void = { _ in },
@@ -37,6 +38,7 @@ final class SettingsWindowController {
         let presentation = SettingsPresentation(strings: strings)
         let content = SettingsRootView(
             presentation: presentation,
+            shortcutRecovery: shortcutRecovery,
             onShortcutChange: onShortcutChange,
             onRecordingShortcutChange: onRecordingShortcutChange,
             onShortcutRecordingChange: onShortcutRecordingChange,
@@ -146,6 +148,7 @@ private final class SettingsPresentation {
 
 private struct SettingsRootView: View {
     @Bindable var presentation: SettingsPresentation
+    let shortcutRecovery: ShortcutRecovery?
     let onShortcutChange: @MainActor (ScreenshotShortcut?) -> Bool
     let onRecordingShortcutChange: @MainActor (ScreenshotShortcut?) -> Bool
     let onShortcutRecordingChange: @MainActor (Bool) -> Void
@@ -193,6 +196,7 @@ private struct SettingsRootView: View {
     private var home: some View {
         GeneralSettingsView(
             strings: strings,
+            shortcutRecovery: shortcutRecovery,
             onShortcutChange: onShortcutChange,
             onRecordingShortcutChange: onRecordingShortcutChange,
             onShortcutRecordingChange: onShortcutRecordingChange,
@@ -312,6 +316,7 @@ private struct GeneralSettingsView: View {
     let strings: AppStrings
     let openToolbar: () -> Void
     @State private var selectedTheme = SettingsStore.appTheme()
+    let shortcutRecovery: ShortcutRecovery?
     let onShortcutChange: @MainActor (ScreenshotShortcut?) -> Bool
     let onRecordingShortcutChange: @MainActor (ScreenshotShortcut?) -> Bool
     let onShortcutRecordingChange: @MainActor (Bool) -> Void
@@ -327,6 +332,7 @@ private struct GeneralSettingsView: View {
 
     init(
         strings: AppStrings,
+        shortcutRecovery: ShortcutRecovery? = nil,
         onShortcutChange: @escaping @MainActor (ScreenshotShortcut?) -> Bool,
         onRecordingShortcutChange: @escaping @MainActor (ScreenshotShortcut?) -> Bool,
         onShortcutRecordingChange: @escaping @MainActor (Bool) -> Void,
@@ -336,6 +342,7 @@ private struct GeneralSettingsView: View {
     ) {
         self.strings = strings
         self.openToolbar = openToolbar
+        self.shortcutRecovery = shortcutRecovery
         self.onShortcutChange = onShortcutChange
         self.onRecordingShortcutChange = onRecordingShortcutChange
         self.onShortcutRecordingChange = onShortcutRecordingChange
@@ -464,6 +471,23 @@ private struct GeneralSettingsView: View {
                                 }
                             }
                         }
+                    }
+                    if let shortcutRecovery, selectedShortcut != nil || selectedRecordingShortcut != nil {
+                        HStack {
+                            switch shortcutRecovery.state {
+                            case .idle: EmptyView()
+                            case .registered: Text(strings.shortcutsRegistered).foregroundStyle(.secondary)
+                            case .retrying: Text(strings.shortcutsRetrying).foregroundStyle(.secondary)
+                            case .failed(let message): Text(message).foregroundStyle(.red)
+                            }
+                            Spacer()
+                            Button(strings.restoreShortcuts) {
+                                shortcutRecovery.recover(.settings)
+                            }
+                            .disabled(shortcutRecovery.isSuspended || shortcutRecovery.state == .retrying)
+                            .accessibilityIdentifier("settings.restoreShortcuts")
+                        }
+                        .font(.callout)
                     }
                 } else {
                     Text(strings.developmentShortcutsDisabled)
@@ -1025,6 +1049,12 @@ final class ShortcutRecorderButton: NSButton {
             return
         }
 
+        if let window {
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(endRecordingOnFocusLoss),
+                name: NSWindow.didResignKeyNotification, object: window
+            )
+        }
         isRecording = true
         recordingPreviewTitle = nil
         title = recordingTitle
@@ -1109,11 +1139,16 @@ final class ShortcutRecorderButton: NSButton {
         return super.resignFirstResponder()
     }
 
+    @objc private func endRecordingOnFocusLoss() {
+        stopRecording(clearsFirstResponder: false)
+    }
+
     private func stopRecording(clearsFirstResponder: Bool = true) {
         guard isRecording else {
             return
         }
 
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: window)
         isRecording = false
         recordingPreviewTitle = nil
         title = displayTitle
