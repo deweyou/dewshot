@@ -52,11 +52,54 @@ Developer ID must never be used for ordinary local iteration. Public artifacts m
 | Apple Development identity | Prefer creating a new identity from Xcode on the new Mac. Keep the old identity until the new one signs successfully. |
 | WWDR G3 intermediate | Let Xcode install it or download it again from Apple PKI if the trust chain is incomplete. |
 | Developer ID Application identity | Export the certificate together with its private key as a password-protected `.p12`, keep it in approved secure storage, and import it only on an authorized release machine. |
+| Sparkle signing key | Transfer the existing `dewshot-website` key with the release identity. Check the installed public key and the signed feed before publishing. |
 | Notarization keychain profile | Recreate it on the new release machine. Do not copy credentials into the repository or shell scripts. |
 | TCC permissions | Grant them again on the new Mac. They are local security decisions, not developer-account assets. |
 | Launch at Login | Enable it again in DewShot Settings. Service Management registration is local to the Mac and is not stored in the repository or Apple Developer account. |
 
 Apple documents the supported `.p12` export/import flow in [Synchronizing code signing identities with your developer account](https://developer.apple.com/documentation/xcode/sharing-your-teams-signing-certificates). Anyone with the `.p12` and its password can sign as the team, so transfer and store them separately.
+
+## Transfer website signing credentials
+
+Use the same signed website release at `/Applications/DewShot.app` on both
+Macs. The scripts check its bundle ID, team, Developer ID certificate and
+Sparkle public key. They require macOS 15 or later, Xcode command-line tools,
+the project's Sparkle tools and the signed production appcast in this checkout.
+Run `swift package resolve` if the Sparkle tools are missing.
+
+On the original release Mac, run the following from the repository root in a
+local terminal.
+
+```sh
+scripts/backup-signing.sh
+```
+
+Save two different passwords in Apple Passwords, one for the AES-256 disk
+image and one for the PKCS#12 identity. Enter them at the hidden prompts.
+Approve the Keychain requests for this export. Only the matching Developer ID
+identity and the `dewshot-website` key go into the image. The script checks
+the exported identity and verifies the signed appcast before unmounting.
+Transfer only the completed `~/Downloads/DewShot Signing.dmg` via AirDrop
+or a private iCloud Drive folder. Keep an encrypted offline copy.
+
+On the destination Mac, leave the image unmounted in Downloads and run the
+following in a local terminal.
+
+```sh
+scripts/restore-signing.sh
+```
+
+Both commands also accept a path outside the checkout, for example
+`scripts/restore-signing.sh "$HOME/Downloads/DewShot Signing.dmg"`.
+Backup refuses to overwrite an image. If interrupted, check that the volume
+has been ejected and use a new filename. Restore mounts read-only, checks the
+signed feed before importing, and refuses a conflicting Sparkle key. Matching
+items are reused, so you can retry after a partial import. If checks fail,
+keep the original Mac and backup intact. Do not generate replacement keys.
+
+The scripts do not copy notarization credentials, GitHub sessions or telemetry
+settings. Complete the checks below before packaging. The transfer is a
+local release operation and generates no product analytics.
 
 ## Developer ID and Notarization Recovery
 
