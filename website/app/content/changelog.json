@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.2.0",
+    "notes": {
+      "zh-Hans": {
+        "changes": [
+          "长截图支持点选滚动区域、一键换向和实时预览。",
+          "录屏支持切换 MP4 和 GIF、设置倒计时、暂停和继续。",
+          "优化欢迎页和首次截图引导。",
+          "快捷键失效时，从菜单栏截屏或录屏即可恢复。"
+        ]
+      },
+      "en": {
+        "changes": [
+          "Select a scrolling area, reverse direction with one click, and preview as you scroll.",
+          "Choose MP4 or GIF, set a countdown, and pause or resume recording.",
+          "Improved the welcome screen and first screenshot guide.",
+          "Starting a capture from the menu bar now restores unresponsive shortcuts."
+        ]
+      }
+    }
+  },
+  {
     "version": "1.1.0",
     "notes": {
       "zh-Hans": {

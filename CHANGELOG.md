@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+### DewShot 1.2.0
+
 - DewShot re-registers configured shortcuts after wake, when your session becomes active, and when you start a capture from the menu bar. You can also choose Re-register Shortcuts in Settings. Switching away while editing a shortcut now ends editing and restores global shortcuts.
 
 - Clear either or both shortcuts in the welcome window or Settings. Screenshot and recording commands remain available in the menu bar.
@@ -70,6 +72,10 @@
 - Match scrolling controls to the capture toolbar, separate guidance from controls, and show the whole stitched image without a dark backdrop.
 
 - Keep scrolling through regularly spaced text, retain fixed headers and taller footers once, and generate the live preview from the same pixels as the final capture.
+
+### Development and release workflow
+
+- Back up and restore the website Developer ID and Sparkle signing key in an encrypted disk image.
 
 - Run DewShot Dev alongside production by default. Use the Dev menu for captures or start a dedicated global-shortcut test session.
 

@@ -15,7 +15,7 @@ DewShot 只通过官网分发。从发布 Mac 运行 `release` skill，在本机
 
 ## 本机发包
 
-运行 `security find-identity -v -p codesigning`，核对发布 Mac 有带私钥的 `Developer ID Application`。如果没有可导入的 `.p12`，由 Apple Developer 团队的 Account Holder 签发证书，并在生成证书请求的 Mac 上安装。DMG 只需 Developer ID Application。使用 `xcrun notarytool store-credentials` 在本机保存公证凭据。[Apple Developer ID 指南](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/)
+更换发布 Mac 时，先[备份和恢复官网签名身份](signing-and-device-migration.md#transfer-website-signing-credentials)。运行 `security find-identity -v -p codesigning`，核对发布 Mac 有带私钥的 `Developer ID Application`。如果没有可导入的 `.p12`，由 Apple Developer 团队的 Account Holder 签发证书，并在生成证书请求的 Mac 上安装。DMG 只需 Developer ID Application。使用 `xcrun notarytool store-credentials` 在本机保存公证凭据。[Apple Developer ID 指南](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/)
 
 通过 `swift package resolve` 获取锁定版本的 Sparkle 工具。首发前在授权的发布 Mac 执行 `.build/artifacts/sparkle/Sparkle/bin/generate_keys --account dewshot-website`，把更新私钥保存在本机钥匙串，并将输出的公钥用于打包。后续沿用同一公私钥和 bundle ID。按团队的凭据备份方式保护私钥。[Sparkle 签名说明](https://sparkle-project.org/documentation/#eddsa-ed25519-signatures)
 
